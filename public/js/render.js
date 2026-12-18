@@ -1,5 +1,6 @@
 import { TILE, MAP, T, BIOMES, REGIONS, bodySize } from '/shared/sim.js';
 import { TREES, GRID } from '/shared/map.js';
+import { DUEL } from '/shared/rules.js';
 import { setupCanvas } from '/js/canvas.js';
 import { Interp } from './interp.js';
 import { prefersReducedMotion, motionPolicy, shakeAllowed } from './feedback.js';
@@ -26,7 +27,7 @@ import {
 import { SPR_PAD, flashGate, modulationFor, glintAlpha, statusRingFor, shadowFor, snapAnchor, spriteScale, bucketFor, zFor, darkGroundFor, depthOrder } from './sprite-style.js';
 import { createPrep, drawGroundShadow, drawStatusRing, drawOwnRing, drawGlint, drawProtectRing, drawShieldStar, drawStatusBadge, drawHpBar, depthItems, fallbackMon, tailSprite } from './art/mons.js';
 import { FX_CAPS, FX_FLASH, FX_TOKENS, FX_CLASS, fxColors, typeCode, lifeFor, particleBudget, safeRect } from './fx-theme.js';
-import { drawBall, drawZoneRing, drawProj as drawProjArt, drawFxList, drawLabels, drawParticles, ring as fxRing } from './art/fx.js';
+import { drawZoneRing, drawProj as drawProjArt, drawFxList, drawLabels, drawParticles, ring as fxRing } from './art/fx.js';
 
 const FONT = THEME.type.font;
 const TWO_PI = Math.PI * 2;
@@ -473,6 +474,8 @@ export class Renderer {
 
     // 4. Battle-royale ring floor decal (moved before orbs/entities).
     if (snap.br) this.drawZone2(snap.br, cx, cy, z, now, M);
+    // 4b. BR-CATCH duels: dashed arena ring around each live pair, under orbs/entities.
+    this.drawDuels(snap, cx, cy, z, now, M, vis);
 
     // 5. Static pickups.
     let orbDrawn = 0;
@@ -513,10 +516,6 @@ export class Renderer {
     for (const it of feet) {
       if (it.kind === 0) {
         const p = it.p;
-        if (p.cb) {
-          drawGroundShadow(g, p.x, p.y + p.r * 0.5, 12, { kind: 'ball' });
-          continue;
-        }
         const st = frames.get(p.id);
         if (!st) continue;
         this.drawAura(g, p, now, M);
@@ -787,6 +786,72 @@ export class Renderer {
     }
   }
 
+  // BR-CATCH duels: a dashed, type-tinted arena ring on the floor around each live pair, with a static DUEL label
+  // ("DUEL Ns" = remaining seconds, DUEL.time minus the snapshot's elapsed dl.t; plain "DUEL" when t is absent).
+  // Accepts p.dl as { id, t } or a bare numeric partner id; pairs are deduplicated and a missing partner falls back
+  // to a 110 px ring around the live row. Under reduced motion (M.spin === false) the dash offset is 0, so the ring
+  // and label are fully static. Requires the snapshot's dl.t to be elapsed seconds (server: d.t += dt, timeout at DUEL.time).
+  drawDuels(snap, cx, cy, z, now, M, vis) {
+    const rows = Array.isArray(snap?.p) ? snap.p : null;
+    const g = this.g;
+    if (!rows || !rows.length || !g) return;
+    const byId = new Map();
+    for (const p of rows) if (p && Number.isFinite(p.id)) byId.set(p.id, p);
+    const near = typeof vis === 'function' ? vis : (x, y, pad = 60) => Math.abs(x - cx) < this.W / 2 / z + pad && Math.abs(y - cy) < this.H / 2 / z + pad;
+    const seen = new Set();
+    for (const p of rows) {
+      if (!p || p.d || !Number.isFinite(p.id)) continue;
+      const dl = p.dl;
+      const otherId = dl && typeof dl === 'object' ? dl.id : dl;
+      if (!Number.isFinite(otherId)) continue;
+      const key = `${Math.min(p.id, otherId)}:${Math.max(p.id, otherId)}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const o = byId.get(otherId);
+      if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
+      let mx = p.x,
+        my = p.y,
+        r = 110;
+      if (o && !o.d && Number.isFinite(o.x) && Number.isFinite(o.y)) {
+        mx = (p.x + o.x) / 2;
+        my = (p.y + o.y) / 2;
+        r = Math.max(100, Math.min(150, Math.hypot(o.x - p.x, o.y - p.y) / 2 + 84));
+      }
+      if (!Number.isFinite(mx) || !Number.isFinite(my) || !Number.isFinite(r)) continue;
+      if (!near(mx, my, r + 80)) continue;
+      const row = o && (o.sp || o.f) ? o : p;
+      const pk = this.d?.pokemon?.[this.d?.species?.[row.sp]?.base] ?? this.d?.pokemon?.[row.f];
+      const type = pk?.t?.[0] || 'normal';
+      const fill = fxColors(type)?.fill || FX_TOKENS.white;
+      fxRing(g, mx, my, r, {
+        ink: FX_TOKENS.ink,
+        color: fill,
+        inkPx: 9,
+        colorPx: 6,
+        z,
+        alpha: 0.9,
+        dash: [16, 10],
+        dashOffset: M.spin ? -now * 18 : 0,
+      });
+      const lx = mx,
+        ly = my - r - 10 / z;
+      if (!Number.isFinite(lx) || !Number.isFinite(ly)) continue;
+      const dt = dl && typeof dl === 'object' && Number.isFinite(dl.t) ? dl.t : o?.dl && typeof o.dl === 'object' && Number.isFinite(o.dl.t) ? o.dl.t : null;
+      const total = Number.isFinite(DUEL?.time) ? DUEL.time : 60;
+      const secs = Number.isFinite(dt) ? Math.max(0, Math.ceil(total - dt)) : null;
+      const text = secs !== null ? `DUEL ${secs}s` : 'DUEL';
+      g.save();
+      g.font = `${10 / z}px ${FONT}`;
+      g.textAlign = 'center';
+      g.lineWidth = 3 / z;
+      g.strokeStyle = FX_TOKENS.ink;
+      g.strokeText(text, lx, ly);
+      g.fillStyle = FX_TOKENS.paper;
+      g.fillText(text, lx, ly);
+      g.restore();
+    }
+  }
+
   // Per-entity animation state for this frame: walk phase, cast lunge, hurt wobble and hit-flash gate.
   entFrame(p, now, dt, M, me) {
     let e = this.ent.get(p.id);
@@ -794,7 +859,6 @@ export class Renderer {
       e = { ph: 0, lx: p.x, ly: p.y, dust: 0, prevFl: false, flashStart: -Infinity, flashUntil: -Infinity };
       this.ent.set(p.id, e);
     }
-    if (p.cb) return null;
     const moved = Math.hypot(p.x - e.lx, p.y - e.ly);
     e.lx = p.x;
     e.ly = p.y;
@@ -929,10 +993,6 @@ export class Renderer {
   drawPoke(p, isMe, now, dt, st, M, me) {
     const g = this.g,
       z = this.cam.z;
-    if (p.cb) {
-      drawBall(g, p.x, p.y + p.r * 0.5, 12, Math.sin(now * 25) * 0.5, z);
-      return;
-    }
     if (!st) return;
     if (p.wt && M.decorScale > 0 && Math.random() < 0.3 * M.decorScale)
       this.emit(p.x + (Math.random() - 0.5) * p.r * 2, p.y - p.r, 1, ['#a8d0f8'], { dir: Math.PI / 2, spread: 0.3, spd: 60, life: 0.5, size: 3, cls: 'decor' });

@@ -1,5 +1,6 @@
 // WorldMovement: movement methods, mixed into World by sim.js.
-import { DAY, DOT, FLY_COST, T, TILE, TREES, WORLD, clamp, natureMul, stageMul } from './util.js';
+import { DAY, DOT, FLY_COST, T, TILE, TREES, WORLD, angDiff, clamp, natureMul, stageMul } from './util.js';
+import { DUEL } from '../rules.js';
 
 /** @param {new (...args: any[]) => any} Base */
 export function WorldMovement(Base) {
@@ -29,6 +30,7 @@ export function WorldMovement(Base) {
         p.trail.push([p.x, p.y]);
         if (p.trail.length > 30) p.trail.shift();
       }
+      if (p.duel) return;
       if ((p.supT = (p.supT ?? 2) - dt) > 0) return;
       p.supT = 2.5;
       p.party.forEach((m, i) => {
@@ -37,7 +39,7 @@ export function WorldMovement(Base) {
         let foe = null,
           fd = 320;
         for (const q of this.players.values()) {
-          if (q === p || q.dead || q.prot > 0 || q.catching > 0) continue;
+          if (q === p || q.dead || q.prot > 0 || q.duel) continue;
           const d = Math.hypot(q.x - fx, q.y - fy);
           if (d < fd) {
             fd = d;
@@ -57,6 +59,7 @@ export function WorldMovement(Base) {
       if (!t || p.dead || p.wild || this.zone || p.calm < 4 || (p.flyCd ?? 0) > this.time) return this.fx.push({ k: 'txt', id: p.id, s: p.calm < 4 ? "Can't fly mid-battle!" : 'Fly is recharging' });
       if (!((p.pts ?? 0) >= FLY_COST)) return this.fx.push({ k: 'txt', id: p.id, s: `Fly costs ${FLY_COST} upgrade point${FLY_COST === 1 ? '' : 's'}` });
       p.pts -= FLY_COST;
+      if (p.duel) this.endDuel(p, 'gone');
       p.x = t.x;
       p.y = t.y + TILE * 6;
       p.vx = p.vy = p.kx = p.ky = 0;
@@ -78,19 +81,47 @@ export function WorldMovement(Base) {
       if (t === T.ICE && !p.types.includes('ice')) k *= 1.25;
       return k * (A.speed || 1) * (this.held(p).speed || 1);
     }
+    // C + attack aims a catch duel at the nearest eligible wild inside the aim cone.
+    duelTarget(p) {
+      let best = null,
+        bd = DUEL.range;
+      for (const q of this.players.values()) {
+        if (q === p || !q.wild || q.boss || q.npc || q.dead || q.duel) continue;
+        const dx = q.x - p.x,
+          dy = q.y - p.y,
+          d = Math.hypot(dx, dy);
+        if (d > bd || angDiff(Math.atan2(dy, dx), p.aim) > DUEL.aimCone) continue;
+        best = q;
+        bd = d;
+      }
+      return best;
+    }
+    // Duel lifecycle: the trainer's clock is authoritative; a wild only mirrors its timer and cleans up an orphaned duel.
+    stepDuel(p, dt) {
+      const d = p.duel;
+      if (!d) return;
+      const q = this.players.get(d.id);
+      if (p.wild) {
+        if (!q || q.duel?.id !== p.id) return this.endDuel(p, 'gone');
+        d.t = q.duel.t;
+        return;
+      }
+      d.t += dt;
+      if (!q || q.duel?.id !== p.id) return this.endDuel(p, 'gone');
+      q.duel.t = d.t;
+      if (p.dead || q.dead || p.flying || q.flying) return this.endDuel(p, 'gone');
+      if (d.t > DUEL.time) return this.endDuel(p, 'timeout');
+      if (Math.hypot(q.x - p.x, q.y - p.y) > DUEL.leash) return this.endDuel(p, 'leash');
+    }
     step(p, dt) {
       if (p.dead) {
         p.deadT += dt;
+        if (p.duel) this.endDuel(p, 'gone');
         if (p.wild) this.players.delete(p.id);
         else if (p.bot && p.deadT > 3 && this.mode !== 'br') this.spawnTiered(p);
         return;
       }
       if (p.npc && this.stepLeader(p, dt)) return;
-      if (p.catching > 0) {
-        p.vx = p.vy = 0;
-        if ((p.catching -= dt) <= 0) this.resolveCatch(p);
-        return;
-      }
       const A = p.A,
         I = this.held(p);
       for (let i = 0; i < 4; i++) p.cd[i] -= dt;
@@ -106,8 +137,8 @@ export function WorldMovement(Base) {
       p.roll -= dt;
       p.dodgeCd -= dt;
       p.swapCd -= dt;
-      p.throwCd -= dt;
       p.wet -= dt;
+      if (p.duel) this.stepDuel(p, dt);
       if ((p.stT += dt) > 8) {
         p.stT = 0;
         p.st = p.st.map(s => s - Math.sign(s));
@@ -123,11 +154,11 @@ export function WorldMovement(Base) {
         m.hp = Math.min(m.mh, m.hp + m.mh * 0.01 * dt);
         if (m.fainted && m.hp >= m.mh * 0.5) m.fainted = false;
       }
-      if (A.intimidate && (p.intT -= dt) <= 0) {
+      if (A.intimidate && !p.duel && (p.intT -= dt) <= 0) {
         p.intT = 12;
         let any = false;
         for (const q of this.players.values()) {
-          if (q !== p && !q.dead && !q.wild && Math.hypot(q.x - p.x, q.y - p.y) < 260) {
+          if (q !== p && !q.dead && !q.wild && !q.duel && Math.hypot(q.x - p.x, q.y - p.y) < 260) {
             this.stage(q, 0, -1, true);
             any = true;
           }
@@ -198,10 +229,15 @@ export function WorldMovement(Base) {
       if (p.faceT > 0) p.face = p.aim;
       else if (Math.hypot(p.vx, p.vy) > 25) p.face = Math.atan2(p.vy, p.vx);
       if (!busy && p.use >= 0) {
-        this.useMove(p, p.use);
-        if (p.bot) p.use = -1;
+        const q = p.wantCatch && !p.duel && !p.wild && !p.npc && this.mode !== 'br' ? this.duelTarget(p) : null;
+        if (q) {
+          this.startDuel(p, q);
+          if (p.bot) p.use = -1;
+        } else {
+          this.useMove(p, p.use);
+          if (p.bot) p.use = -1;
+        }
       }
-      if (!busy && p.wantThrow && p.throwCd <= 0 && p.balls > 0) this.throwBall(p);
       if (!p.bot) this.forage(p, dt);
       if (p.party.length) this.followers(p, dt);
       if (!p.wild && (p.townT -= dt) <= 0) {
@@ -251,7 +287,12 @@ export function WorldMovement(Base) {
       return clamp((24 - q.r) / 60, 0, 0.15);
     }
     pressured(p) {
-      for (const q of this.players.values()) if (q !== p && !q.dead && q.A.pressure && Math.hypot(q.x - p.x, q.y - p.y) < 260) return true;
+      for (const q of this.players.values()) {
+        if (q === p || q.dead || !q.A.pressure) continue;
+        // A duelist feels only its partner's Pressure; bystanders never slow a duel down.
+        if (p.duel ? q.id !== p.duel.id : q.duel) continue;
+        if (Math.hypot(q.x - p.x, q.y - p.y) < 260) return true;
+      }
       return false;
     }
     // Snap a human's aim onto the closest target inside a narrow cone, so near-misses still connect.

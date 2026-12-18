@@ -62,8 +62,8 @@
           </div>
           <div id="menuErr"></div>
           <div class="hint">
-            Move: mouse / WASD / gamepad / touch · Attack: 1-4, click, right-click, Space, E · Q dodge · C throw Poké Ball · R swap party · 5-0 upgrade stats · I info · G challenge gym/league · J
-            journey · O world map (click a visited town to Fly) · P photo (seed and score stamp) · F steering · M mute · Enter chat
+            Move: mouse / WASD / gamepad / touch · Attack: 1-4, click, right-click, Space, E · Q dodge · hold C (or LB / touch CATCH) + attack a wild Pokémon to start a 1v1 duel; win to catch it · R
+            swap party · 5-0 upgrade stats · I info · G challenge gym/league · J journey · O world map (click a visited town to Fly) · P photo (seed and score stamp) · F steering · M mute · Enter chat
           </div>
         </div>
       </div>
@@ -128,7 +128,14 @@
         <div class="abl" id="teamScore" hidden></div>
         <div id="party"></div>
         <div class="bag">
-          <button class="btn small" id="ballBtn">◓ BALL <span class="n"></span> (C)</button><span id="held"></span>
+          <button
+            class="btn small"
+            id="catchBtn"
+            title="Catch: hold to arm, then attack a wild Pokémon to start a 1v1 duel"
+            aria-label="Catch: hold to arm, then attack a wild Pokémon to start a 1v1 duel"
+          >
+            CATCH</button
+          ><span id="pcHud" class="pcHud" title="Pokémon stored in your PC"></span><span id="held"></span>
         </div>
       </div>
       <div id="tools">

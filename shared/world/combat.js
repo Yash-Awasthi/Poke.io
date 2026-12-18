@@ -8,6 +8,7 @@ import {
   HELD_NAMES,
   KIND,
   PARTY_MAX,
+  PC_MAX,
   REGIONS,
   SKY_BOOST,
   SOLID,
@@ -27,13 +28,135 @@ import { sameTeam } from '../rules.js';
 /** @param {new (...args: any[]) => any} Base */
 export function WorldCombat(Base) {
   return class extends Base {
+    // ---- Catch duels (BR-CATCH, user_requirement.md item 10) ----
+    // A duel is stored on both participants as { id: partnerId, t: elapsedSeconds }. C + attack starts it,
+    // defeating the wild partner catches it, and no third party can touch either side while it runs.
+    duelWith(p) {
+      const d = p?.duel;
+      if (!d) return null;
+      const o = this.players.get(d.id);
+      if (!o || o === p || o.dead || o.duel?.id !== p.id) {
+        p.duel = null;
+        return null;
+      }
+      return o;
+    }
+    // True when a and b may interact: self, neither in a duel, or mutual duel partners. Null-safe and fail-closed.
+    duelOkay(a, b) {
+      if (a === b) return true;
+      const da = a?.duel,
+        db = b?.duel;
+      if (!da && !db) return true;
+      if (!da || !db || da.id !== b?.id || db.id !== a?.id) return false;
+      return this.players.get(da.id) === b && this.players.get(db.id) === a;
+    }
+    // Start an isolated 1v1 duel between trainer a and wild q. Target choice/range lives in movement.duelTarget;
+    // this only re-checks eligibility. No RNG is drawn, so same-seed runs stay deterministic.
+    startDuel(a, q) {
+      if (!a || !q || a === q || a.dead || q.dead) return false;
+      if (!q.wild || q.boss || q.npc || a.wild || a.npc) return false;
+      if (this.mode === 'br' || a.duel || q.duel) return false;
+      if (this.players.get(a.id) !== a || this.players.get(q.id) !== q) return false;
+      a.duel = { id: q.id, t: 0 };
+      q.duel = { id: a.id, t: 0 };
+      a.use = -1; // consume the triggering attack press
+      q.aggro = a.id;
+      q.aggroT = Math.max(q.aggroT || 0, 12);
+      const an = a.name || 'Trainer',
+        bn = this.label(q);
+      this.fx.push({ k: 'duel', id: a.id, by: a.id, a: a.id, to: q.id, other: q.id, w: q.id, an, bn, x: Math.round(q.x), y: Math.round(q.y), s: `${an} challenges ${bn} (Lv${q.lvl})!` });
+      return true;
+    }
+    // Release a duel from either side (or an orphaned duelist): clears both duel fields, gives the wild its normal
+    // aggro window on the trainer, and emits one duelEnd fx. reason 'win' clears silently for winDuel.
+    endDuel(ref, reason = 'gone') {
+      const p = typeof ref === 'number' ? this.players.get(ref) : ref;
+      if (!p || !p.duel) return null;
+      const o = this.players.get(p.duel.id) || null;
+      const mutual = !!o && o !== p && o.duel?.id === p.id;
+      p.duel = null;
+      if (mutual) o.duel = null;
+      if (reason === 'win') return o;
+      const trainer = p.wild ? (mutual ? o : null) : p;
+      const wild = p.wild ? p : mutual && o.wild ? o : null;
+      if (wild && !wild.dead) {
+        wild.aggro = trainer?.id || wild.aggro || 0;
+        wild.aggroT = trainer ? 12 : 0;
+      }
+      const msg = { timeout: 'The duel timed out!', leash: 'The duel broke off!', lost: 'Duel lost!', gone: 'The duel ended.' }[reason] || 'The duel ended.';
+      this.fx.push({ k: 'duelEnd', id: trainer?.id ?? p.id, by: trainer?.id ?? p.id, s: msg, x: Math.round(p.x), y: Math.round(p.y) });
+      return o;
+    }
+    // Loss path: either order of arguments. Clears the duel on both sides; the wild stays wild and released.
+    loseDuel(x, y) {
+      const p = typeof x === 'number' ? this.players.get(x) : x;
+      const o = typeof y === 'number' ? this.players.get(y) : y;
+      const wild = p?.wild ? p : o?.wild ? o : null;
+      const trainer = wild === p ? o : p;
+      return this.endDuel(trainer || wild || p || o, 'lost');
+    }
+    // Win path: the wild duel target is defeated, so it is caught instead of knocked out. One catch fx, no ko fx,
+    // no EXP, streak or kill credit. Uses makeMon/giveMon when present, with an inline party/PC fallback.
+    winDuel(a, q) {
+      if (!a || !q) return false;
+      this.endDuel(a, 'win');
+      a.duel = null;
+      q.duel = null;
+      const form = this.formFor(q.sp, q.rf),
+        moves = q.temp ? this.startMoves(form, q.lvl) : [...q.moves],
+        hp = Math.max(1, Math.round(q.mh / (q.boss ? 3 : 1) / (q.temp?.k === 'gmax' ? 2 : 1))),
+        up = [...(q.up || [0, 0, 0, 0, 0, 0])];
+      let mon = null;
+      if (typeof this.makeMon === 'function') mon = this.makeMon(q.sp, q.lvl, { form, rf: q.rf, moves, hp, iv: [...q.iv], nat: q.nat, up, shiny: q.shiny });
+      if (!mon) {
+        mon = {
+          rf: q.rf,
+          sp: q.sp,
+          form,
+          lvl: q.lvl,
+          exp: this.expAt(q.sp, q.lvl),
+          hp,
+          mh: hp,
+          moves,
+          cd: [0, 0, 0, 0],
+          iv: [...q.iv],
+          nat: q.nat,
+          up,
+          pts: 0,
+          status: null,
+          statusT: 0,
+          st: [0, 0, 0, 0, 0],
+          shiny: q.shiny,
+          item: null,
+          pending: null,
+          fainted: false,
+        };
+      }
+      if (typeof this.giveMon === 'function') this.giveMon(a, mon);
+      else {
+        if (!Array.isArray(a.party)) a.party = [];
+        if (a.party.length < PARTY_MAX) a.party.push(mon);
+        else {
+          if (!Array.isArray(a.pc)) a.pc = [];
+          a.pc.push(mon);
+          while (a.pc.length > PC_MAX) a.pc.shift();
+        }
+      }
+      q.hp = 0;
+      q.dead = true;
+      q.aggro = 0;
+      q.aggroT = 0;
+      if (this.players.get(q.id) === q) this.players.delete(q.id);
+      this.fx.push({ k: 'catch', id: a.id, sp: q.sp, boss: 0, sh: q.shiny ? 1 : 0, x: Math.round(q.x), y: Math.round(q.y), s: `Gotcha! ${this.spName(q)} was caught!` });
+      return true;
+    }
     assist(p, kind, wildOnly = false) {
-      const range = { melee: p.r + 110, beam: 430, proj: 500, multi: 460, ball: 480 }[kind];
+      const range = { melee: p.r + 110, beam: 430, proj: 500, multi: 460 }[kind];
       if (!range) return;
       let best = null,
         bs = 0.6;
       for (const q of this.players.values()) {
-        if (q === p || q.dead || (wildOnly && !q.wild)) continue;
+        if (q === p || q.dead || (wildOnly && !q.wild) || !this.duelOkay(p, q)) continue;
         const d = Math.hypot(q.x - p.x, q.y - p.y);
         if (d > range + q.r) continue;
         const da = angDiff(Math.atan2(q.y - p.y, q.x - p.x), p.aim) - Math.atan2(q.r, d) * 0.5;
@@ -66,7 +189,7 @@ export function WorldCombat(Base) {
         type = this.moveType(p, m);
       const f = { k: kind, mv: name, t: type, id: p.id, x: Math.round(p.x), y: Math.round(p.y), a: +p.aim.toFixed(2), r: Math.round(p.r) };
       const hitIn = (cx, cy, rad, o) => {
-        for (const q of this.players.values()) if (q !== p && !q.dead && Math.hypot(q.x - cx, q.y - cy) < rad + q.r) this.hit(p, q, m, o);
+        for (const q of this.players.values()) if (q !== p && !q.dead && this.duelOkay(p, q) && Math.hypot(q.x - cx, q.y - cy) < rad + q.r) this.hit(p, q, m, o);
       };
       const target = () => {
         const d = clamp(p.ad, 60, KIND[kind].range);
@@ -102,7 +225,7 @@ export function WorldCombat(Base) {
             break;
           }
         for (const q of this.players.values()) {
-          if (q === p || q.dead) continue;
+          if (q === p || q.dead || !this.duelOkay(p, q)) continue;
           const dx = q.x - p.x,
             dy = q.y - p.y,
             along = dx * ax + dy * ay;
@@ -154,89 +277,20 @@ export function WorldCombat(Base) {
       this.proj.push(b);
       return b;
     }
-    throwBall(p) {
-      if (this.overBudget('proj')) return;
-      p.balls--;
-      p.throwCd = 1;
-      p.prot = 0;
-      p.faceT = 0.35;
-      if (!p.bot) this.assist(p, 'ball', true);
-      const ax = Math.cos(p.aim),
-        ay = Math.sin(p.aim);
-      this.proj.push({ id: this.pid++, o: p.id, ball: 1, mv: 'poke-ball', t: 'normal', ttl: 1, r: 9, x: p.x + ax * p.r, y: p.y + ay * p.r, vx: ax * 520, vy: ay * 520 });
-      this.fx.push({ k: 'throw', id: p.id, a: +p.aim.toFixed(2) });
-    }
-    catchChance(a, q) {
-      const status = q.status === 'sleep' || q.status === 'freeze' ? 1.6 : q.status ? 1.3 : 1;
-      return clamp((1 - (0.85 * q.hp) / q.mh) * status * Math.min(1, (a.lvl + 3) / q.lvl) * (q.boss ? 0.15 : 1) * (q.wild ? 1 : 0.6), 0.03, 0.95);
-    }
-    resolveCatch(q, a = this.players.get(q.catchBy), p = q.catchP) {
-      const trainer = !q.wild;
-      if (!a || a.dead || q.dead || this.rand() >= p) {
-        if (!trainer) {
-          q.stun = 0;
-          q.aggro = q.catchBy;
-          q.aggroT = 12;
-        }
-        return this.fx.push({ k: 'txt', id: q.id, s: trainer ? 'Dodged the ball!' : 'It broke free!' }, { k: 'free', id: q.id, x: Math.round(q.x), y: Math.round(q.y) });
-      }
-      if (!trainer) this.players.delete(q.id);
-      const mh = Math.round(q.mh / (q.boss ? 3 : 1) / (q.temp?.k === 'gmax' ? 2 : 1));
-      const mon = {
-        rf: q.rf,
-        sp: q.sp,
-        form: this.formFor(q.sp, q.rf),
-        lvl: q.lvl,
-        exp: this.expAt(q.sp, q.lvl),
-        hp: mh,
-        mh,
-        moves: q.temp ? this.startMoves(this.formFor(q.sp, q.rf), q.lvl) : [...q.moves],
-        cd: [0, 0, 0, 0],
-        iv: [...q.iv],
-        nat: q.nat,
-        up: [...q.up],
-        pts: 0,
-        status: null,
-        statusT: 0,
-        st: [0, 0, 0, 0, 0],
-        shiny: q.shiny,
-        item: null,
-        pending: null,
-        fainted: false,
-      };
-      const room = a.party.length < PARTY_MAX;
-      if (room) a.party.push(mon);
-      const whose = trainer ? `a copy of ${q.name}'s ${this.spName(q)}` : this.spName(q);
-      this.fx.push({ k: 'catch', id: a.id, sp: q.sp, boss: q.boss ? 1 : 0, x: Math.round(q.x), y: Math.round(q.y), s: `Gotcha! ${whose} was caught!${room ? '' : ' Party full, sent to the PC.'}` });
-      if (trainer) this.fx.push({ k: 'feed', s: `${a.name} caught a copy of ${q.name}'s ${this.spName(q)}!` });
-    }
     stepProj(dt) {
       // Accuracy stat is ignored: aiming the projectile is the accuracy check.
       this.proj = this.proj.filter(b => {
         b.x += b.vx * dt;
         b.y += b.vy * dt;
         if ((b.ttl -= dt) <= 0 || SOLID.has(this.tile(b.x, b.y))) return false;
+        const a = this.players.get(b.o);
         for (const q of this.players.values()) {
-          if (q.id === b.o || q.dead || q.catching > 0 || (b.ball && q.npc)) continue;
+          if (q.id === b.o || q.dead) continue;
+          // Duel isolation: a follower shot never interferes while its owner duels, and shots pass unrelated duelists through.
+          if (b.sup && a?.duel) continue;
+          if (!this.duelOkay(a, q)) continue;
           const rr = q.r + b.r;
           if ((q.x - b.x) ** 2 + (q.y - b.y) ** 2 >= rr * rr) continue;
-          const a = this.players.get(b.o);
-          if (b.ball) {
-            if (!a || a.dead) return false;
-            if (q.hp < q.mh * 0.05) {
-              this.fx.push({ k: 'txt', id: q.id, s: 'Too weak to catch!' });
-              return false;
-            }
-            const chance = this.catchChance(a, q);
-            if (q.wild) {
-              q.catching = 0.5;
-              q.catchBy = a.id;
-              q.catchP = chance;
-              q.stun = 0.5;
-            } else this.pending.push({ t: 0.3, a: a.id, q: q.id, p: chance });
-            this.fx.push({ k: 'ball', id: q.id, x: Math.round(q.x), y: Math.round(q.y), tr: q.wild ? 0 : 1 });
-            return false;
-          }
           if (a && !a.dead) this.hit(a, q, this.d.moves[b.mv], { cap: b.cap, pw: b.sup ? (this.d.moves[b.mv].p || 50) * b.sup : 0 });
           this.fx.push({ k: 'pop', x: Math.round(b.x), y: Math.round(b.y), t: b.t, mv: b.mv });
           return false;
@@ -250,7 +304,7 @@ export function WorldCombat(Base) {
         const a = this.players.get(s.o),
           m = this.d.moves[s.mv];
         if (a && !a.dead) {
-          for (const q of this.players.values()) if (q !== a && !q.dead && Math.hypot(q.x - s.x, q.y - s.y) < s.r + q.r) this.hit(a, q, m);
+          for (const q of this.players.values()) if (q !== a && !q.dead && this.duelOkay(a, q) && Math.hypot(q.x - s.x, q.y - s.y) < s.r + q.r) this.hit(a, q, m);
         }
         this.fx.push({ k: 'boom', x: Math.round(s.x), y: Math.round(s.y), r: Math.round(s.r), t: m.t, mv: s.mv });
         return false;
@@ -263,10 +317,11 @@ export function WorldCombat(Base) {
             m = this.d.moves[z.mv];
           if (a && !a.dead) {
             for (const q of this.players.values()) {
-              if (q === a || q.dead || Math.hypot(q.x - z.x, q.y - z.y) > z.r + q.r * 0.5) continue;
+              if (q === a || q.dead || !this.duelOkay(a, q) || Math.hypot(q.x - z.x, q.y - z.y) > z.r + q.r * 0.5) continue;
               this.hit(a, q, m, { pw: m.p ? m.p * 0.35 : 20, cap: 0.08, zone: 1 });
+              if (!this.players.has(q.id)) continue; // winDuel removed the wild: skip trailing status/stage on the caught mon
               if (z.mv === 'toxic-spikes' || z.mv === 'toxic-debris') this.applyStatus(q, 'poison', a);
-              if (z.mv === 'sticky-web' && q.st[4] > -2) this.stage(q, 4, -1, true);
+              if (z.mv === 'sticky-web' && q.st[4] > -2) this.stage(q, 4, -1, true, a);
             }
           }
         }
@@ -322,6 +377,7 @@ export function WorldCombat(Base) {
     newRound() {
       this.round++;
       this.over = 0;
+      for (const p of this.players.values()) if (p.duel) p.duel = null; // BR reset: no duel survives a new round
       for (const p of [...this.players.values()]) if (p.wild) this.players.delete(p.id);
       this.proj = [];
       this.zones = [];
@@ -413,7 +469,8 @@ export function WorldCombat(Base) {
       return k;
     }
     hit(a, q, m, o = {}) {
-      if (q.dead || q.catching > 0) return;
+      if (!this.duelOkay(a, q)) return; // duel isolation: only mutual partners (or self) interact; no fx, no RNG draw
+      if (q.dead) return;
       if (this.quiet && !q.wild && !q.npc) return this.fx.push({ k: 'txt', id: q.id, s: 'Explored!' });
       if (this.teamsOn && sameTeam(a, q)) return this.fx.push({ k: 'txt', id: q.id, s: 'Team!' });
       if (q.prot > 0) return;
@@ -428,7 +485,7 @@ export function WorldCombat(Base) {
       const type = this.moveType(a, m),
         qA = a.A.moldBreaker ? {} : q.A,
         I = this.held(a);
-      if (qA.immune?.includes(type)) return this.absorb(q, type);
+      if (qA.immune?.includes(type)) return this.absorb(q, type, a);
       const aimed = !o.zone && m.k !== 'aoe' && m.k !== 'quake';
       if (this.rand() < (qA.dodge || 0) + (aimed ? this.sizeEvade(q) : 0)) return this.fx.push({ k: 'txt', id: q.id, s: 'Missed!' });
       if (m.c !== 'status' || o.pw) {
@@ -465,6 +522,11 @@ export function WorldCombat(Base) {
         }
         this.fx.push({ k: 'dmg', id: q.id, by: a.id, x: Math.round(q.x), y: Math.round(q.y - q.r), v: dmg, e: eff, c: crit ? 1 : 0, cb: a.chain.n });
         q.flash = 0.15;
+        // Final blow on the wild duel partner: winning the duel catches it instead of knocking it out. Nothing below runs.
+        if (dmg >= q.hp && q.wild && q.duel?.id === a.id && a.duel?.id === q.id) {
+          this.winDuel(a, q);
+          return;
+        }
         if (!o.zone && !q.A.anchor && dmg > 0) {
           const ang = Math.atan2(q.y - a.y, q.x - a.x),
             kb = (120 + (o.pw || m.p || 40) * 2) * clamp(4 / Math.sqrt(q.kg), 0.15, 1.5) * (phys ? 1.3 : 1);
@@ -473,14 +535,20 @@ export function WorldCombat(Base) {
         }
         if (type === 'water' && dmg > 0) q.wet = 4;
         if (q.boss && !a.wild) (q.raid ??= {})[a.id] = (q.raid[a.id] || 0) + dmg;
-        this.damage(q, dmg, a.id);
+        if (q.duel && a.duel && String(q.duel.id) === String(a.id) && String(a.duel.id) === String(q.id)) {
+          q.hp -= dmg;
+          if (q.hp <= 0) {
+            this.winDuel(a, q);
+            return;
+          }
+        } else this.damage(q, dmg, a.id);
         if (wasWet && type === 'ice' && !q.dead && this.rand() < 0.35 && this.applyStatus(q, 'freeze', a)) this.fx.push({ k: 'txt', id: q.id, s: 'Frozen solid!' });
         if (m.dr > 0) a.hp = Math.min(a.mh, a.hp + (dmg * m.dr) / 100);
         if (I.bell) a.hp = Math.min(a.mh, a.hp + dmg * I.bell);
         if (m.dr < 0 && !a.A.rockHead && !a.A.magicGuard) this.damage(a, (-dmg * m.dr) / 100, q.id);
         if (I.recoil && !a.A.magicGuard && dmg > 0) this.damage(a, dmg * I.recoil, q.id);
         if (o.contact && !q.dead) this.contact(a, q);
-        if (!q.dead && dmg > 0) this.reactHit(q, type, phys);
+        if (!q.dead && dmg > 0) this.reactHit(q, type, phys, a);
         if (a.A.stench && this.rand() < 0.1 && !q.A.noFlinch) q.stun = Math.max(q.stun, 0.4);
       }
       if (!q.dead && !a.dead && !o.zone) {
@@ -490,11 +558,11 @@ export function WorldCombat(Base) {
         } else this.effects(a, q, m);
       }
     }
-    absorb(q, type) {
+    absorb(q, type, by = null) {
       const how = q.A.absorb;
       if (how === 'heal') q.hp = Math.min(q.mh, q.hp + q.mh / 4);
       else if (how === 'fire') q.ffire = true;
-      else if (ABSORB_STAT[how]) this.stage(q, ...ABSORB_STAT[how]);
+      else if (ABSORB_STAT[how]) this.stage(q, ...ABSORB_STAT[how], false, by);
       this.fx.push({ k: 'txt', id: q.id, s: `${this.abName(q)}!` });
     }
     contact(a, q) {
@@ -506,20 +574,28 @@ export function WorldCombat(Base) {
       }
       if (A.spiky && !a.A.magicGuard) this.damage(a, a.mh / 8, q.id);
       if (I.helmet && !a.A.magicGuard) this.damage(a, a.mh * I.helmet, q.id);
-      if (A.gooey) this.stage(a, 4, -1, true);
+      if (A.gooey) this.stage(a, 4, -1, true, q);
       if (a.A.poisonTouch && this.rand() < 0.3) this.applyStatus(q, 'poison', a);
     }
-    reactHit(q, type, phys) {
+    reactHit(q, type, phys, by = null) {
       const A = q.A;
-      if (A.justified && type === 'dark') this.stage(q, 0, 1);
-      if (A.rattled && ['bug', 'ghost', 'dark'].includes(type)) this.stage(q, 4, 1);
-      if (A.stamina && q.st[1] < 4) this.stage(q, 1, 1);
+      if (A.justified && type === 'dark') this.stage(q, 0, 1, false, by);
+      if (A.rattled && ['bug', 'ghost', 'dark'].includes(type)) this.stage(q, 4, 1, false, by);
+      if (A.stamina && q.st[1] < 4) this.stage(q, 1, 1, false, by);
       if (A.weakArmor && phys) {
-        this.stage(q, 1, -1);
-        this.stage(q, 4, 2);
+        this.stage(q, 1, -1, false, by);
+        this.stage(q, 4, 2, false, by);
       }
     }
-    stage(p, i, ch, byOther = false) {
+    stage(p, i, ch, byOther = false, by = null) {
+      // Duel isolation: a duelist's stages change only by itself or its partner, and a duelist changes no bystander.
+      if (p.duel) {
+        const partner = !!by && p.duel.id === by.id && by.duel?.id === p.id;
+        if (by !== p && !partner) {
+          if (by != null) return; // third party or stale ref
+          if (byOther && ch < 0) return; // null actor: self-boost (Speed Boost/Defiant) allowed, external Intimidate blocked
+        }
+      } else if (by?.duel) return;
       if (byOther && ch < 0 && p.A.clearBody) return;
       if (p.A.simple) ch *= 2;
       if (p.A.contrary) ch = -ch;
@@ -527,11 +603,13 @@ export function WorldCombat(Base) {
       p.stT = 0;
       this.fx.push({ k: 'stat', id: p.id, up: ch > 0 ? 1 : 0 });
       if (byOther && ch < 0 && !p.A.contrary) {
-        if (p.A.defiant) this.stage(p, 0, 2);
-        if (p.A.competitive) this.stage(p, 2, 2);
+        if (p.A.defiant) this.stage(p, 0, 2, false, by);
+        if (p.A.competitive) this.stage(p, 2, 2, false, by);
       }
     }
     applyStatus(q, ail, by) {
+      // Duel isolation: a duelist only receives status from itself or its mutual partner, and a duelist cannot status bystanders.
+      if ((q.duel || by?.duel) && !this.duelOkay(by, q)) return false;
       if (q.status || !AILMENT_TIME[ail] || q.A.noStatus?.includes(ail)) return false;
       q.status = ail;
       q.statusT = AILMENT_TIME[ail] * (q.A.shortStatus ? 0.5 : 1);
@@ -540,6 +618,7 @@ export function WorldCombat(Base) {
       return true;
     }
     effects(a, q, m) {
+      if (!this.duelOkay(a, q)) return; // duel isolation: self and partner effects only, no RNG draw otherwise
       const serene = a.A.serene ? 2 : 1,
         guarded = m.c !== 'status' && q.A.shieldDust;
       const roll = c => this.rand() * 100 < c * serene;
@@ -551,7 +630,7 @@ export function WorldCombat(Base) {
           if (i === undefined) continue;
           const tgt = m.c === 'status' ? q : ch > 0 || selfDrop ? a : q;
           if (tgt !== a && guarded) continue;
-          this.stage(tgt, i, ch, tgt !== a);
+          this.stage(tgt, i, ch, tgt !== a, a);
         }
       }
       if (q !== a && !guarded && m.ail !== 'none' && roll(m.ac || (m.c === 'status' ? 100 : 0))) this.applyStatus(q, m.ail, a);
@@ -559,9 +638,16 @@ export function WorldCombat(Base) {
     }
     damage(p, amt, byId) {
       if (p.dead) return;
+      // A duelist takes damage only from its duel partner or itself; third-party hits, DoTs and hazards are ignored.
+      if (p.duel && byId !== p.id && String(byId) !== String(p.duel.id)) return;
       if (this.quiet && !p.wild && !p.npc) return; // explore mode: trainers do not lose HP at all
       const src = byId == null ? null : this.players.get(byId);
+      // Duel isolation: a duelist only takes damage from itself or its mutual partner; environment and third parties are blocked,
+      // and a duelist cannot hurt a non-partner.
+      if ((p.duel || src?.duel) && !this.duelOkay(src, p)) return;
       if (this.teamsOn && src && src.id !== p.id && sameTeam(src, p)) return; // friendly fire, from any source
+      // A lethal partner-sourced blow on a wild duelist wins the duel (catch) instead of a knockout (covers DoT ticks).
+      if (p.hp - amt <= 0 && p.wild && src && src !== p && p.duel?.id === src.id && src.duel?.id === p.id) return this.winDuel(src, p);
       p.hp -= amt;
       if (p.hp <= 0) this.ko(p, src);
     }
@@ -588,6 +674,8 @@ export function WorldCombat(Base) {
       }
     }
     ko(p, k) {
+      // Duel cleanup first: a knockout ends any duel and releases the wild without a catch, before killer stages/aftermath run.
+      if (p.duel) this.endDuel(p, p.wild ? 'gone' : 'lost');
       const killer = k && k !== p ? k : null;
       if (killer) {
         killer.kills++;
@@ -596,11 +684,11 @@ export function WorldCombat(Base) {
           if (STREAK_TITLES[killer.streak]) this.fx.push({ k: 'feed', s: `${killer.name} is ${STREAK_TITLES[killer.streak]}! (${killer.streak} KOs)`, streak: killer.streak });
         }
         if (!killer.dead) {
-          if (killer.A.moxie) this.stage(killer, 0, 1);
-          if (killer.A.moxieSpa) this.stage(killer, 2, 1);
+          if (killer.A.moxie) this.stage(killer, 0, 1, false, killer);
+          if (killer.A.moxieSpa) this.stage(killer, 2, 1, false, killer);
           if (killer.A.beastBoost) {
             const i = killer.stat.indexOf(Math.max(...killer.stat));
-            this.stage(killer, i, 1);
+            this.stage(killer, i, 1, false, killer);
           }
           if (p.A.aftermath && !killer.A.magicGuard && Math.hypot(killer.x - p.x, killer.y - p.y) < p.r + killer.r + 60) this.damage(killer, killer.mh / 4, p.id);
         }

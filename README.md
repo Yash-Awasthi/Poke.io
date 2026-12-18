@@ -62,11 +62,11 @@ Limits the server enforces on every connection:
 | Move | Your Pokémon steers toward the mouse in any direction. WASD/arrows override. `F` toggles mouse steering. |
 | Aim | Mouse. The foe nearest your cursor is soft-locked (red ring) and gets every attack. |
 | Moves | `1`-`4`, left click (move 1), right click (move 2), Space (move 3), `E` (move 4) |
-| Gamepad | Left stick moves (analog, 0.2 dead zone), right stick aims, A/B/X/Y fire moves 1-4, RT/LT fire moves 1-2, RB dodges, LB throws. Release the right stick and the aim falls back to the nearest foe. |
-| Touch | Drag anywhere to steer (a stick ring appears under your thumb). A quick tap picks the target nearest the tapped spot and locks the attacks on it; tap again to change targets. The four move buttons, DODGE and THROW work as buttons. Laid out for a 360×640 phone. |
+| Gamepad | Left stick moves (analog, 0.2 dead zone), right stick aims, A/B/X/Y fire moves 1-4, RT/LT fire moves 1-2, RB dodges, LB is the catch control (hold LB + attack starts a catch duel). Release the right stick and the aim falls back to the nearest foe. |
+| Touch | Drag anywhere to steer (a stick ring appears under your thumb). A quick tap picks the target nearest the tapped spot and locks the attacks on it; tap again to change targets. The four move buttons, DODGE and CATCH work as buttons. Laid out for a 360×640 phone. |
 | Dodge roll | `Q` (gamepad RB, or the DODGE button). Brief invulnerability. |
 | Stat upgrades | `5`-`0` = HP/Atk/Def/SpA/SpD/Spe, or click the panel |
-| Throw Poké Ball | `C` (gamepad LB) |
+| Catch duel | Hold `C` + attack (gamepad LB, or touch CATCH). `C` alone does nothing. |
 | Swap party Pokémon | `R`, or click a party slot |
 | World map | `O` |
 | Info | `I` or Tab shows stats, ability, size and evolutions |
@@ -118,8 +118,10 @@ On phones, drag anywhere to move and tap the move buttons. Aiming is automatic.
   - Wild Pokémon are natives of their region and biome, including regional forms in Alola, Galar and Paldea. Legendary raid bosses reward everyone who fought them.
 - **Foraging:** running through grass, surfing, or bumping into trees can drop berries and Rare Candy, or ambush you with a low-level wild Pokémon.
 - **Catching:**
-  - Throw balls at wild Pokémon, or at other trainers' Pokémon (you get a copy; they keep theirs). The target needs at least 5% HP.
-  - Your party of 3 trails behind you and fires support shots. Swapping is instant, and a teammate steps in when your active Pokémon faints.
+  - Hold `C` and attack a nearby wild Pokémon to start a 1v1 duel; `C` alone does nothing. No other Pokémon can interrupt it. Defeat the target in the duel to catch it.
+  - Caught Pokémon join your party if there is room, otherwise they go to the PC (30 slots). Your party trails behind you and fires support shots.
+  - Swapping is instant, and a healthy teammate steps in when your active Pokémon faints; without one, your trainer dies.
+  - See [`docs/CATCH_DUEL.md`](docs/CATCH_DUEL.md) for the full duel rules.
 - **Profile:**
   - You start with 29 starters. Catching a Pokémon unlocks its line.
   - More catches of a line raise its mastery, which means stronger starting moves. 10 catches unlock its shiny.
@@ -145,7 +147,7 @@ On phones, drag anywhere to move and tap the move buttons. Aiming is automatic.
 - **Day/night:** a 6-minute day. Nights are dark with light around Pokémon and towns, Ghost and Dark moves get 1.2x, and more Ghost and Dark types spawn.
 - **Regional weather:** rain, harsh sun, sandstorm, snow and fog. Each changes per region every 1-2.5 minutes, boosts matching types, and has on-screen effects.
 - **Cries:** real Pokémon cries (`npm run fetch` downloads them) on spawn, swap, evolution and catch.
-- **Quests:** 3 rotating objectives that pay out Poké Balls, Rare Candy, held items or EXP.
+- **Quests:** 3 rotating objectives that pay out Rare Candy, held items or bonus EXP.
 - **Area signs:** FireRed-style popups for each region, town and biome.
 - **Title screen:** a live world with bots fighting behind the menu.
 - **Pause and options:** `Esc` pauses offline play. You can set music and SFX volume, particle quality, screen shake and name tags.

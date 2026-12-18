@@ -919,6 +919,21 @@ label {
   line-height: var(--pk-leading);
 }
 
+#catchBtn {
+  flex: none;
+}
+
+#pcHud,
+.pcHud {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  min-width: 0;
+  white-space: nowrap;
+  color: var(--pk-ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
 #held {
   display: flex;
   align-items: center;
@@ -2000,7 +2015,7 @@ label {
     min-height: 44px;
     font-size: var(--pk-text);
   }
-  #ballBtn {
+  #catchBtn {
     min-height: 44px;
   }
   #party {
@@ -2150,7 +2165,7 @@ label {
     gap: 4px;
     margin-top: 4px;
   }
-  #me #ballBtn {
+  #me #catchBtn {
     min-width: 0;
     padding: 4px 4px;
   }
@@ -2175,7 +2190,7 @@ label {
   #joinLink,
   .move,
   #dodgeBtn,
-  #ballBtn {
+  #catchBtn {
     min-height: 44px;
   }
   #joinCopyBtn,
@@ -2206,7 +2221,7 @@ label {
     flex-wrap: nowrap;
     gap: 4px;
   }
-  #ballBtn {
+  #catchBtn {
     min-height: 0;
     padding: 4px 4px;
   }

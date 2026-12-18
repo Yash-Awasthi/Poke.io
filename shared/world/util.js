@@ -19,6 +19,7 @@ export const ORBS = 6000,
   BOSS_EVERY = 150,
   SPAWN_PROT = 3,
   PARTY_MAX = 2,
+  PC_MAX = 30,
   BALLS_MAX = 10,
   // Fast travel is paid in upgrade points, so reach always trades against power.
   FLY_COST = 1;
