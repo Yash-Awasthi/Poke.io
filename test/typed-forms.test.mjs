@@ -1,4 +1,4 @@
-// BR-TYPEMOVES (user_requirement.md items 4 + 12): movesets must match the Pokémon's current type.
+﻿// BR-TYPEMOVES (user_requirement.md items 4 + 12): movesets must match the PokÃ©mon's current type.
 // Covers evolution type changes, temporary forms (Mega / Dynamax / Gmax) snapshot + restore, and learn/level invariants.
 // Fixture-safe: the fetched data set is preferred, the committed fixture is the fallback; eevee-line tests skip when absent.
 import test from 'node:test';
@@ -399,7 +399,7 @@ test('Squirtle level-up 5 -> 100: every level is own-type, <=4, unique, no off-t
     if (target === 20 && HAS_SURF) assert.ok(p.moves.includes('surf'), `L20 learns tutor Surf: ${p.moves}`);
     if (target === 32 && data.moves['hydro-pump']) {
       assert.ok(p.moves.includes('hydro-pump'), `L32 learns tutor Hydro Pump: ${p.moves}`);
-      const changed = p.moves.map((mv, i) => (mv !== before[i] ? i : -1)).filter(i => i >= 0);
+      const changed = p.moves.map((mv, i) => (i < before.length && mv !== before[i] ? i : -1)).filter(i => i >= 0);
       assert.ok(changed.length >= 1 && changed.length <= 2, `L32 replaces at least one slot: ${before} -> ${p.moves}`);
       for (const i of changed) assert.equal(p.cd[i], 0, `L32 replaced slot ${i} cooldown zeroed: ${p.cd}`);
       for (let i = 0; i < 4; i++) if (!changed.includes(i)) assert.equal(p.cd[i], 5, `L32 untouched slot ${i} keeps cooldown`);
