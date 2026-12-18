@@ -1,4 +1,4 @@
-import { tableLine } from '../shared/daily.js';
+﻿import { tableLine } from '../shared/daily.js';
 
 // One snapshot, serialised once. Every entity becomes a string a single time; a client's message is then just a
 // filter over references plus a join, so a full room costs one serialisation per entity, not one per client.
@@ -54,12 +54,12 @@ export function unionDeltas(entries) {
   return { a: [...add.values()], r: [...del] };
 }
 
-// One room: the authoritative world plus the sockets attached to it. No http, no timers, no process exit —
+// One room: the authoritative world plus the sockets attached to it. No http, no timers, no process exit â€”
 // the caller decides when to tick, so a test can drive a room with fake sockets.
 
 export const VIEW = 1800; // how far a client can see, in world units
 export const RATE = 60; // messages per second a client may send
-export const BURST = 90; // …and the burst allowed before it is cut off
+export const BURST = 90; // â€¦and the burst allowed before it is cut off
 
 // Client intent is untrusted: only finite numbers inside the ranges the simulation expects reach the world.
 const num = (v, lo, hi, d = 0) => (Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d);
@@ -84,8 +84,8 @@ export function intent(m) {
 const REWARDS = new Set(['balls', 'candy', 'item', 'exp']);
 
 export function createRoom({ world, mode = 'ffa', max = 30, bots = 20, view = VIEW, now = Date.now, log = console, daily = false }) {
-  const clients = new Map(); // socket → player entity
-  const viewers = new Map(); // socket → { name, x, y }: a spectator has no entity, only a camera
+  const clients = new Map(); // socket â†’ player entity
+  const viewers = new Map(); // socket â†’ { name, x, y }: a spectator has no entity, only a camera
   const stats = { rejectedInput: 0, rejectedMessage: 0, handlerErrors: 0 };
   let tableAt = -Infinity; // the first tick posts the daily table, then at most every 30 s
   // Orb deltas are one-shot, so a client that misses a snapshot would lose those orbs for good. Two guards: every
@@ -153,7 +153,7 @@ export function createRoom({ world, mode = 'ffa', max = 30, bots = 20, view = VI
     let best = null;
     for (const q of world.players.values()) {
       if (q.wild || q.npc || q.dead) continue;
-      if (!best || q.lvl > best.lvl || (q.lvl === best.lvl && (q.exp || 0) > (best.exp || 0)) || (q.lvl === best.lvl && (q.exp || 0) === (best.exp || 0) && q.id < best.id)) best = q;
+      if (!best || q.l > best.l || (q.l === best.l && (q.e || 0) > (best.e || 0)) || (q.l === best.l && (q.e || 0) === (best.e || 0) && q.id < best.id)) best = q;
     }
     return best;
   }

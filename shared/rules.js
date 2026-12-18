@@ -1,4 +1,4 @@
-// Pure Pokémon math and move classification shared by sim, renderer and tests.
+﻿// Pure PokÃ©mon math and move classification shared by sim, renderer and tests.
 export const TYPE_COLORS = {
   normal: '#a8a878',
   fire: '#f08030',
@@ -138,9 +138,9 @@ export function prep(d) {
   return d;
 }
 
-// Catch duel (user_requirement.md item 10 / BR-CATCH): C + attack starts a 1v1 duel; winning it catches the wild Pokémon.
+// Catch duel (user_requirement.md item 10 / BR-CATCH): C + attack starts a 1v1 duel; winning it catches the wild PokÃ©mon.
 export const DUEL = Object.freeze({ range: 260, leash: 360, time: 60, aimCone: 0.9 });
-export const DUEL_RULE = 'Catch: hold C + attack a wild Pokémon to start a 1v1 duel; win = catch.';
+export const DUEL_RULE = 'Catch: hold C + attack a wild PokÃ©mon to start a 1v1 duel; win = catch.';
 
 // Partner assist (user_requirement.md item 11 / BR-ASSIST): benched partners occasionally add an own-type attack when they can supplement the active Pokemon; suppressed during catch duels.
 export const ASSIST = Object.freeze({ tick: 0.5, chance: 0.25, cooldown: 3.0, range: 380, power: 0.5, cap: 0.12, supplement: 1.25 });
@@ -173,7 +173,7 @@ export function teamScores(players) {
     const t = out[p.team];
     if (!t) continue;
     t.members++;
-    t.l += p.lvl || 0;
+    t.l += p.l || 0;
     t.kos += p.kills || 0;
     if (!p.dead) t.alive++;
   }
