@@ -1,3 +1,5 @@
+import { MIX_DEFAULT, MIX_KEY, cryPitch, normalizeMix, masterGain, channelGains, cryVolume } from './sound.js';
+
 // Original route-style chiptune and SFX synthesized with WebAudio (no audio files).
 const NOTE = { C: 0, 'C#': 1, D: 2, 'D#': 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A: 9, 'A#': 10, B: 11 };
 const freq = n => {
@@ -62,12 +64,21 @@ const write = (k, v) => {
   } catch {}
 };
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const freshMix = m => ({ ...MIX_DEFAULT, ...m });
 
 export class Audio {
   constructor() {
     this.on = read(MUTE_KEY, '0') !== '1';
     const v = clamp(Number(read(VOL_KEY, '0.5')), 0, 1);
     this.volume = Number.isFinite(v) ? v : 0.5;
+    let stored = null;
+    const raw = read(MIX_KEY, null);
+    if (raw !== null) {
+      try {
+        stored = JSON.parse(raw);
+      } catch {}
+    }
+    this.mix = freshMix(normalizeMix(stored, MIX_DEFAULT));
     this.song = buildSong();
   }
 
@@ -75,13 +86,14 @@ export class Audio {
     if (this.ctx) return;
     const C = (this.ctx = new AudioContext());
     this.master = C.createGain();
-    this.master.gain.value = this.on ? this.volume : 0;
+    this.master.gain.value = masterGain(this.on, this.volume);
     this.master.connect(C.destination);
+    const g = channelGains(this.mix);
     this.music = C.createGain();
-    this.music.gain.value = 0.22 * (this.vol?.music ?? 1);
+    this.music.gain.value = g.music;
     this.music.connect(this.master);
     this.sfx = C.createGain();
-    this.sfx.gain.value = 0.5 * (this.vol?.sfx ?? 1);
+    this.sfx.gain.value = g.sfx;
     this.sfx.connect(this.master);
     const len = C.sampleRate * 0.5,
       buf = C.createBuffer(1, len, C.sampleRate),
@@ -97,12 +109,21 @@ export class Audio {
     setInterval(() => this.schedule(), 50);
   }
 
+  // Legacy music/sfx sliders map onto the persisted mix; cries stay untouched.
   setVolumes(music, sfx) {
-    this.vol = { music, sfx };
-    if (this.music) {
-      this.music.gain.value = 0.22 * music;
-      this.sfx.gain.value = 0.5 * sfx;
-    }
+    return this.setMix({ music, sfx });
+  }
+
+  // Merge three 0..1 channels into the current mix and persist; null/absent input resets to defaults.
+  setMix(input) {
+    const merged = input && typeof input === 'object' ? { ...this.mix, ...input } : null;
+    this.mix = freshMix(normalizeMix(merged, merged ? this.mix : MIX_DEFAULT));
+    write(MIX_KEY, JSON.stringify(this.mix));
+    if (this.master) this.master.gain.value = masterGain(this.on, this.volume);
+    const g = channelGains(this.mix);
+    if (this.music) this.music.gain.value = g.music;
+    if (this.sfx) this.sfx.gain.value = g.sfx;
+    return this.mix;
   }
 
   // One master level for music, SFX and cries; persisted with the mute flag.
@@ -110,23 +131,29 @@ export class Audio {
     const n = clamp(Number(v), 0, 1);
     this.volume = Number.isFinite(n) ? n : this.volume;
     write(VOL_KEY, String(this.volume));
-    if (this.master) this.master.gain.value = this.on ? this.volume : 0;
+    if (this.master) this.master.gain.value = masterGain(this.on, this.volume);
     return this.volume;
   }
 
   // Real Pokémon cry (OGG from PokeAPI), played through a plain audio element. Silent until start(),
   // which the game only calls from a click, so nothing autoplays before the first gesture.
-  cry(id) {
+  cry(id, stage = 0) {
     if (!this.on || !this.ctx || !id) return;
+    const v = cryVolume(this.mix, this.volume);
+    if (v <= 0) return;
     const a = new window.Audio(`/cries/${id}.ogg`);
-    a.volume = Math.min(1, 0.7 * (this.vol?.sfx ?? 1) * this.volume);
+    a.playbackRate = cryPitch(stage);
+    try {
+      a.preservesPitch = false;
+    } catch {}
+    a.volume = v;
     a.play().catch(() => {});
   }
 
   toggle() {
     this.on = !this.on;
     write(MUTE_KEY, this.on ? '0' : '1');
-    if (this.master) this.master.gain.value = this.on ? this.volume : 0;
+    if (this.master) this.master.gain.value = masterGain(this.on, this.volume);
     return this.on;
   }
 
@@ -183,7 +210,7 @@ export class Audio {
   play(kind, type) {
     if (!this.ctx || !this.on) return;
     const t = this.ctx.currentTime,
-      p = TYPE_PITCH[type] || 440;
+      p = Object.hasOwn(TYPE_PITCH, type) ? TYPE_PITCH[type] : 440;
     if (kind === 'cast') this.tone(t, p * 2, 0.12, { vol: 0.12, to: p });
     else if (kind === 'melee') {
       this.hiss(t, 0.08, 0.25, 2000);
@@ -211,5 +238,25 @@ export class Audio {
     else if (kind === 'evo') [392, 523, 659, 784, 659, 784, 1047].forEach((f, i) => this.tone(t + i * 0.12, f, 0.2, { vol: 0.2, wave: this.pulse }));
     else if (kind === 'ko') this.tone(t, 600, 0.6, { vol: 0.25, to: 60 });
     else if (kind === 'boss') [0, 0.3, 0.6].forEach(d => this.tone(t + d, 220, 0.25, { type: 'sawtooth', vol: 0.18, to: 440 }));
+    else if (kind === 'resist') {
+      this.hiss(t, 0.05, 0.12, 1200);
+      this.tone(t, 180, 0.09, { type: 'triangle', vol: 0.16, to: 110 });
+    } else if (kind === 'throw') {
+      this.hiss(t, 0.12, 0.18, 1500);
+      this.tone(t, 200, 0.12, { type: 'sine', vol: 0.14, to: 480 });
+    } else if (kind === 'shake') {
+      [0, 0.08].forEach(d => {
+        this.tone(t + d, 900, 0.025, { vol: 0.12 });
+        this.hiss(t + d, 0.025, 0.08, 3000);
+      });
+    } else if (kind === 'caught') {
+      [523, 659, 784, 1047].forEach((f, i) => this.tone(t + i * 0.07, f, 0.14, { vol: 0.18, wave: this.pulse }));
+      this.tone(t + 0.28, 1319, 0.36, { vol: 0.22, wave: this.pulse });
+      this.hiss(t + 0.3, 0.35, 0.12, 6000);
+      this.hiss(t + 0.42, 0.25, 0.08, 8000);
+    } else if (kind === 'breakout') {
+      this.hiss(t, 0.2, 0.22, 250);
+      this.tone(t, 140, 0.22, { type: 'triangle', vol: 0.28, to: 55 });
+    }
   }
 }

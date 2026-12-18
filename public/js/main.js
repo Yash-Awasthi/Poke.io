@@ -7,6 +7,7 @@ import { Input } from './input.js';
 import { Offline } from './offline.js';
 import { Net } from './net.js';
 import { Audio } from './audio.js';
+import { evolutionStage, cueForEvent } from './sound.js';
 import { Profile, SHINY_AT } from './profile.js';
 import { Quests } from './quests.js';
 import { setupCanvas, canvasScale } from './canvas.js';
@@ -85,6 +86,7 @@ const saved = (() => {
 const settings = {
   music: 1,
   sfx: 1,
+  cries: 1,
   particles: 'high',
   shake: true,
   names: true,
@@ -93,6 +95,9 @@ const settings = {
   motionUser: false,
   ...saved,
 };
+// Missing or malformed saved cry levels fall back to the default; a stored 0 stays 0, and out-of-range numbers clamp.
+if (typeof settings.cries !== 'number' || !Number.isFinite(settings.cries)) settings.cries = 1;
+else settings.cries = Math.min(1, Math.max(0, settings.cries));
 // A stored motion choice without motionUser is a legacy user override; only an explicit toggle sets motionUser.
 if (Object.prototype.hasOwnProperty.call(saved, 'motion') && !('motionUser' in saved)) settings.motionUser = true;
 document.documentElement.dataset.motion = motionMode(settings);
@@ -136,7 +141,7 @@ const upBtns = STAT_NAMES.map((n, i) => {
   return b;
 });
 renderer.opts = settings;
-audio.setVolumes(settings.music, settings.sfx);
+audio.setMix({ music: settings.music, sfx: settings.sfx, cries: settings.cries });
 let src = null,
   attract = null,
   chosen = profile.unlocked(store.get('sp')) ? store.get('sp') : null,
@@ -384,7 +389,7 @@ async function start(mode, extra = {}) {
   newLife();
   runMode = mode;
   if (dailySet) say(`Daily ${dayKey()} · ${dailySet.map(x => data.species[x].n).join(', ')} — same world, same starters, for everyone today.`);
-  setTimeout(() => audio.cry(dex(sp)), 400);
+  setTimeout(() => audio.cry(dex(sp), evolutionStage(sp, data.species)), 400);
   $('#menu').hidden = true;
   $('#hud').hidden = false;
   $('#chat').hidden = mode !== 'lan';
@@ -424,7 +429,22 @@ let last = 0,
 // Time to playable: the first frame drawn with a live player in it. Read it in the browser console or as
 // window.__pokeio.playableMs; tools/load-report.mjs prints the page weight that goes with it.
 performance.mark('pokeio:boot');
-const stats = (window.__pokeio = { playableMs: null, frames: 0, sprites: 0, aim: null, frameMs: 0, renderer, motion: !!settings.motion, fxEvents: 0, shakePeak: 0, flashFrames: 0 });
+const stats = (window.__pokeio = {
+  playableMs: null,
+  frames: 0,
+  sprites: 0,
+  aim: null,
+  frameMs: 0,
+  renderer,
+  motion: !!settings.motion,
+  fxEvents: 0,
+  shakePeak: 0,
+  flashFrames: 0,
+  audio,
+  get mix() {
+    return audio.mix;
+  },
+});
 
 function loop(now) {
   const frameStart = performance.now();
@@ -556,25 +576,12 @@ function near(e, players, dist = 900) {
 function onFx(e, players) {
   stats.fxEvents = (stats.fxEvents || 0) + 1;
   const mine = e.id === me?.id;
-  const sound = {
-    roll: 'roll',
-    proj: 'cast',
-    multi: 'cast',
-    zone: 'cast',
-    melee: 'melee',
-    aoe: 'aoe',
-    quake: 'aoe',
-    boom: 'boom',
-    beam: 'beam',
-    strike: 'cast',
-    self: 'self',
-    shield: 'self',
-    weather: 'self',
-    throw: 'roll',
-  }[e.k];
-  if (sound && near(e, players)) audio.play(sound, e.t);
-  else if (e.k === 'dmg' && near(e, players, 700)) {
-    audio.play(e.e > 1 || e.c ? 'super' : 'hit');
+  const sound = cueForEvent(e);
+  if (sound && e.k !== 'dmg' && near(e, players)) {
+    audio.play(sound, e.t);
+    if (e.k === 'weather' && mine) say(`${e.s}! ${e.t[0].toUpperCase() + e.t.slice(1)} moves are boosted.`);
+  } else if (e.k === 'dmg' && near(e, players, 700)) {
+    if (sound) audio.play(sound);
     if (e.by === me?.id && e.cb === 3) questDone(quests.on({ k: 'combo' }, {}));
   } else if (e.k === 'pick' && mine) audio.play(e.it === 'e' || e.it === 'x' ? 'orb' : 'item');
   else if (e.k === 'lvl' && mine) audio.play('lvl');
@@ -583,7 +590,7 @@ function onFx(e, players) {
     say(e.s);
     if (e.sp) {
       profile.see(e.sp);
-      audio.cry(dex(e.sp));
+      audio.cry(dex(e.sp), evolutionStage(e.sp, data.species));
     }
     if (e.k === 'evo') questDone(quests.on({ k: 'evolve' }, {}));
   } else if (e.k === 'ko') {
@@ -602,13 +609,12 @@ function onFx(e, players) {
   } else if (e.k === 'swap' && mine) {
     toast(e.s);
     const p = snap.p.find(q => q.id === me.id);
-    if (p) audio.cry(dex(p.sp));
-  } else if (e.k === 'weather' && mine) say(`${e.s}! ${e.t[0].toUpperCase() + e.t.slice(1)} moves are boosted.`);
-  else if (e.k === 'catch' && mine) {
-    audio.play('evo');
+    if (p) audio.cry(dex(p.sp), evolutionStage(p.sp, data.species));
+  } else if (e.k === 'catch' && mine) {
+    audio.play('caught');
     say(e.s);
     for (const m of profile.caught(e.sp, snap.p.find(p => p.id === e.id)?.sh)) say(m);
-    audio.cry(dex(e.sp));
+    audio.cry(dex(e.sp), evolutionStage(e.sp, data.species));
     life.cats++;
     questDone(quests.on({ k: 'catch', types: data.pokemon[data.species[e.sp].base].t }, {}));
     pickers.forEach(p => p.refresh());
@@ -1105,7 +1111,7 @@ $('#respawnBtn').onclick = () => {
   const { sp, opts } = spawnChoice();
   src.respawn(sp, opts);
   newLife();
-  setTimeout(() => audio.cry(dex(sp)), 300);
+  setTimeout(() => audio.cry(dex(sp), evolutionStage(sp, data.species)), 300);
 };
 $('#muteBtn').onclick = () => {
   $('#muteBtn').textContent = audio.toggle() ? 'SOUND ON' : 'SOUND OFF';
@@ -1144,11 +1150,13 @@ function toast(s) {
 // Settings / pause overlay (Esc). Offline play pauses underneath it.
 function applySettings() {
   renderer.opts = settings;
-  audio.setVolumes(settings.music, settings.sfx);
+  audio.setMix({ music: settings.music, sfx: settings.sfx, cries: settings.cries });
   document.documentElement.dataset.motion = motionMode(settings);
   if (window.__pokeio) window.__pokeio.motion = !!settings.motion;
   const setMotion = $('#setMotion');
   if (setMotion) setMotion.checked = !!settings.motion;
+  const setCries = $('#setCries');
+  if (setCries) setCries.value = settings.cries;
   store.set('settings', JSON.stringify(settings));
 }
 function toggleSettings(open = $('#settings').hidden) {
@@ -1160,6 +1168,8 @@ function toggleSettings(open = $('#settings').hidden) {
   if (src && !src.lan) src.paused = open;
   $('#setMusic').value = settings.music;
   $('#setSfx').value = settings.sfx;
+  const setCries = $('#setCries');
+  if (setCries) setCries.value = settings.cries;
   $('#setParticles').value = settings.particles;
   $('#setShake').checked = settings.shake;
   $('#setMotion').checked = !!settings.motion;
@@ -1174,6 +1184,12 @@ $('#setSfx').oninput = e => {
   settings.sfx = +e.target.value;
   applySettings();
 };
+const setCriesInput = $('#setCries');
+if (setCriesInput)
+  setCriesInput.oninput = e => {
+    settings.cries = +e.target.value;
+    applySettings();
+  };
 $('#setParticles').onchange = e => {
   settings.particles = e.target.value;
   applySettings();
