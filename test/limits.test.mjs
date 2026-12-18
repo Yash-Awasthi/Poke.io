@@ -14,14 +14,22 @@ test('the budget is documented and non-trivial', () => {
   assert.ok(/entity budget/i.test(readme), 'README.md documents the per-tick entity budget');
 });
 
-test('shooting and throwing in a tight loop cannot exceed the projectile budget', () => {
+test('shooting and volleys in a tight loop cannot exceed the projectile budget', () => {
   const w = new World(data, { seed: 3 });
   const p = w.addPlayer('me', 'charmander');
   for (let i = 0; i < 5000; i++) w.shoot(p, 'ember', 'fire', i * 0.01, 1, 0.3);
   assert.equal(w.proj.length, BUDGET.proj, `projectiles ${w.proj.length} vs budget ${BUDGET.proj}`);
 
-  for (let i = 0; i < 500; i++) w.throwBall(p);
-  assert.equal(w.proj.length, BUDGET.proj, 'throws respect the same budget');
+  // Empty the array, then hammer a multi-shot move through useMove: each cast fires 2-5 projectiles until the cap holds.
+  w.proj = [];
+  assert.equal(data.moves['rock-blast'].k, 'multi', 'rock-blast is a volley move in the loaded data set');
+  p.moves = ['rock-blast'];
+  p.cd = [0, 0, 0, 0];
+  for (let i = 0; i < 1500; i++) {
+    p.cd[0] = 0;
+    w.useMove(p, 0);
+  }
+  assert.equal(w.proj.length, BUDGET.proj, 'volleys respect the same budget');
 });
 
 test('30 players bursting every tick stay inside the budget', () => {

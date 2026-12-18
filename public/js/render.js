@@ -1,20 +1,36 @@
 import { TILE, MAP, T, BIOMES, REGIONS, bodySize } from '/shared/sim.js';
 import { TREES, GRID } from '/shared/map.js';
-import { TYPE_COLORS } from '/shared/rules.js';
+import { DUEL } from '/shared/rules.js';
 import { setupCanvas } from '/js/canvas.js';
 import { Interp } from './interp.js';
+import { prefersReducedMotion, motionPolicy, shakeAllowed } from './feedback.js';
+import { THEME, OUTLINE, STATUS_UI, typeColor, typeUi, rgba as rgbaCss } from './tokens.js';
+import { TERRAIN_MINIMAP, BASE_OF_BIOME, EDGE } from './terrain-palette.js';
+import { buildTiles, bakeChunkCanvas, edgeRects, drawEdges, chunkKey, coordHash, CHUNK_TILES, CHUNK_PX } from './terrain-tiles.js';
+import { townTier, dayTint, MARKER } from './env-theme.js';
+import { rng } from './art/geom.js';
+import {
+  makeCenter,
+  makeGym,
+  makeLeague,
+  makeVillage,
+  drawBuilding,
+  townArtFor,
+  drawTownLabel,
+  drawTownGlow,
+  townCullPad,
+  drawOrb as drawOrbArt,
+  gymTypeOf,
+  markerFor,
+  drawMiniMarker,
+} from './art/props.js';
+import { SPR_PAD, flashGate, modulationFor, glintAlpha, statusRingFor, shadowFor, snapAnchor, spriteScale, bucketFor, zFor, darkGroundFor, depthOrder } from './sprite-style.js';
+import { createPrep, drawGroundShadow, drawStatusRing, drawOwnRing, drawGlint, drawProtectRing, drawShieldStar, drawStatusBadge, drawHpBar, depthItems, fallbackMon, tailSprite } from './art/mons.js';
+import { FX_CAPS, FX_FLASH, FX_TOKENS, FX_CLASS, fxColors, typeCode, lifeFor, particleBudget, safeRect } from './fx-theme.js';
+import { drawZoneRing, drawProj as drawProjArt, drawFxList, drawLabels, drawParticles, ring as fxRing, labelPlate } from './art/fx.js';
 
-const FONT = '"Press Start 2P", monospace';
-const STATUS = {
-  burn: ['BRN', '#f08030'],
-  poison: ['PSN', '#a040a0'],
-  paralysis: ['PAR', '#d8b800'],
-  sleep: ['SLP', '#8898a8'],
-  freeze: ['FRZ', '#68c8e8'],
-  confusion: ['CNF', '#f85888'],
-  trap: ['TRP', '#a8a878'],
-  'leech-seed': ['SED', '#78c850'],
-};
+const FONT = THEME.type.font;
+const TWO_PI = Math.PI * 2;
 const ITEMS = [
   'oran-berry',
   'sitrus-berry',
@@ -48,429 +64,40 @@ const ITEMS = [
   'assault-vest',
   'eviolite',
 ];
-const LIFE = {
-  ball: 0.4,
-  free: 0.4,
-  catch: 1.2,
-  raid: 1.2,
-  melee: 0.28,
-  aoe: 0.45,
-  quake: 0.7,
-  self: 0.6,
-  shield: 0.3,
-  weather: 1.2,
-  beam: 0.32,
-  strike: 0.5,
-  boom: 0.6,
-  zone: 0.3,
-  pop: 0.3,
-  dmg: 0.9,
-  ko: 0.7,
-  evo: 1.4,
-  lvl: 1,
-  stat: 0.8,
-  txt: 1,
-  form: 1.4,
-};
 const ATTACKS = new Set(['melee', 'aoe', 'quake', 'self', 'shield', 'weather', 'beam', 'strike', 'zone', 'proj', 'multi']);
-const LIGHT = {
-  fire: '#f8f8a0',
-  water: '#c8e8ff',
-  electric: '#ffffff',
-  grass: '#c8f8a0',
-  ice: '#ffffff',
-  psychic: '#ffd0e8',
-  ghost: '#c8a8f8',
-  dragon: '#c8b0ff',
-  fairy: '#fff0f8',
-  poison: '#e0a0e0',
-  dark: '#a89888',
-  steel: '#ffffff',
-  rock: '#e8d8a0',
-  ground: '#f8e8b0',
-  fighting: '#f8c0a0',
-  flying: '#ffffff',
-  bug: '#e0f080',
-  normal: '#ffffff',
+
+// Numeric tile ids -> packed rgb ints, built once from the palette minimap (no per-tile parseInt).
+const MINI_RGB = Object.fromEntries(Object.entries(TERRAIN_MINIMAP).map(([name, hex]) => [T[name], parseInt(hex.slice(1), 16)]));
+
+// Biome dark vignettes (cave / haunted) composited as a radial overlay.
+const VIGNETTE = { Cave: rgbaCss('#120d1e', 0.72), 'Haunted Grounds': rgbaCss('#1e0e34', 0.6) };
+const SKY = {
+  rain: rgbaCss('#aac8ff', 0.55),
+  sand: rgbaCss('#dcbe78', 0.5),
+  snow: rgbaCss('#ffffff', 0.85),
+  sandVeil: rgbaCss('#d2aa64', 0.18),
+  rainVeil: rgbaCss('#283c6e', 0.12),
+  fogRgb: '220,225,235',
+  sunRgb: '255,240,170',
 };
-
-function rng(s) {
-  return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
-}
-
-function paint(rows, pal, under) {
-  const c = document.createElement('canvas');
-  c.width = c.height = 16;
-  const g = c.getContext('2d');
-  if (under) g.drawImage(under, 0, 0);
-  rows.forEach((row, y) =>
-    [...row].forEach((ch, x) => {
-      if (pal[ch]) {
-        g.fillStyle = pal[ch];
-        g.fillRect(x, y, 1, 1);
-      }
-    }),
-  );
-  return c;
-}
-
-function speckle(base, dots, seed, n, tuft) {
-  const c = document.createElement('canvas');
-  c.width = c.height = 16;
-  const g = c.getContext('2d'),
-    r = rng(seed);
-  g.fillStyle = base;
-  g.fillRect(0, 0, 16, 16);
-  for (let i = 0; i < n; i++) {
-    const x = (r() * 15) | 0,
-      y = (r() * 15) | 0;
-    g.fillStyle = dots[(r() * dots.length) | 0];
-    if (tuft) {
-      g.fillRect(x, y, 1, 1);
-      g.fillRect(x + 2, y, 1, 1);
-      g.fillRect(x + 1, y + 1, 1, 1);
-    } else g.fillRect(x, y, 1, 1);
-  }
-  return c;
-}
-
-const TREE = [
-  '.....oooooo.....',
-  '...oohhhhggoo...',
-  '..ohhhgggggggo..',
-  '.ohhgggggggggso.',
-  '.ohggggggggggso.',
-  'ohgggggggggggsso',
-  'ohggggggggggssso',
-  'oggggggggggsssso',
-  'ogggggggggssssso',
-  '.ogggggggsssssso',
-  '.oggsssssssssso.',
-  '..ooosssssssoo..',
-  '....oottttoo....',
-  '.....ottto......',
-  '....oottttoo....',
-  '................',
-];
-const TALL = [
-  '..d.......d.....',
-  '.dLd.....dLd....',
-  '.dLLd...dLLd....',
-  'dLLLLd.dLLLLd...',
-  'dLGGLddLGGLLd...',
-  'dGGGGddGGGGGd...',
-  '.dddd..ddddd....',
-  '................',
-  '......d.......d.',
-  '.....dLd.....dLd',
-  '....dLLd....dLLd',
-  '...dLLLLd..dLLLL',
-  '...dLGGLd.dLGGLL',
-  '...dGGGGd.dGGGGG',
-  '....dddd...dddd.',
-  '................',
-];
-const FLOWER = [
-  '................',
-  '..rr............',
-  '.rwwr...........',
-  '.rwyr......rr...',
-  '..rr......rwwr..',
-  '..........rwyr..',
-  '...........rr...',
-  '................',
-  '................',
-  '.....rr.........',
-  '....rwwr........',
-  '....rwyr........',
-  '.....rr.........',
-  '................',
-  '................',
-  '................',
-];
-
-function makeTiles() {
-  const grass = [0, 1, 2, 3].map(i => speckle('#88d070', ['#68b050', '#78c060'], 11 + i, 5, true));
-  const water = [0, 1].map(f => {
-    const c = speckle('#5098f8', ['#4888e8'], 99, 10);
-    const g = c.getContext('2d');
-    g.fillStyle = '#a8d0f8';
-    for (const [x, y] of [
-      [2, 3],
-      [9, 6],
-      [4, 11],
-      [12, 13],
-    ])
-      g.fillRect((x + f * 2) % 14, y, 3, 1);
-    return c;
-  });
-  const tall = paint(TALL, { '.': '#58a848', d: '#306830', L: '#88d860', G: '#60b048' });
-  return {
-    [T.GRASS]: grass,
-    [T.TALL]: [tall],
-    [T.TREE]: [paint(TREE, { o: '#204820', h: '#70c060', g: '#409040', s: '#2c6c2c', t: '#8a5a2a' }, grass[0])],
-    [T.WATER]: water,
-    [T.SAND]: [speckle('#f0dca0', ['#d8c088', '#f8ecc0'], 5, 14)],
-    [T.FLOWER]: [0, 1].map(f => paint(FLOWER, { r: f ? '#f8f8f8' : '#f85858', w: f ? '#f8f8f8' : '#f8a8a8', y: '#f8d030' }, grass[f])),
-    [T.PATH]: [speckle('#e0c890', ['#c8a868', '#f0dca8'], 7, 16)],
-    blades: paint(
-      TALL.map(r => r.replace(/\./g, ' ')),
-      { d: '#306830', L: '#88d860', G: '#60b048' },
-    ),
-  };
-}
-
-const ROCKWALL = [
-  '..oooooooooooo..',
-  '.ohhhhggggggggo.',
-  'ohhggggggggggsso',
-  'ohgggggggggggsso',
-  'oggggggsgggggsso',
-  'ogggggssggggssso',
-  'ogggggsgggggssso',
-  'oggggggggggsssso',
-  'ogggggggggssssso',
-  'oggsgggggsssssso',
-  'ogsssgggsssssso.',
-  'ossssssssssssso.',
-  '.osssssssssssoo.',
-  '..oooooooooooo..',
-  '................',
-  '................',
-];
-const CACTUS = [
-  '................',
-  '......oo........',
-  '.....oggo.......',
-  '.....oggo..oo...',
-  '.oo..oggo.oggo..',
-  'oggo.oggo.oggo..',
-  'oggo.oggooogo...',
-  'oggooogggggo....',
-  '.oggggggoo......',
-  '..ooooggo.......',
-  '.....oggo.......',
-  '.....oggo.......',
-  '.....oggo.......',
-  '....oggggo......',
-  '................',
-  '................',
-];
-function makeBiomeTiles(t) {
-  const snow = speckle('#f0f8f8', ['#d0e0e8', '#ffffff'], 21, 14),
-    ash = speckle('#5a4a48', ['#4a3a38', '#6a5a50'], 22, 18);
-  const cave = speckle('#4a4038', ['#3a3028', '#5a5048'], 23, 18),
-    sand = t[T.SAND][0];
-  t[T.ASH] = [ash];
-  t[T.LAVA] = [0, 1].map(f => {
-    const c = speckle('#e85020', ['#f8b030', '#c83010'], 30 + f, 26);
-    const g = c.getContext('2d');
-    g.fillStyle = '#f8f070';
-    g.fillRect((3 + f * 5) % 14, 5, 3, 2);
-    g.fillRect((10 + f * 3) % 14, 11, 2, 2);
-    return c;
-  });
-  t[T.ROCK] = [paint(ROCKWALL, { o: '#383028', h: '#a89888', g: '#787068', s: '#585048' }, cave)];
-  t[T.SNOW] = [snow];
-  t[T.SNOWTREE] = [paint(TREE, { o: '#203848', h: '#ffffff', g: '#d0e4f0', s: '#98b0c8', t: '#6a4a2a' }, snow)];
-  t[T.SWAMP] = [0, 1].map(f => {
-    const c = speckle('#506848', ['#405838', '#5a7050'], 40, 14);
-    const g = c.getContext('2d');
-    g.fillStyle = '#7a9070';
-    g.fillRect((4 + f * 3) % 13, 6, 3, 1);
-    g.fillRect((9 + f * 2) % 13, 12, 3, 1);
-    return c;
-  });
-  t[T.CAVE] = [cave];
-  t[T.CACTUS] = [paint(CACTUS, { o: '#205020', g: '#48a048' }, sand)];
-  t[T.MUD] = [speckle('#5a7a4a', ['#486838', '#6a8a58'], 50, 8, true)];
-  t[T.BUILD] = t[T.PATH];
-  const hill = speckle('#9ac070', ['#7aa058', '#b0d088'], 60, 10, true),
-    dead = speckle('#6a6878', ['#585668', '#7a7888'], 61, 12, true);
-  t[T.HILL] = [hill];
-  t[T.ICE] = [
-    (() => {
-      const c = speckle('#b8e0f8', ['#d8f0ff', '#a0d0f0'], 62, 10);
-      const g = c.getContext('2d');
-      g.fillStyle = '#ffffff';
-      g.fillRect(3, 4, 5, 1);
-      g.fillRect(9, 11, 4, 1);
-      return c;
-    })(),
-  ];
-  t[T.PAVE] = [speckle('#b8b8c0', ['#a8a8b0', '#c8c8d0'], 63, 10)];
-  t[T.HOUSE] = ['#5878c8', '#c86848', '#58a868', '#a858a8'].map(roof => paint(HOUSE, { o: '#383838', r: roof, d: '#202020', w: '#f8f8f0', b: '#88c0f8' }));
-  t[T.DEADGRASS] = [dead];
-  t[T.GRAVE] = [paint(GRAVE, { o: '#383848', s: '#a8a8b8', d: '#787888' }, dead)];
-  t[T.DEADTREE] = [paint(TREE, { o: '#201828', h: '#685878', g: '#483858', s: '#382848', t: '#4a3a2a' }, dead)];
-  t[T.PALM] = [paint(PALM, { o: '#205020', g: '#48a048', h: '#78d058', t: '#a07040' }, sand)];
-}
-const HOUSE = [
-  'oooooooooooooooo',
-  'orrrrrrrrrrrrrro',
-  'orrrrrrrrrrrrrro',
-  'orrrrrrrrrrrrrro',
-  'oooooooooooooooo',
-  'owwwwwwwwwwwwwwo',
-  'owbbwwwwwwwwbbwo',
-  'owbbwwwwwwwwbbwo',
-  'owwwwwwwwwwwwwwo',
-  'owwwwwwddwwwwwwo',
-  'owbbwwwddwwwbbwo',
-  'owbbwwwddwwwbbwo',
-  'owwwwwwddwwwwwwo',
-  'oooooooooooooooo',
-  '................',
-  '................',
-];
-const GRAVE = [
-  '................',
-  '................',
-  '.....oooooo.....',
-  '....osssssso....',
-  '...osssssssso...',
-  '...ossdsdssso...',
-  '...osssdsssso...',
-  '...ossdsdssso...',
-  '...osssssssso...',
-  '...osssssssso...',
-  '...osssssssso...',
-  '..oooooooooooo..',
-  '..odddddddddddo.',
-  '..oooooooooooo..',
-  '................',
-  '................',
-];
-const PALM = [
-  '..oo........oo..',
-  '.ogho.oooo.ohgo.',
-  '..oggoggggoggo..',
-  '...oggghhgggo...',
-  '..ogg.ottto.ggo.',
-  '.og...ottto...go',
-  '......ottto.....',
-  '......ottto.....',
-  '......ottto.....',
-  '.....ottto......',
-  '.....ottto......',
-  '.....ottto......',
-  '....otttto......',
-  '...ootttttoo....',
-  '................',
-  '................',
-];
-
-// FireRed-style Pokémon Center drawn once, 4x3 tiles.
-function makeCenter() {
-  const c = document.createElement('canvas');
-  c.width = 64;
-  c.height = 48;
-  const g = c.getContext('2d'),
-    R = (col, x, y, w, h) => {
-      g.fillStyle = col;
-      g.fillRect(x, y, w, h);
-    };
-  R('#383838', 0, 4, 64, 44);
-  R('#e84038', 1, 5, 62, 18);
-  for (let y = 7; y < 22; y += 4) R('#c02820', 1, y, 62, 1);
-  R('#f8f8f8', 2, 23, 60, 23);
-  R('#c8c8d0', 2, 44, 60, 2);
-  R('#5890f8', 6, 27, 12, 8);
-  R('#5890f8', 46, 27, 12, 8);
-  R('#383838', 26, 30, 12, 16);
-  R('#a8d0f8', 27, 31, 10, 15);
-  R('#f8f8f8', 26, 9, 12, 10);
-  R('#e84038', 29, 10, 6, 8);
-  R('#e84038', 27, 12, 10, 4);
-  return c;
-}
-
-// Gym: grey walls with a roof in the leader's type colour and a Poké Ball emblem; the league uses purple and gold.
-function makeGym(roof, emblem) {
-  const c = document.createElement('canvas');
-  c.width = 64;
-  c.height = 48;
-  const g = c.getContext('2d'),
-    R = (col, x, y, w, h) => {
-      g.fillStyle = col;
-      g.fillRect(x, y, w, h);
-    };
-  R('#383838', 0, 2, 64, 46);
-  R(roof, 1, 3, 62, 16);
-  for (let x = 4; x < 62; x += 6) R('rgba(0,0,0,0.18)', x, 3, 2, 16);
-  R('#a8a8b8', 2, 19, 60, 27);
-  R('#888898', 2, 44, 60, 2);
-  R('#5890f8', 6, 24, 10, 7);
-  R('#5890f8', 48, 24, 10, 7);
-  R('#383838', 25, 28, 14, 18);
-  R('#d8d8e8', 26, 29, 12, 17);
-  g.fillStyle = emblem;
-  g.beginPath();
-  g.arc(32, 11, 6, 0, 7);
-  g.fill();
-  g.strokeStyle = '#383838';
-  g.lineWidth = 1.5;
-  g.beginPath();
-  g.arc(32, 11, 6, 0, 7);
-  g.moveTo(26, 11);
-  g.lineTo(38, 11);
-  g.stroke();
-  return c;
-}
-
-const MINI = {
-  [T.GRASS]: '#88d070',
-  [T.TALL]: '#58a848',
-  [T.TREE]: '#306830',
-  [T.WATER]: '#5098f8',
-  [T.SAND]: '#f0dca0',
-  [T.FLOWER]: '#88d070',
-  [T.PATH]: '#e0c890',
-  [T.ASH]: '#5a4a48',
-  [T.LAVA]: '#e85020',
-  [T.ROCK]: '#787068',
-  [T.SNOW]: '#f0f8f8',
-  [T.SNOWTREE]: '#98b0c8',
-  [T.SWAMP]: '#506848',
-  [T.CAVE]: '#4a4038',
-  [T.CACTUS]: '#48a048',
-  [T.MUD]: '#5a7a4a',
-  [T.BUILD]: '#e84038',
-  [T.HILL]: '#9ac070',
-  [T.ICE]: '#b8e0f8',
-  [T.PAVE]: '#b8b8c0',
-  [T.HOUSE]: '#7878a8',
-  [T.GRAVE]: '#a8a8b8',
-  [T.DEADGRASS]: '#6a6878',
-  [T.DEADTREE]: '#483858',
-  [T.PALM]: '#48a048',
-};
-
-function star(g, x, y, r1, r2, n, rot = 0) {
-  g.beginPath();
-  for (let i = 0; i < n * 2; i++) {
-    const r = i % 2 ? r2 : r1,
-      a = rot + (i * Math.PI) / n;
-    g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
-  }
-  g.closePath();
-}
-
-function zigzag(g, x1, y1, x2, y2, jag, segs = 7) {
-  g.beginPath();
-  g.moveTo(x1, y1);
-  const dx = x2 - x1,
-    dy = y2 - y1,
-    L = Math.hypot(dx, dy) || 1,
-    nx = -dy / L,
-    ny = dx / L;
-  for (let i = 1; i < segs; i++) {
-    const k = i / segs,
-      o = (Math.random() - 0.5) * jag * 2;
-    g.lineTo(x1 + dx * k + nx * o, y1 + dy * k + ny * o);
-  }
-  g.lineTo(x2, y2);
-}
+const PARTICLE_SOFT = [rgbaCss('#ffffff', 0.7), rgbaCss('#c8b48c', 0.7)];
+const NOTICE = { npc: FX_TOKENS.level, streak5: FX_TOKENS.buff, boss: FX_TOKENS.magic, me: FX_TOKENS.paper, wild: '#c8f0c8', bot: '#f8d8a0', foe: '#f8a0a0' };
+const PRIORITY_FX = new Set(FX_CLASS.priority);
+const FORM_BURST = [fxColors('psychic').fill, FX_TOKENS.level, fxColors('water').fill, fxColors('grass').fill];
+// BR-HOT: kind 'heal' has no FX_LIFE/textStyle entry in fx-theme.js (not owned here), so the renderer supplies its own lifetime and label.
+const HEAL_FX_LIFE = 0.9;
+const HEAL_LABELS_MAX = 8;
+// BR-SIGNATURE: kind 'sig' is a renderer-only marker (not in fx-theme.js), so it gets its own lifetime, plate cap and coalesce radius.
+const SIG_FX_LIFE = 1;
+const SIG_LABELS_MAX = 6;
+const SIG_MARK_RADIUS = 120;
+// BR-ENVCOMBAT: environmental zone overlays keyed by snapshot `env`; colours come only from fxColors()/FX_TOKENS and reduced=true keeps every animated term static.
+const ENV_ZONE_STYLE = Object.freeze({
+  ice: Object.freeze({ tint: fxColors('ice').fill, core: fxColors('ice').core, outerDash: Object.freeze([10, 6]), innerDash: Object.freeze([5, 7]), marks: 7 }),
+  fire: Object.freeze({ tint: fxColors('fire').fill, core: fxColors('fire').core, outerDash: Object.freeze([9, 6]), innerDash: null, marks: 9 }),
+  water: Object.freeze({ tint: fxColors('water').fill, core: fxColors('water').core, outerDash: Object.freeze([12, 6]), innerDash: Object.freeze([4, 8]), marks: 4 }),
+  grass: Object.freeze({ tint: fxColors('grass').fill, core: fxColors('grass').core, outerDash: Object.freeze([6, 7]), innerDash: null, marks: 6 }),
+});
 
 export class Renderer {
   constructor(canvas, mini, data) {
@@ -478,16 +105,26 @@ export class Renderer {
     this.g = setupCanvas(canvas, { width: canvas.width, height: canvas.height });
     this.mini = mini;
     this.d = data;
-    this.tiles = makeTiles();
-    makeBiomeTiles(this.tiles);
-    this.center = makeCenter();
+    const mk = (w, h) => {
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      return c;
+    };
+    this.mk = mk;
+    this.tiles = buildTiles();
+    this.center = makeCenter(mk);
+    this.village = makeVillage(this.tiles[T.PAVE]?.frames?.[0], mk);
+    this.leagueArt = makeLeague(mk);
+    this.gyms = new Map();
+    this.mons = createPrep({ mk });
+    this.spriteStyle = 'full';
     this.imgs = new Map();
     this.boxes = new Map();
+    this.tailBoxes = new Map();
     this.tails = new Map();
     this.shakes = new Map();
     this.towns = [];
-    this.gyms = new Map();
-    this.leagueArt = makeGym('#7838c8', '#f8d030');
     this.fx = [];
     this.parts = [];
     this.ent = new Map();
@@ -497,9 +134,18 @@ export class Renderer {
     this.trails = new Map();
     this.cam = { x: 0, y: 0, z: 1 };
     this.shake = 0;
-    this.opts = { particles: 'high', shake: true, names: true };
+    this.opts = { particles: 'high', shake: true, names: true, motion: prefersReducedMotion(typeof matchMedia === 'function' ? matchMedia : null) };
+    this.M = motionPolicy(this.opts);
+    this.terrainChunks = new Map();
+    this.useChunkCache = true;
+    this.firstChunkFrame = true;
+    this.stats = { tiles: 0, tileBlits: 0, chunkBlits: 0, chunkBuilds: 0, lastChunkBuildMs: 0 };
+    this._tw = new Map();
+    this._now = 0;
+    this._emitFrame = 0;
     this.night = document.createElement('canvas');
-    this.drops = Array.from({ length: 160 }, () => ({ x: Math.random(), y: Math.random(), s: 0.6 + Math.random() * 0.8 }));
+    const dr = rng(0x5eed);
+    this.drops = Array.from({ length: 160 }, () => ({ x: dr(), y: dr(), s: 0.6 + dr() * 0.8 }));
     this.last = performance.now() / 1000;
     this.items = Object.fromEntries(ITEMS.map(k => [k, this.img(`/items/${k}.png`)]));
     addEventListener('resize', () => this.resize());
@@ -507,8 +153,20 @@ export class Renderer {
   }
 
   gymArt(type) {
-    if (!this.gyms.has(type)) this.gyms.set(type, makeGym(TYPE_COLORS[type] || '#888888', '#f8f8f8'));
-    return this.gyms.get(type);
+    const key = type || 'normal';
+    if (!this.gyms.has(key)) {
+      if (this.gyms.size >= 18) this.gyms.delete(this.gyms.keys().next().value);
+      this.gyms.set(key, makeGym(typeColor(key), FX_TOKENS.paper, this.mk));
+    }
+    return this.gyms.get(key);
+  }
+
+  prepStats() {
+    return this.mons.stats();
+  }
+
+  variant(img, kind = 'ink', opts = {}) {
+    return this.mons.variant(img, kind, opts);
   }
 
   // Whole-world overview for the world map; the corner minimap is redrawn locally from real chunks.
@@ -516,13 +174,20 @@ export class Renderer {
     this.world = world;
     this.towns = world.towns;
     this.miniAt = -1e9;
+    this.terrainChunks.clear();
+    this.firstChunkFrame = true;
+    this.stats.tiles = 0;
+    this.stats.tileBlits = 0;
+    this.stats.chunkBlits = 0;
+    this.stats.chunkBuilds = 0;
+    this.stats.lastChunkBuildMs = 0;
     const ov = world.overview(),
       c = document.createElement('canvas'),
       g = c.getContext('2d');
     c.width = c.height = ov.n;
     const img = g.createImageData(ov.n, ov.n);
     ov.tiles.forEach((t, i) => {
-      const n = parseInt(MINI[t].slice(1), 16);
+      const n = MINI_RGB[t] ?? MINI_RGB[T.GRASS];
       img.data.set([n >> 16, (n >> 8) & 255, n & 255, 255], i * 4);
     });
     g.putImageData(img, 0, 0);
@@ -542,7 +207,7 @@ export class Renderer {
       cy = ((this.cam.y / TILE) | 0) - (W * STEP) / 2;
     for (let y = 0; y < W; y++)
       for (let x = 0; x < W; x++) {
-        const n = parseInt(MINI[this.world.tile(cx + x * STEP, cy + y * STEP)].slice(1), 16);
+        const n = MINI_RGB[this.world.tile(cx + x * STEP, cy + y * STEP)] ?? MINI_RGB[T.GRASS];
         img.data.set([n >> 16, (n >> 8) & 255, n & 255, 255], (y * W + x) * 4);
       }
     g.putImageData(img, 0, 0);
@@ -613,18 +278,42 @@ export class Renderer {
     return [this.cam.x + (sx - this.W / 2) / this.cam.z, this.cam.y + (sy - this.H / 2) / this.cam.z];
   }
 
+  // Cached text width for screen-space FX labels (key = px + text), bounded to 512 entries.
+  measureLabel(text, px) {
+    const key = `${px}:${text}`;
+    const hit = this._tw.get(key);
+    if (hit !== undefined) return hit;
+    const g = this.g;
+    g.font = `${px}px ${FONT}`;
+    const m = typeof g.measureText === 'function' ? g.measureText(text) : null;
+    const w = m && Number.isFinite(m.width) ? m.width : 0;
+    if (this._tw.size > 512) this._tw.clear();
+    this._tw.set(key, w);
+    return w;
+  }
+
+  rgb(hex = FX_TOKENS.white) {
+    const n = parseInt(hex.slice(1), 16);
+    return `${n >> 16},${(n >> 8) & 255},${n & 255}`;
+  }
+
   emit(x, y, n, col, o = {}) {
-    const now = performance.now() / 1000;
-    if (this.opts.particles === 'low') n = Math.ceil(n / 3);
-    for (let i = 0; i < n; i++) {
-      const a = o.dir !== undefined ? o.dir + (Math.random() - 0.5) * (o.spread ?? 1) : Math.random() * Math.PI * 2,
+    const t = Number.isFinite(this._now) && this._now > 0 ? this._now : performance.now() / 1000;
+    const budget = particleBudget(n, this.opts, o.cls === 'decor' ? 'decor' : 'hit');
+    const left = Math.max(0, FX_CAPS.emitPerFrame - this._emitFrame);
+    const count = Math.min(budget, left);
+    if (!(count > 0)) return;
+    this._emitFrame += count;
+    const cap = this.M?.partsCap ?? FX_CAPS.partsHigh;
+    for (let i = 0; i < count; i++) {
+      const a = o.dir !== undefined ? o.dir + (Math.random() - 0.5) * (o.spread ?? 1) : Math.random() * TWO_PI,
         s = (o.spd ?? 120) * (0.4 + Math.random() * 0.8);
       this.parts.push({
         x: x + (Math.random() - 0.5) * (o.jit ?? 0),
         y: y + (Math.random() - 0.5) * (o.jit ?? 0),
         vx: Math.cos(a) * s,
         vy: Math.sin(a) * s - (o.up ?? 0),
-        t0: now,
+        t0: t,
         life: (o.life ?? 0.5) * (0.6 + Math.random() * 0.6),
         col: Array.isArray(col) ? col[(Math.random() * col.length) | 0] : col,
         size: o.size ?? 4,
@@ -632,184 +321,910 @@ export class Renderer {
         sh: o.shape,
       });
     }
+    if (this.parts.length > cap) this.parts.splice(0, this.parts.length - cap);
   }
 
   addFx(f, players, meId) {
-    const p = f.id !== undefined && players.get(f.id),
-      now = performance.now() / 1000,
-      col = TYPE_COLORS[f.t] || '#fff',
-      mp = players.get(meId);
-    if (f.x === undefined && p) {
-      f.x = p.x;
-      f.y = p.y - p.r;
+    if (!f || typeof f !== 'object') return;
+    const now = performance.now() / 1000;
+    const M = motionPolicy(this.opts);
+    // Work on a shallow copy so the snapshot-owned effect record is never mutated.
+    const ev = { ...f };
+    const p = ev.id !== undefined && players ? players.get(ev.id) : undefined;
+    const mp = players ? players.get(meId) : undefined;
+    const c = fxColors(ev.t);
+    const col = c.fill,
+      lt = c.core;
+    if (ev.x === undefined && p) {
+      ev.x = p.x;
+      ev.y = p.y - p.r;
     }
-    const nearMe = mp && f.x !== undefined && Math.hypot(f.x - mp.x, f.y - mp.y) < 700;
-    if (p && ATTACKS.has(f.k)) this.anim.set(f.id, { t0: now, a: f.a ?? p.fa, k: f.k });
-    if (f.k === 'dmg') {
-      this.hurt.set(f.id, now);
-      if (f.v > 0) this.emit(f.x, f.y + 10, f.e > 1 || f.c ? 14 : 7, ['#fff', '#f8f8a0', '#f8a040'], { spd: 220, life: 0.35, size: 3 });
-      if (f.id === meId && f.v > 0) this.shake = Math.max(this.shake, Math.min(12, 3 + (f.v / (mp?.mh || 50)) * 30));
-    } else if (f.k === 'quake' || f.k === 'boom') {
-      if (nearMe) this.shake = Math.max(this.shake, f.k === 'quake' ? 10 : 7);
-      this.emit(f.x, f.y, 26, [col, LIGHT[f.t] || '#fff', '#806040'], { spd: 260, life: 0.6, size: 5, grav: 300 });
-    } else if (f.k === 'beam') {
-      const ex = f.x + Math.cos(f.a) * f.l,
-        ey = f.y + Math.sin(f.a) * f.l;
-      this.emit(ex, ey, 16, [col, LIGHT[f.t]], { spd: 200, life: 0.4 });
-    } else if (f.k === 'aoe') this.emit(f.x, f.y, 30, [col, LIGHT[f.t]], { spd: f.r * 2.2, life: 0.45, size: 5 });
-    else if (f.k === 'self') this.emit(f.x, f.y + 10, 18, [col, LIGHT[f.t]], { spd: 40, up: 140, life: 0.8, jit: 50, size: 4, shape: this.d.moves[f.mv]?.hl > 0 ? 'plus' : null });
-    else if (f.k === 'roll' && p) this.emit(p.x, p.y + p.r * 0.7, 10, ['rgba(255,255,255,0.8)', 'rgba(200,180,140,0.8)'], { dir: f.a + Math.PI, spread: 1.2, spd: 120, life: 0.4, size: p.r * 0.2 });
-    else if (f.k === 'rustle') this.emit(f.x, f.y, 4, ['#58b848', '#88d860', '#306830'], { spd: 70, up: 50, life: 0.45, size: 3 });
-    else if (f.k === 'splash') this.emit(f.x, f.y, 4, ['#a8d0f8', '#ffffff'], { spd: 70, up: 60, life: 0.4, size: 3, grav: 200 });
-    else if (f.k === 'shake') {
-      this.shakes.set(f.ty * MAP + f.tx, now);
-      this.emit(f.x, f.y - 10, 6, ['#409040', '#70c060'], { spd: 50, up: 30, life: 0.6, size: 3, grav: 120 });
-    } else if (f.k === 'catch' || f.k === 'raid') this.emit(f.x ?? p?.x, (f.y ?? p?.y) - 10, 30, ['#f8e030', '#ffffff', '#f85858'], { spd: 180, up: 60, life: 1, size: 4, shape: 'star' });
-    else if (f.k === 'free') this.emit(f.x, f.y, 16, ['#ffffff', '#e83030'], { spd: 200, life: 0.4, size: 4 });
-    else if (f.k === 'pop') this.emit(f.x, f.y, 10, [col, LIGHT[f.t]], { spd: 160, life: 0.3 });
-    else if (f.k === 'ko') this.emit(f.x, f.y, 30, ['#fff', '#e0e0e0', '#c0c0c0'], { spd: 120, up: 40, life: 0.9, size: 7 });
-    else if (f.k === 'evo' || f.k === 'form' || f.k === 'lvl')
-      this.emit(f.x, f.y + 20, f.k === 'lvl' ? 12 : 40, f.k === 'form' ? ['#f85888', '#f8d030', '#58c8f8', '#78c850'] : ['#fff', '#f8f0a0'], { spd: 160, up: 60, life: 1, size: 4, shape: 'star' });
-    if (LIFE[f.k] && f.x !== undefined) this.fx.push({ ...f, t0: now, life: LIFE[f.k] });
+    const nearMe = mp && ev.x !== undefined && Math.hypot(ev.x - mp.x, ev.y - mp.y) < 700;
+    if (p && ATTACKS.has(ev.k)) this.anim.set(ev.id, { t0: now, a: ev.a ?? p.fa, k: ev.k });
+    const emit = (x, y, n, cols, o = {}) => this.emit(x, y, n, cols, o);
+    if (ev.k === 'dmg') {
+      if (ev.v > 0) {
+        this.hurt.set(ev.id, now);
+        emit(ev.x, ev.y + 10, ev.e > 1 || ev.c ? 14 : 7, [FX_TOKENS.white, FX_TOKENS.level, FX_TOKENS.buff], { spd: 220, life: 0.35, size: 3 });
+        if (ev.id === meId && shakeAllowed(this.opts)) {
+          const amt = Math.min(12, 3 + (ev.v / (mp?.mh || 50)) * 30);
+          this.shake = Math.max(this.shake, amt);
+        }
+      }
+    } else if (ev.k === 'quake' || ev.k === 'boom') {
+      if (nearMe && shakeAllowed(this.opts)) this.shake = Math.max(this.shake, ev.k === 'quake' ? 10 : 7);
+      emit(ev.x, ev.y, 22, [col, lt, FX_TOKENS.crack], { spd: 260, life: 0.6, size: 5, grav: 300 });
+    } else if (ev.k === 'beam') {
+      const ex = ev.x + Math.cos(ev.a) * ev.l,
+        ey = ev.y + Math.sin(ev.a) * ev.l;
+      emit(ex, ey, 12, [col, lt], { spd: 200, life: 0.4 });
+    } else if (ev.k === 'aoe') emit(ev.x, ev.y, 24, [col, lt], { spd: ev.r * 2.2, life: 0.45, size: 5 });
+    else if (ev.k === 'self') emit(ev.x, ev.y + 10, 18, [col, lt], { spd: 40, up: 140, life: 0.8, jit: 50, size: 4, shape: this.d.moves[ev.mv]?.hl > 0 ? 'plus' : null });
+    else if (ev.k === 'roll' && p) emit(p.x, p.y + p.r * 0.7, 10, PARTICLE_SOFT, { dir: ev.a + Math.PI, spread: 1.2, spd: 120, life: 0.4, size: p.r * 0.2, cls: 'decor' });
+    else if (ev.k === 'rustle') emit(ev.x, ev.y, 4, ['#58b848', '#88d860', FX_TOKENS.ink], { spd: 70, up: 50, life: 0.45, size: 3, cls: 'decor' });
+    else if (ev.k === 'splash') emit(ev.x, ev.y, 4, ['#a8d0f8', FX_TOKENS.white], { spd: 70, up: 60, life: 0.4, size: 3, grav: 200, cls: 'decor' });
+    else if (ev.k === 'shake') {
+      this.shakes.set(ev.ty * MAP + ev.tx, now);
+      emit(ev.x, ev.y - 10, 6, ['#409040', '#70c060'], { spd: 50, up: 30, life: 0.6, size: 3, grav: 120, cls: 'decor' });
+    } else if (ev.k === 'catch' || ev.k === 'raid')
+      emit(ev.x ?? p?.x, (ev.y ?? p?.y) - 10, 24, [FX_TOKENS.capture, FX_TOKENS.white, FX_TOKENS.captureRed], { spd: 180, up: 60, life: 1, size: 4, shape: 'star' });
+    else if (ev.k === 'free') emit(ev.x, ev.y, 12, [FX_TOKENS.white, FX_TOKENS.ballRed], { spd: 200, life: 0.4, size: 4 });
+    else if (ev.k === 'pop') emit(ev.x, ev.y, 10, [col, lt], { spd: 160, life: 0.3 });
+    else if (ev.k === 'ko') emit(ev.x, ev.y, ev.b ? 24 : 20, [FX_TOKENS.white, FX_TOKENS.resist, FX_TOKENS.paper], { spd: 120, up: 40, life: 0.9, size: 7 });
+    else if (ev.k === 'evo' || ev.k === 'form' || ev.k === 'lvl')
+      emit(ev.x, ev.y + 20, ev.k === 'lvl' ? 14 : 24, ev.k === 'form' ? FORM_BURST : [FX_TOKENS.white, FX_TOKENS.orbExp], { spd: 160, up: 60, life: 1, size: 4, shape: 'star' });
+    else if (ev.k === 'pick') emit(ev.x, ev.y, 6, [FX_TOKENS.level, FX_TOKENS.white], { spd: 90, up: 40, life: 0.4, size: 3, cls: 'decor' });
+    else if (ev.k === 'assist') {
+      const ax = Number.isFinite(ev.x) ? ev.x : Number.isFinite(p?.x) ? p.x : NaN;
+      const ay = Number.isFinite(ev.y) ? ev.y : Number.isFinite(p?.y) ? p.y - (Number.isFinite(p?.r) ? p.r : 0) : NaN;
+      if (Number.isFinite(ax) && Number.isFinite(ay)) {
+        const tp = fxColors(ev.ty);
+        emit(ax, ay, 12, [tp.fill, tp.core, FX_TOKENS.level], { spd: 150, up: 60, life: 0.5, size: 3 });
+      }
+    } else if (ev.k === 'heal') {
+      const hx = Number.isFinite(ev.x) ? ev.x : Number.isFinite(p?.x) ? p.x : NaN;
+      const hy = Number.isFinite(ev.y) ? ev.y : Number.isFinite(p?.y) ? p.y - (Number.isFinite(p?.r) ? p.r : 0) : NaN;
+      if (Number.isFinite(hx) && Number.isFinite(hy))
+        emit(hx, hy + 8, 12, [FX_TOKENS.healCore, FX_TOKENS.heal, FX_TOKENS.white], { dir: -Math.PI / 2, spread: 2.2, spd: 80, up: 30, life: 0.7, size: 3, jit: 18, shape: 'plus' });
+    }
+    const life = lifeFor(ev) || (ev.k === 'heal' ? HEAL_FX_LIFE : 0);
+    if (life > 0 && ev.x !== undefined) this.pushFx({ ...ev, t0: now, life });
+    if (ev.sg) {
+      const ax = Number.isFinite(ev.x) ? ev.x : Number.isFinite(p?.x) ? p.x : NaN;
+      const ay = Number.isFinite(ev.y) ? ev.y : Number.isFinite(p?.y) ? p.y - (Number.isFinite(p?.r) ? p.r : 0) : NaN;
+      if (Number.isFinite(ax) && Number.isFinite(ay)) {
+        // BR-SIGNATURE: gold star burst at the cast point plus a dedicated marker plate; emit() applies the particle budget and reduced-motion tier.
+        emit(ax, ay, 14, [FX_TOKENS.level, FX_TOKENS.white, FX_TOKENS.capture], { spd: 170, up: 70, life: 0.75, size: 4, shape: 'star', jit: 18 });
+        // Far-off casts only burst in world space; the screen-space plate is kept for casts near the camera (same 700 px radius as the other addFx checks), so off-screen plates neither clamp to the HUD edge nor eat the 6-plate cap.
+        if (nearMe) this.pushSigMarker(ax, ay, now);
+      }
+    }
+    void M;
   }
 
-  draw(snap, me, orbs, touch, input) {
-    const { g, W, H, dpr } = this,
-      now = performance.now() / 1000,
-      dt = Math.min(0.1, now - this.last);
+  // BR-SIGNATURE: refresh a fresh marker within SIG_MARK_RADIUS so recasts share one fx slot; otherwise push a new evictable marker.
+  pushSigMarker(x, y, now) {
+    const fx = this.fx;
+    for (let i = fx.length - 1; i >= 0; i--) {
+      const m = fx[i];
+      if (!m || m.k !== 'sig') continue;
+      if (!Number.isFinite(m.x) || !Number.isFinite(m.y) || !Number.isFinite(m.t0) || !Number.isFinite(m.life)) continue;
+      if (!(now - m.t0 < m.life) || Math.hypot(m.x - x, m.y - y) > SIG_MARK_RADIUS) continue;
+      m.x = Math.round(x);
+      m.y = Math.round(y);
+      m.t0 = now;
+      m.life = SIG_FX_LIFE;
+      return m;
+    }
+    return this.pushFx({ k: 'sig', x: Math.round(x), y: Math.round(y), t0: now, life: SIG_FX_LIFE });
+  }
+
+  // Bounded in-place insert: shape cap 48, evicting the oldest non-priority effect first; renderer-only sig markers go before real shapes.
+  pushFx(item) {
+    this.fx.push(item);
+    while (this.fx.length > FX_CAPS.shapes) {
+      let idx = -1,
+        sig = -1;
+      for (let i = 0; i < this.fx.length; i++) {
+        const k = this.fx[i]?.k;
+        if (PRIORITY_FX.has(k)) continue;
+        if (idx < 0) idx = i;
+        if (k === 'sig') {
+          sig = i;
+          break;
+        }
+      }
+      this.fx.splice(sig >= 0 ? sig : idx >= 0 ? idx : 0, 1);
+    }
+    return item;
+  }
+
+  draw(snap, me, orbs, touch, input, at) {
+    const { g, W, H, dpr } = this;
+    const now = Number.isFinite(at) ? at : performance.now() / 1000;
+    const dt = Math.max(0, Math.min(0.1, now - this.last));
     this.last = now;
-    snap = this.interp.frame(snap, now, me?.id);
-    // The local player is drawn where net.js predicted it at `now`, not on the delayed snapshot timeline.
+    this._now = now;
+    this._emitFrame = 0;
+    const M = (this.M = motionPolicy(this.opts));
+    this.mons.beginFrame();
+    snap = this.interp.frame(snap, now, me?.id) || { p: [] };
+    // The local player is drawn where net.js predicted it at now, not on the delayed snapshot timeline.
     if (Number.isFinite(me?.px)) {
       const i = snap.p.findIndex(p => p.id === me.id);
       if (i >= 0) snap = { ...snap, p: snap.p.map((p, j) => (j === i ? { ...p, x: me.px, y: me.py } : p)) };
     }
     let mp = snap.p.find(p => p.id === me?.id);
     if (mp?.d && me?.spec) mp = snap.p.find(p => p.id === me.spec) || mp;
-    // A spectator has no entity of its own: main.js sets `follow` to the leader each frame.
+    // A spectator has no entity of its own: main.js sets follow to the leader each frame.
     if (!mp) mp = this.follow;
     if (mp) {
-      const z = Math.max(0.42, Math.min(1.3, 1.35 - (mp.r - 18) / 80)) * Math.min(1.2, Math.max(0.65, Math.min(W, H) / 800));
+      const zt = zFor(mp.r, W, H);
       if (!this.camInit) {
         this.cam.x = mp.x;
         this.cam.y = mp.y;
-        this.cam.z = z;
+        this.cam.z = zt;
         this.camInit = true;
       }
       this.cam.x += (mp.x - this.cam.x) * 0.25;
       this.cam.y += (mp.y - this.cam.y) * 0.25;
-      this.cam.z += (z - this.cam.z) * 0.05;
+      this.cam.z += (zt - this.cam.z) * 0.05;
     }
     if (!mp) this.follow = null;
-    this.shake = this.opts.shake ? this.shake * Math.max(0, 1 - dt * 8) : 0;
-    const sx = (Math.random() - 0.5) * this.shake,
-      sy = (Math.random() - 0.5) * this.shake;
+    this.shake = shakeAllowed(this.opts) ? this.shake * Math.max(0, 1 - dt * 8) : 0;
+    const sx = this.shake > 0.01 ? (Math.random() - 0.5) * this.shake : 0,
+      sy = this.shake > 0.01 ? (Math.random() - 0.5) * this.shake : 0;
+    if (this.shake > 0.01 && typeof window !== 'undefined' && window.__pokeio && this.shake > (window.__pokeio.shakePeak || 0)) window.__pokeio.shakePeak = this.shake;
     const { x: cx, y: cy, z } = this.cam;
+    const camSet = () => {
+      g.setTransform(dpr * z, 0, 0, dpr * z, Math.round(dpr * (W / 2 - cx * z + sx)), Math.round(dpr * (H / 2 - cy * z + sy)));
+    };
+    const screen = (wx, wy) => [(wx - cx) * z + W / 2 + sx, (wy - cy) * z + H / 2 + sy];
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.imageSmoothingEnabled = false;
-    g.fillStyle = '#306830';
+    g.fillStyle = THEME.terrain.void;
     g.fillRect(0, 0, W, H);
-    g.setTransform(dpr * z, 0, 0, dpr * z, dpr * (W / 2 - cx * z + sx), dpr * (H / 2 - cy * z + sy));
+    camSet();
 
+    // 1. Terrain: cached 16x16-tile chunks with inline fallback, edge rims, and tree-shake overlays.
     const x0 = Math.max(0, Math.floor((cx - W / 2 / z) / TILE)),
-      x1 = Math.min(MAP - 1, Math.ceil((cx + W / 2 / z) / TILE));
-    const y0 = Math.max(0, Math.floor((cy - H / 2 / z) / TILE)),
+      x1 = Math.min(MAP - 1, Math.ceil((cx + W / 2 / z) / TILE)),
+      y0 = Math.max(0, Math.floor((cy - H / 2 / z) / TILE)),
       y1 = Math.min(MAP - 1, Math.ceil((cy + H / 2 / z) / TILE));
-    const wf = Math.floor(now * 1.5) % 2;
-    for (let ty = y0; ty <= y1; ty++)
-      for (let tx = x0; tx <= x1; tx++) {
-        const t = this.world.tile(tx, ty),
-          v = this.tiles[t];
-        const anim = t === T.WATER || t === T.LAVA || t === T.SWAMP;
-        const img = anim ? v[(wf + tx + ty) % 2] : v[(((tx * 73856093) ^ (ty * 19349663)) >>> 0) & (v.length - 1)] || v[0];
-        const sh = TREES.has(t) && this.shakes.get(ty * MAP + tx);
-        const off = sh && now - sh < 0.5 ? Math.sin((now - sh) * 50) * 3 * (1 - (now - sh) * 2) : 0;
-        if (off) g.drawImage(this.tiles[T.GRASS][0], tx * TILE, ty * TILE, TILE + 0.5, TILE + 0.5);
-        g.drawImage(img, tx * TILE + off, ty * TILE, TILE + 0.5, TILE + 0.5);
-      }
+    this.stats.tiles = 0;
+    this.stats.tileBlits = 0;
+    this.stats.chunkBlits = 0;
+    this.stats.chunkBuilds = 0;
+    this.stats.lastChunkBuildMs = 0;
+    if (this.world) {
+      const cols = Math.max(0, x1 - x0 + 1),
+        rows = Math.max(0, y1 - y0 + 1);
+      this.stats.tiles = cols * rows;
+      if (this.useChunkCache) this.drawTerrainChunks(g, x0, x1, y0, y1, cx, cy);
+      else this.drawTerrainInline(g, x0, x1, y0, y1);
+      this.drawTreeShakes(g, x0, x1, y0, y1, now);
+      this.firstChunkFrame = false;
+    }
 
     const vis = (x, y, pad = 60) => Math.abs(x - cx) < W / 2 / z + pad && Math.abs(y - cy) < H / 2 / z + pad;
-    for (const t of this.towns) {
-      if (!vis(t.x, t.y, 200)) continue;
-      const art = t.league ? this.leagueArt : t.gyms.length ? this.gymArt(REGIONS[t.region].gyms[t.gyms[0]][1]) : this.center;
-      g.drawImage(art, (t.tx - 2) * TILE, (t.ty - 3) * TILE - 16, 4 * TILE, 3 * TILE + 16);
-      g.font = `${10 / z}px ${FONT}`;
-      g.textAlign = 'center';
-      g.lineWidth = 4 / z;
-      g.strokeStyle = '#202020';
-      g.fillStyle = '#f8f8a0';
-      g.strokeText(t.n, t.x, (t.ty - 3) * TILE - 24);
-      g.fillText(t.n, t.x, (t.ty - 3) * TILE - 24);
-      g.textAlign = 'left';
-      g.globalAlpha = 0.12 + Math.sin(now * 2) * 0.05;
-      g.fillStyle = '#f8a0c0';
-      g.beginPath();
-      g.arc(t.x, t.y, 170, 0, 7);
-      g.fill();
-      g.globalAlpha = 1;
-    }
-    for (const zn of snap.z || []) if (vis(zn.x, zn.y, 120)) this.drawZone(zn, now);
-    for (const o of orbs.values()) if (vis(o.x, o.y)) this.drawOrb(o, now);
 
-    const seen = new Set();
-    for (const b of snap.pr) {
-      seen.add(b.id);
+    // 2. Buildings, town labels/plates and static glow (before entities; labels never over mons).
+    const townPad = townCullPad(z);
+    const arts = { league: this.leagueArt, gym: type => this.gymArt(type), village: this.village, center: this.center };
+    for (const t of this.towns) {
+      if (!vis(t.x, t.y, townPad)) continue;
+      const art = townArtFor(t, arts);
+      drawBuilding(g, art, t.tx, t.ty);
+      drawTownLabel(g, t, z);
+      drawTownGlow(g, t, now);
+    }
+
+    // 3. Hazard zone floor decals; their type-code plates are queued for the screen-space label pass.
+    const labels = [];
+    let zoneDrawn = 0;
+    for (const zn of snap.z || []) {
+      if (!zn || typeof zn !== 'object' || !Number.isFinite(zn.x) || !Number.isFinite(zn.y) || !Number.isFinite(zn.r) || zn.r < 0) continue;
+      if (zoneDrawn >= FX_CAPS.drawnZones) break;
+      if (!vis(zn.x, zn.y, 120 + (zn.r || 0))) continue;
+      const desc = drawZoneRing(g, zn, now, z, !!M.motion);
+      // BR-ENVCOMBAT: helpers treat reduced=true as static; opts.motion (settings + prefers-reduced-motion) lets env animate only in full motion.
+      if (zn.env) drawEnvZoneFx(g, zn, now, z, !!this.opts?.motion);
+      labels.push({ kind: 'code', k: 'code', code: desc.code, fill: desc.fill, x: desc.x, y: desc.y, tier: FX_CAPS.detailedZones > 0 ? 8 : 8, alpha: 0.85 });
+      zoneDrawn++;
+    }
+
+    // 4. Battle-royale ring floor decal (moved before orbs/entities).
+    if (snap.br) this.drawZone2(snap.br, cx, cy, z, now, M);
+    // 4b. BR-CATCH duels: dashed arena ring around each live pair, under orbs/entities.
+    this.drawDuels(snap, cx, cy, z, now, M, vis);
+
+    // 5. Static pickups.
+    let orbDrawn = 0;
+    if (orbs && typeof orbs.values === 'function') {
+      for (const o of orbs.values()) {
+        if (orbDrawn >= FX_CAPS.drawnOrbs) break;
+        if (!vis(o.x, o.y)) continue;
+        drawOrbArt(g, o, this.items[o.k], now, { motion: !!M.motion });
+        orbDrawn++;
+      }
+    }
+
+    // 6 + 7. Entity prep, feet-keyed ground pre-pass, then sorted tails and bodies.
+    const list = (snap.p || []).filter(p => !p.d && vis(p.x, p.y, 400));
+    const frames = new Map();
+    for (const p of list) {
+      if (p.pf && p.pf.length) {
+        let tail = this.tails.get(p.id);
+        if (!tail) {
+          tail = [];
+          this.tails.set(p.id, tail);
+        }
+        const last = tail[tail.length - 1];
+        if (!last || Math.hypot(last[0] - p.x, last[1] - p.y) > 14) {
+          tail.push([p.x, p.y]);
+          if (tail.length > 40) tail.shift();
+        }
+      }
+      frames.set(p.id, this.entFrame(p, now, dt, M, me));
+    }
+    const tailR = (p, i) => {
+      const form = p.pf?.[i]?.[0];
+      const pk = this.d.pokemon[form];
+      return pk ? bodySize(pk.h) * 0.8 : p.r * 0.8;
+    };
+    const feet = depthItems(list, { tails: this.tails, tailR });
+    const meId = me?.id;
+    for (const it of feet) {
+      if (it.kind === 0) {
+        const p = it.p;
+        const st = frames.get(p.id);
+        if (!st) continue;
+        this.drawAura(g, p, now, M);
+        drawGroundShadow(g, p.x, p.y, p.r, { step: st.step, kind: p.b ? 'boss' : p.rl ? 'roll' : 'mon' });
+        if (p.s) drawStatusRing(g, p, z, p.s);
+        if (p.id === meId) drawOwnRing(g, p, z);
+      } else if (it.kind === -1) {
+        const p = it.p;
+        const st = frames.get(p.id);
+        const fainted = !!p.pf?.[it.i]?.[2];
+        drawGroundShadow(g, it.x, it.y, it.r, { step: st ? st.step : 0, kind: fainted ? 'faint' : 'tail' });
+      }
+    }
+    for (const it of feet) {
+      if (it.kind === -1) this.drawTailItem(it, now, M, z, me);
+      else if (it.kind === 0) {
+        const p = it.p;
+        this.drawPoke(p, p.id === meId, now, dt, frames.get(p.id), M, me);
+      }
+    }
+
+    // 8. Projectiles and balls in flight, above mons.
+    const seenProj = new Set();
+    let projDrawn = 0,
+      trailBook = 0;
+    for (const b of snap.pr || []) {
+      seenProj.add(b.id);
+      if (trailBook >= FX_CAPS.detailedProj + 72) continue;
+      trailBook++;
       const tr = this.trails.get(b.id) || [];
       tr.push([b.x, b.y]);
-      if (tr.length > 7) tr.shift();
+      if (tr.length > FX_CAPS.trails + 1) tr.shift();
       this.trails.set(b.id, tr);
-      if (vis(b.x, b.y)) this.drawProj(b, tr, now);
+      if (!vis(b.x, b.y) || projDrawn >= FX_CAPS.drawnProj) continue;
+      drawProjArt(g, b, tr, now, z, { motion: !!M.motion, trailLen: M.trailLen });
+      if (b.sup && !b.ball) drawAssistMark(g, b, now, z, !!M.motion);
+      projDrawn++;
+      if (!b.ball && b.t === 'fire' && M.decorScale > 0 && Math.random() < 0.5) emitSparks(this, b);
     }
-    for (const id of this.trails.keys()) if (!seen.has(id)) this.trails.delete(id);
+    if (this.trails.size > FX_CAPS.mapEntries) {
+      for (const id of this.trails.keys()) {
+        if (this.trails.size <= FX_CAPS.mapEntries) break;
+        if (!seenProj.has(id)) this.trails.delete(id);
+      }
+    }
+    for (const id of [...this.trails.keys()]) if (!seenProj.has(id)) this.trails.delete(id);
 
-    const list = snap.p.filter(p => !p.d && vis(p.x, p.y, 400)).sort((a, b) => a.y - b.y);
-    for (const p of list) this.drawTail(p, now);
-    for (const p of list) this.drawPoke(p, p.id === me?.id, now, dt);
-    if (snap.br) this.drawZone2(snap.br, cx, cy, z, now);
-
-    this.drawFx(now);
-    this.drawParts(now, dt);
+    // 9. Screen-space overlays: biome vignette, continuous day/night/dusk tint, weather.
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const dark = { Cave: 'rgba(0,0,0,0.85)', 'Haunted Grounds': 'rgba(30,10,50,0.7)' }[BIOMES[me?.biome]?.n];
+    const dark = VIGNETTE[BIOMES[me?.biome]?.n];
     if (dark) {
       const grd = g.createRadialGradient(W / 2, H / 2, 120, W / 2, H / 2, Math.max(W, H) * 0.6);
-      grd.addColorStop(0, 'rgba(0,0,0,0)');
+      grd.addColorStop(0, rgbaCss('#000000', 0));
       grd.addColorStop(1, dark);
       g.fillStyle = grd;
       g.fillRect(0, 0, W, H);
     }
-    this.drawSky(snap, me, mp, now, dt);
-    if (input && mp && !mp.d) this.drawAim(input, snap, now);
+    this.drawSky(snap, me, mp, now, dt, M);
+
+    // 10. World FX shapes and particles, after overlays.
+    camSet();
+    let w = 0;
+    for (let i = 0; i < this.fx.length; i++) {
+      const f = this.fx[i];
+      if (now - f.t0 < f.life) this.fx[w++] = f;
+    }
+    this.fx.length = w;
+    drawFxList(g, this.fx, now, z, { motion: !!M.motion, trailLen: M.trailLen, labels, isHeal: null });
+    drawParticles(g, this.parts, now, dt, { partsCap: M.partsCap, motion: !!M.motion, particles: this.opts.particles });
+
+    // 11. Screen-space labels with HUD safe-rect clamp.
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    let coarse = false,
+      chatOpen = false;
+    try {
+      coarse = typeof matchMedia === 'function' && !!matchMedia('(pointer: coarse)').matches;
+      chatOpen = typeof document !== 'undefined' && document.activeElement?.id === 'chatIn';
+    } catch {}
+    const rect = safeRect(W, H, coarse, chatOpen);
+    if (labels.length) {
+      drawLabels(g, labels, {
+        W,
+        H,
+        motion: !!M.motion,
+        coarse,
+        chatOpen,
+        cam: this.cam,
+        shakeX: sx,
+        shakeY: sy,
+        now,
+        rect,
+        measure: (text, px) => this.measureLabel(text, px),
+        screen,
+      });
+    }
+    // BR-HOT: textStyle has no 'heal' entry, so drawLabels skips heal fx; draw their REGEN plate here instead.
+    this.drawHealLabels(g, now, M, screen, rect);
+    // BR-SIGNATURE: 'sig' markers are renderer-only, so their gold SIGNATURE plate is drawn here too.
+    this.drawSigLabels(g, now, M, screen, rect);
+
+    // 12. Reticle, touch stick, minimap.
+    if (input && mp && !mp.d) this.drawAim(input, snap, now, M);
     if (touch?.active) {
-      // The stick the thumb is holding: a ring for the travel it has, a knob where the tilt points.
       g.globalAlpha = 0.22;
-      g.fillStyle = '#fff';
+      g.fillStyle = FX_TOKENS.white;
       g.beginPath();
-      g.arc(touch.ox, touch.oy, 55, 0, 7);
+      g.arc(touch.ox, touch.oy, 55, 0, TWO_PI);
       g.fill();
       g.globalAlpha = 0.5;
-      g.strokeStyle = '#fff';
+      g.strokeStyle = FX_TOKENS.white;
       g.lineWidth = 2;
       g.beginPath();
-      g.arc(touch.ox, touch.oy, 55, 0, 7);
+      g.arc(touch.ox, touch.oy, 55, 0, TWO_PI);
       g.stroke();
       g.globalAlpha = 0.75;
-      g.fillStyle = '#fff';
+      g.fillStyle = FX_TOKENS.white;
       g.beginPath();
-      g.arc(touch.ox + touch.dx * 45, touch.oy + touch.dy * 45, 24, 0, 7);
+      g.arc(touch.ox + touch.dx * 45, touch.oy + touch.dy * 45, 24, 0, TWO_PI);
       g.fill();
       g.globalAlpha = 1;
     }
     this.drawMini(snap, me);
+    this.pruneMaps(snap, now);
+
+    // State hygiene: leave the main context in a known flat state.
+    g.globalAlpha = 1;
+    g.globalCompositeOperation = 'source-over';
+    g['filter'] = 'none';
+    g.textAlign = 'left';
+    g.textBaseline = 'alphabetic';
+    g.lineCap = 'butt';
+    g.lineJoin = 'miter';
+    g.setLineDash([]);
+    g.lineDashOffset = 0;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.imageSmoothingEnabled = false;
   }
 
-  // Night darkens everything except pools of light around Pokémon; dusk and dawn tint warm. Weather is drawn over the top.
-  drawSky(snap, me, mp, now, dt) {
+  // BR-HOT: calm REGEN plate for each live heal fx, capped per frame; zero rise under reduced motion, plate still drawn.
+  drawHealLabels(g, now, M, screen, rect) {
+    if (!g || !Number.isFinite(now) || typeof screen !== 'function') return 0;
+    const fx = this.fx;
+    if (!Array.isArray(fx) || !fx.length) return 0;
+    const motion = !!M?.motion;
+    const style = { kind: 'heal', text: 'REGEN', main: 'REGEN', tags: [], tier: 8, px: 8, fill: FX_TOKENS.heal };
+    const measure = (text, px) => this.measureLabel(text, px);
+    let drawn = 0;
+    for (let i = 0; i < fx.length && drawn < HEAL_LABELS_MAX; i++) {
+      const f = fx[i];
+      if (!f || f.k !== 'heal') continue;
+      if (!Number.isFinite(f.x) || !Number.isFinite(f.y) || !Number.isFinite(f.t0) || !Number.isFinite(f.life) || f.life <= 0) continue;
+      const prog = (now - f.t0) / f.life;
+      if (!(prog >= 0 && prog < 1)) continue;
+      const sp = screen(f.x, f.y);
+      if (!sp || !Number.isFinite(sp[0]) || !Number.isFinite(sp[1])) continue;
+      const rise = motion ? 0 : 14 * (1 - Math.pow(1 - Math.min(1, prog / 0.45), 3));
+      const alpha = prog < 0.6 ? 1 : Math.max(0, 1 - (prog - 0.6) / 0.4);
+      const y = Math.round(sp[1]) - 24 - Math.round(rise);
+      if (labelPlate(g, Math.round(sp[0]), y, style, { alpha, rect, measure })) drawn++;
+    }
+    return drawn;
+  }
+
+  // BR-SIGNATURE: gold SIGNATURE plate for each live sig marker, capped per frame; zero rise under reduced motion, plate still drawn.
+  drawSigLabels(g, now, M, screen, rect) {
+    if (!g || !Number.isFinite(now) || typeof screen !== 'function') return 0;
+    const fx = this.fx;
+    if (!Array.isArray(fx) || !fx.length) return 0;
+    const motion = !!M?.motion;
+    const style = { kind: 'sig', text: '★ SIGNATURE', main: '★ SIGNATURE', tags: [], tier: 8, px: 8, fill: FX_TOKENS.level };
+    const measure = (text, px) => this.measureLabel(text, px);
+    let drawn = 0;
+    for (let i = 0; i < fx.length && drawn < SIG_LABELS_MAX; i++) {
+      const f = fx[i];
+      if (!f || f.k !== 'sig') continue;
+      if (!Number.isFinite(f.x) || !Number.isFinite(f.y) || !Number.isFinite(f.t0) || !Number.isFinite(f.life) || f.life <= 0) continue;
+      const prog = (now - f.t0) / f.life;
+      if (!(prog >= 0 && prog < 1)) continue;
+      const sp = screen(f.x, f.y);
+      if (!sp || !Number.isFinite(sp[0]) || !Number.isFinite(sp[1])) continue;
+      const rise = motion ? 0 : 16 * (1 - Math.pow(1 - Math.min(1, prog / 0.45), 3));
+      const alpha = prog < 0.6 ? 1 : Math.max(0, 1 - (prog - 0.6) / 0.4);
+      const y = Math.round(sp[1]) - 24 - Math.round(rise);
+      if (labelPlate(g, Math.round(sp[0]), y, style, { alpha, rect, measure })) drawn++;
+    }
+    return drawn;
+  }
+
+  drawTerrainChunks(g, x0, x1, y0, y1, cx, cy) {
+    const seed = this.world.seed ?? 0;
+    const ccx0 = Math.floor(x0 / CHUNK_TILES),
+      ccx1 = Math.floor(x1 / CHUNK_TILES),
+      ccy0 = Math.floor(y0 / CHUNK_TILES),
+      ccy1 = Math.floor(y1 / CHUNK_TILES);
+    let bakeLeft = this.firstChunkFrame ? Infinity : 1;
+    for (let ccy = ccy0; ccy <= ccy1; ccy++) {
+      for (let ccx = ccx0; ccx <= ccx1; ccx++) {
+        const key = chunkKey(seed, ccx, ccy);
+        let ch = this.terrainChunks.get(key);
+        if (!ch && bakeLeft > 0) {
+          const t0 = performance.now();
+          try {
+            ch = bakeChunkCanvas(this.world, ccx, ccy, this.tiles);
+          } catch {
+            ch = null;
+          }
+          const ms = performance.now() - t0;
+          if (ch) {
+            this.terrainChunks.set(key, ch);
+            this.stats.chunkBuilds++;
+            this.stats.lastChunkBuildMs = Math.max(this.stats.lastChunkBuildMs, ms);
+            bakeLeft--;
+          }
+        }
+        if (ch) {
+          g.drawImage(ch.canvas, ccx * CHUNK_PX, ccy * CHUNK_PX);
+          this.stats.chunkBlits++;
+        } else {
+          const tx0 = Math.max(x0, ccx * CHUNK_TILES),
+            tx1 = Math.min(x1, ccx * CHUNK_TILES + CHUNK_TILES - 1),
+            ty0 = Math.max(y0, ccy * CHUNK_TILES),
+            ty1 = Math.min(y1, ccy * CHUNK_TILES + CHUNK_TILES - 1);
+          for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) this.drawTileInline(g, tx, ty);
+        }
+      }
+    }
+    // LRU cap 40: evict the chunk farthest from the camera chunk.
+    while (this.terrainChunks.size > 40) {
+      const ctx = cx / TILE / CHUNK_TILES,
+        cty = cy / TILE / CHUNK_TILES;
+      let farKey = null,
+        farD = -1;
+      for (const [key, ch] of this.terrainChunks) {
+        const part = key.split(':').pop() || '0,0';
+        const [qx, qy] = part.split(',').map(Number);
+        const d = Math.hypot(qx + 0.5 - ctx, qy + 0.5 - cty);
+        if (d > farD) {
+          farD = d;
+          farKey = key;
+        }
+        void ch;
+      }
+      if (farKey === null) break;
+      this.terrainChunks.delete(farKey);
+    }
+  }
+
+  drawTileInline(g, tx, ty) {
+    const t = this.world.tile(tx, ty);
+    const v = this.tiles[t] || this.tiles[T.GRASS];
+    if (!v) return;
+    const under = v.under;
+    let base = null;
+    if (under === 'biome') {
+      const bi = typeof this.world.biome === 'function' ? this.world.biome(tx, ty) : 0;
+      const idx = Math.max(0, Math.min(BASE_OF_BIOME.length - 1, bi | 0));
+      base = this.tiles[BASE_OF_BIOME[idx]]?.frames?.[0] || null;
+    } else if (typeof under === 'number') base = this.tiles[under]?.frames?.[0] || null;
+    if (base) {
+      g.drawImage(base, tx * TILE, ty * TILE, TILE, TILE);
+      this.stats.tileBlits++;
+    }
+    const frames = v.frames;
+    if (frames && frames.length) {
+      g.drawImage(frames[coordHash(tx, ty) & (frames.length - 1)] || frames[0], tx * TILE, ty * TILE, TILE, TILE);
+      this.stats.tileBlits++;
+    }
+    if (v.edge !== EDGE.NONE) {
+      const n = this.world.tile(tx, ty - 1),
+        e = this.world.tile(tx + 1, ty),
+        s = this.world.tile(tx, ty + 1),
+        w = this.world.tile(tx - 1, ty);
+      drawEdges(g, tx * TILE, ty * TILE, edgeRects(t, n, e, s, w));
+    }
+  }
+
+  drawTerrainInline(g, x0, x1, y0, y1) {
+    for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) this.drawTileInline(g, tx, ty);
+  }
+
+  // Trees knocked by a shake effect wobble on top of the cached terrain for 0.5 s.
+  drawTreeShakes(g, x0, x1, y0, y1, now) {
+    if (!this.shakes.size) return;
+    for (const [key, t0] of this.shakes) {
+      const age = now - t0;
+      if (!(age >= 0 && age < 0.5)) continue;
+      const ty = Math.floor(key / MAP),
+        tx = key - ty * MAP;
+      if (tx < x0 || tx > x1 || ty < y0 || ty > y1) continue;
+      const t = this.world.tile(tx, ty);
+      if (!TREES.has(t)) continue;
+      const v = this.tiles[t];
+      if (!v || !v.frames || !v.frames.length) continue;
+      const off = Math.sin(age * 50) * 3 * (1 - age * 2);
+      if (!off) continue;
+      const base = this.tiles[BASE_OF_BIOME[0]]?.frames?.[0];
+      if (base) g.drawImage(base, tx * TILE, ty * TILE, TILE, TILE);
+      g.drawImage(v.frames[0], tx * TILE + off, ty * TILE, TILE, TILE);
+      this.stats.tileBlits += 2;
+    }
+  }
+
+  drawZone2(br, cx, cy, z, now, M) {
+    const g = this.g,
+      W = this.W / z,
+      H = this.H / z;
+    g.fillStyle = FX_TOKENS.brFill;
+    g.beginPath();
+    g.rect(cx - W, cy - H, W * 2, H * 2);
+    g.arc(br.x, br.y, br.r, 0, TWO_PI, true);
+    g.fill();
+    fxRing(g, br.x, br.y, br.r, { ink: FX_TOKENS.ink, color: FX_TOKENS.br, inkPx: 10, colorPx: 6, z, alpha: 1 });
+    if (br.tr < br.r) {
+      fxRing(g, br.tx, br.ty, br.tr, {
+        ink: FX_TOKENS.ink,
+        color: FX_TOKENS.brInner,
+        inkPx: 6,
+        colorPx: 3,
+        z,
+        alpha: 0.85,
+        dash: [18, 12],
+        dashOffset: M.spin ? -now * 40 : 0,
+      });
+    }
+  }
+
+  // BR-CATCH duels: a dashed, type-tinted arena ring on the floor around each live pair, with a static DUEL label
+  // ("DUEL Ns" = remaining seconds, DUEL.time minus the snapshot's elapsed dl.t; plain "DUEL" when t is absent).
+  // Accepts p.dl as { id, t } or a bare numeric partner id; pairs are deduplicated and a missing partner falls back
+  // to a 110 px ring around the live row. Under reduced motion (M.spin === false) the dash offset is 0, so the ring
+  // and label are fully static. Requires the snapshot's dl.t to be elapsed seconds (server: d.t += dt, timeout at DUEL.time).
+  drawDuels(snap, cx, cy, z, now, M, vis) {
+    const rows = Array.isArray(snap?.p) ? snap.p : null;
+    const g = this.g;
+    if (!rows || !rows.length || !g) return;
+    const byId = new Map();
+    for (const p of rows) if (p && Number.isFinite(p.id)) byId.set(p.id, p);
+    const near = typeof vis === 'function' ? vis : (x, y, pad = 60) => Math.abs(x - cx) < this.W / 2 / z + pad && Math.abs(y - cy) < this.H / 2 / z + pad;
+    const seen = new Set();
+    for (const p of rows) {
+      if (!p || p.d || !Number.isFinite(p.id)) continue;
+      const dl = p.dl;
+      const otherId = dl && typeof dl === 'object' ? dl.id : dl;
+      if (!Number.isFinite(otherId)) continue;
+      const key = `${Math.min(p.id, otherId)}:${Math.max(p.id, otherId)}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const o = byId.get(otherId);
+      if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
+      let mx = p.x,
+        my = p.y,
+        r = 110;
+      if (o && !o.d && Number.isFinite(o.x) && Number.isFinite(o.y)) {
+        mx = (p.x + o.x) / 2;
+        my = (p.y + o.y) / 2;
+        r = Math.max(100, Math.min(150, Math.hypot(o.x - p.x, o.y - p.y) / 2 + 84));
+      }
+      if (!Number.isFinite(mx) || !Number.isFinite(my) || !Number.isFinite(r)) continue;
+      if (!near(mx, my, r + 80)) continue;
+      const row = o && (o.sp || o.f) ? o : p;
+      const pk = this.d?.pokemon?.[this.d?.species?.[row.sp]?.base] ?? this.d?.pokemon?.[row.f];
+      const type = pk?.t?.[0] || 'normal';
+      const fill = fxColors(type)?.fill || FX_TOKENS.white;
+      fxRing(g, mx, my, r, {
+        ink: FX_TOKENS.ink,
+        color: fill,
+        inkPx: 9,
+        colorPx: 6,
+        z,
+        alpha: 0.9,
+        dash: [16, 10],
+        dashOffset: M.spin ? -now * 18 : 0,
+      });
+      const lx = mx,
+        ly = my - r - 10 / z;
+      if (!Number.isFinite(lx) || !Number.isFinite(ly)) continue;
+      const dt = dl && typeof dl === 'object' && Number.isFinite(dl.t) ? dl.t : o?.dl && typeof o.dl === 'object' && Number.isFinite(o.dl.t) ? o.dl.t : null;
+      const total = Number.isFinite(DUEL?.time) ? DUEL.time : 60;
+      const secs = Number.isFinite(dt) ? Math.max(0, Math.ceil(total - dt)) : null;
+      const text = secs !== null ? `DUEL ${secs}s` : 'DUEL';
+      g.save();
+      g.font = `${10 / z}px ${FONT}`;
+      g.textAlign = 'center';
+      g.lineWidth = 3 / z;
+      g.strokeStyle = FX_TOKENS.ink;
+      g.strokeText(text, lx, ly);
+      g.fillStyle = FX_TOKENS.paper;
+      g.fillText(text, lx, ly);
+      g.restore();
+    }
+  }
+
+  // Per-entity animation state for this frame: walk phase, cast lunge, hurt wobble and hit-flash gate.
+  entFrame(p, now, dt, M, me) {
+    let e = this.ent.get(p.id);
+    if (!e) {
+      e = { ph: 0, lx: p.x, ly: p.y, dust: 0, prevFl: false, flashStart: -Infinity, flashUntil: -Infinity };
+      this.ent.set(p.id, e);
+    }
+    const moved = Math.hypot(p.x - e.lx, p.y - e.ly);
+    e.lx = p.x;
+    e.ly = p.y;
+    if (p.mv && moved < 60) {
+      e.ph += moved / Math.max(8, p.r * 0.55);
+      e.dust += moved;
+      if (e.dust > p.r * 1.4) {
+        e.dust = 0;
+        if (M.decorScale > 0) this.emit(p.x, p.y + p.r * 0.8, 2, PARTICLE_SOFT, { spd: 25, up: 20, life: 0.4, size: p.r * 0.18, cls: 'decor' });
+      }
+    } else e.ph += (Math.round(e.ph / Math.PI) * Math.PI - e.ph) * Math.min(1, dt * 10);
+    const s = Math.sin(e.ph),
+      step = Math.abs(s);
+    let ox = 0,
+      oy = -step * p.r * 0.2,
+      sc = 1;
+    const sxk = 1 + step * 0.05,
+      syk = 1 - step * 0.06 + (p.mv ? 0 : M.bob ? Math.sin(now * 3 + p.id) * 0.025 : 0);
+    const an = this.anim.get(p.id);
+    if (an) {
+      const k = (now - an.t0) / 0.25;
+      if (k > 1) this.anim.delete(p.id);
+      else if (M.expand) {
+        const pulse = Math.sin(Math.PI * k);
+        if (an.k === 'melee') {
+          ox += Math.cos(an.a) * pulse * p.r * 0.5;
+          oy += Math.sin(an.a) * pulse * p.r * 0.5;
+        } else {
+          ox -= Math.cos(an.a) * pulse * p.r * 0.15;
+          oy -= Math.sin(an.a) * pulse * p.r * 0.15;
+          sc += pulse * 0.1;
+        }
+      }
+    }
+    const hk = now - (this.hurt.get(p.id) ?? -9);
+    if (M.wobble && hk < 0.2) {
+      ox += (Math.random() - 0.5) * 6;
+      oy += (Math.random() - 0.5) * 4;
+    }
+    const fl = !!p.fl;
+    const gate = flashGate({ motion: !!this.opts.motion, fl, prevFl: !!e.prevFl, hurtAge: hk, sinceStart: now - (e.flashStart ?? -Infinity) });
+    if (gate.start) {
+      e.flashStart = now;
+      e.flashUntil = now + FX_FLASH.ms / 1000;
+    }
+    e.prevFl = fl;
+    const flashOn = M.flash && now < (e.flashUntil ?? -Infinity);
+    if (flashOn && typeof window !== 'undefined' && window.__pokeio) window.__pokeio.flashFrames = (window.__pokeio.flashFrames || 0) + 1;
+    void me;
+    return { e, s, step, ox, oy, sc, sxk, syk, hk, flashOn };
+  }
+
+  // Weather auras: mega/gmax/boss/wx glow drawn in the ground pre-pass with one radial gradient.
+  drawAura(g, p, now, M) {
+    if (!(p.tm || p.b || p.wx)) return;
+    const grd = g.createRadialGradient(p.x, p.y, p.r * 0.3, p.x, p.y, p.r * 1.8);
+    const a0 = p.wx && !p.tm && !p.b ? '0.3' : '0.55';
+    let c0;
+    if (p.tm === 'mega') c0 = M.spin ? 'hsla(285,100%,65%,' : `hsla(${(now * 180) % 360},100%,65%,`;
+    else if (p.tm === 'gmax') c0 = 'rgba(248,40,90,';
+    else if (p.b) c0 = 'rgba(168,96,248,';
+    else c0 = `rgba(${this.rgb(typeColor(p.wx))},`;
+    grd.addColorStop(0, c0 + a0 + ')');
+    grd.addColorStop(1, c0 + '0)');
+    g.save();
+    g.fillStyle = grd;
+    g.beginPath();
+    g.arc(p.x, p.y, p.r * 1.8, 0, TWO_PI);
+    g.fill();
+    g.restore();
+    if (M.decorScale > 0 && Math.random() < 0.4 * M.decorScale) {
+      if (p.wx === 'water') this.emit(p.x + (Math.random() - 0.5) * p.r * 3, p.y - p.r * 2, 1, ['#a8d0f8'], { dir: Math.PI / 2, spread: 0.1, spd: 300, life: 0.3, size: 2, cls: 'decor' });
+      else if (p.wx === 'ice') this.emit(p.x + (Math.random() - 0.5) * p.r * 3, p.y - p.r * 2, 1, [FX_TOKENS.white], { dir: Math.PI / 2, spread: 0.6, spd: 60, life: 0.9, size: 3, cls: 'decor' });
+      else if (p.wx === 'rock') this.emit(p.x - p.r * 2, p.y + (Math.random() - 0.5) * p.r * 2, 1, ['#d8c088'], { dir: 0, spread: 0.3, spd: 260, life: 0.5, size: 2, cls: 'decor' });
+    }
+  }
+
+  // Draw a cached treated sprite canvas aligned over the clean box, including its 2-px ink pad.
+  drawTreated(g, src, bx, r, factor, sc, alpha) {
+    const z = this.cam.z;
+    const B = bucketFor(r * factor * z * sc);
+    const pad = SPR_PAD;
+    const ww = Math.max(1, src.width - pad * 2),
+      wh = Math.max(1, src.height - pad * 2);
+    const k = (r * factor * sc) / Math.max(bx.w, bx.h);
+    const dw = bx.w * k,
+      dh = bx.h * k;
+    const pwx = dw / ww,
+      pwy = dh / wh;
+    g.globalAlpha = alpha;
+    g.drawImage(src, -dw / 2 - pad * pwx, -dh - pad * pwy, dw + pad * 2 * pwx, dh + pad * 2 * pwy);
+    void B;
+  }
+
+  drawTailItem(it, now, M, z, me) {
+    const g = this.g,
+      p = it.p,
+      i = it.i;
+    const [form, sh, fainted] = p.pf?.[i] || [];
+    const img = this.sprite(form, sh);
+    const pk = this.d.pokemon[form];
+    if (!img?.complete || !img.naturalWidth || !pk) return;
+    const x = it.x,
+      y = it.y,
+      r = it.r;
+    const tail = this.tails.get(p.id) || [];
+    const kIdx = tail.length - 1 - (i + 1) * 3;
+    const nx = tail[Math.min(tail.length - 1, kIdx + 1)]?.[0] ?? x;
+    const bob = M.bob ? Math.abs(Math.sin(now * 10 + i * 2)) * -3 : 0;
+    const mirror = nx > x;
+    const plain = this.spriteStyle === 'plain' || this.opts?.spriteStyle === 'plain';
+    const entry = plain ? null : this.mons.prepEntry(img);
+    const bx = entry?.box || this.box(img);
+    if (!bx || !(bx.w > 0) || !(bx.h > 0)) return;
+    const tb = this.world?.tile((x / TILE) | 0, (y / TILE) | 0);
+    const dark = darkGroundFor({ biome: BIOMES[me?.biome]?.n, tile: tb });
+    const bucket = bucketFor(r * 2.6 * z);
+    const treated = plain ? null : tailSprite(this.mons, img, { bucket, dark, rimSide: mirror ? 'UR' : 'UL', warm: false, faint: !!fainted });
+    g.save();
+    g.translate(x, y + r * 0.85 + bob);
+    if (mirror) g.scale(-1, 1);
+    const alpha = fainted ? 0.45 : 0.95;
+    if (treated) this.drawTreated(g, treated, bx, r, 2.6, 1, alpha);
+    else {
+      const s = spriteScale(r, bx.w, bx.h, 2.6, 1) || (r * 2.6) / Math.max(bx.w, bx.h);
+      g.globalAlpha = alpha;
+      g.drawImage(img, bx.x, bx.y, bx.w, bx.h, (-bx.w * s) / 2, -bx.h * s, bx.w * s, bx.h * s);
+    }
+    g.restore();
+  }
+
+  drawPoke(p, isMe, now, dt, st, M, me) {
+    const g = this.g,
+      z = this.cam.z;
+    if (!st) return;
+    if (p.wt && M.decorScale > 0 && Math.random() < 0.3 * M.decorScale)
+      this.emit(p.x + (Math.random() - 0.5) * p.r * 2, p.y - p.r, 1, ['#a8d0f8'], { dir: Math.PI / 2, spread: 0.3, spd: 60, life: 0.5, size: 3, cls: 'decor' });
+
+    const pk = this.d.pokemon[p.f];
+    const type = pk?.t?.[0] || 'normal';
+    const back = Math.sin(p.fa) < -0.4;
+    const img = this.sprite(p.f, p.sh, back);
+    const faceRight = Math.cos(p.fa) > 0;
+    const mirror = back ? !faceRight : faceRight;
+    const plain = this.spriteStyle === 'plain' || this.opts?.spriteStyle === 'plain';
+    const motion = !!this.opts.motion;
+    const mod = modulationFor({ flash: st.flashOn, roll: !!p.rl, protect: !!p.pt, status: p.s || null, shiny: !!p.sh, boss: !!p.b }, now, { motion });
+
+    if (img?.complete && img.naturalWidth) {
+      const feet = this.world?.tile((p.x / TILE) | 0, ((p.y + p.r * 0.7) / TILE) | 0);
+      const dark = darkGroundFor({ biome: BIOMES[me?.biome]?.n, tile: feet });
+      const entry = plain ? null : this.mons.prepEntry(img);
+      const bx = entry?.box || this.box(img);
+      if (bx && bx.w > 0 && bx.h > 0) {
+        const B = bucketFor(p.r * 2.7 * z * st.sc);
+        const inkTreated = plain
+          ? null
+          : this.mons.variant(img, 'ink', {
+              bucket: B,
+              dark,
+              rimSide: mirror ? 'UR' : 'UL',
+              warm: !!(p.sh || p.b),
+              faint: false,
+            });
+        const flashTreated = plain || !st.flashOn ? null : this.mons.variant(img, 'flash', { bucket: B });
+        const k = spriteScale(p.r, bx.w, bx.h, 2.7, st.sc) || (p.r * 2.7 * st.sc) / Math.max(bx.w, bx.h);
+        const w = bx.w * k,
+          h = bx.h * k;
+        g.save();
+        g.translate(p.x + st.ox, p.y + p.r * 0.85 + st.oy);
+        if (p.rl) {
+          g.translate(0, -h / 2);
+          g.rotate(M.spin ? 0 : now * 22 * (Math.cos(p.fa) > 0 ? 1 : -1));
+          g.translate(0, h / 2);
+        } else g.rotate(M.spin ? 0 : st.s * 0.07);
+        g.scale(mirror ? -st.sxk : st.sxk, st.syk);
+        if (inkTreated) {
+          this.drawTreated(g, inkTreated, bx, p.r, 2.7, st.sc, mod.alpha);
+          if (flashTreated) this.drawTreated(g, flashTreated, bx, p.r, 2.7, st.sc, FX_FLASH.alpha);
+        } else if (flashTreated) this.drawTreated(g, flashTreated, bx, p.r, 2.7, st.sc, FX_FLASH.alpha);
+        else {
+          g.globalAlpha = mod.alpha;
+          g.drawImage(img, bx.x, bx.y, bx.w, bx.h, -w / 2, -h, w, h);
+        }
+        g.restore();
+      } else this.drawFallbackMon(g, p, type, z);
+    } else this.drawFallbackMon(g, p, type, z);
+
+    const ft = this.world?.tile((p.x / TILE) | 0, ((p.y + p.r * 0.7) / TILE) | 0);
+    if (ft === T.TALL && !p.tm && this.tiles.blades) {
+      g.save();
+      g.beginPath();
+      g.rect(p.x - p.r * 2, p.y + p.r * 0.35, p.r * 4, p.r);
+      g.clip();
+      for (let i = -2; i <= 2; i++) g.drawImage(this.tiles.blades, p.x + i * p.r * 0.7 - p.r * 0.5, p.y + p.r * 0.2, p.r, p.r * 0.8);
+      g.restore();
+    }
+    if (p.sd) drawShieldStar(g, p, z, now, { motion });
+    if (p.np?.[3] && !p.np[4]) {
+      const by = p.y - p.r * 2.6 - 22 / z - Math.abs(Math.sin(now * 4)) * 6;
+      g.fillStyle = FX_TOKENS.paper;
+      g.strokeStyle = OUTLINE.color;
+      g.lineWidth = 2 / z;
+      g.beginPath();
+      g.arc(p.x, by, 9 / z, 0, TWO_PI);
+      g.fill();
+      g.stroke();
+      g.fillStyle = FX_TOKENS.ballRed;
+      g.font = `${10 / z}px ${FONT}`;
+      g.textAlign = 'center';
+      g.fillText('!', p.x, by + 4 / z);
+      g.textAlign = 'left';
+    }
+    if (p.pt && !p.np && mod.protectCircle) drawProtectRing(g, p, z, mod.protectCircle.alpha);
+    if (p.sh) drawGlint(g, p, z, now, p.id, { motion, flash: st.flashOn });
+
+    const w = Math.max(44, p.r * 2.4) / Math.max(z, 0.7),
+      bx = p.x - w / 2,
+      by = p.y - p.r * 2.1 - 8 / z;
+    const ratio = Math.max(0, p.hp / p.mh);
+    drawHpBar(g, p, z, bx, w, by, ratio);
+    if (!this.opts.names && !isMe && !p.np && !p.b) {
+      g.textAlign = 'left';
+      return;
+    }
+    g.font = `${8 / z}px ${FONT}`;
+    g.textAlign = 'center';
+    const prefix = `${p.np ? '★ ' : ''}${isMe ? 'YOU ' : p.bt ? 'AI ' : ''}`;
+    const text = `${prefix}${this.label(p)} Lv${p.l}${p.ks >= 3 ? ` ×${p.ks}` : ''}`;
+    g.lineWidth = 3 / z;
+    g.strokeStyle = OUTLINE.color;
+    g.strokeText(text, p.x, by - 4 / z);
+    g.fillStyle = p.np ? NOTICE.npc : p.ks >= 5 ? NOTICE.streak5 : p.b ? NOTICE.boss : isMe ? NOTICE.me : p.w ? NOTICE.wild : p.bt ? NOTICE.bot : NOTICE.foe;
+    g.fillText(text, p.x, by - 4 / z);
+    if (p.s && STATUS_UI[p.s]) drawStatusBadge(g, p, z, p.s, bx, w, by, { font: FONT });
+    g.textAlign = 'left';
+  }
+
+  drawFallbackMon(g, p, type, z) {
+    const ui = typeUi(type);
+    fallbackMon(g, p.x, p.y, p.r, { color: typeColor(type), code: ui?.code || typeCode(type), z, font: FONT });
+  }
+
+  // Continuous time-of-day tint, night light pools and weather, drawn over the world in screen space.
+  drawSky(snap, me, mp, now, dt, M) {
     const g = this.g,
       { W, H } = this,
-      day = snap.day ?? 1,
-      dark = Math.max(0, 0.62 - day * 1.1);
-    if (dark > 0.01) {
+      tint = dayTint(snap.day ?? 1);
+    if (tint.nightA > 0.01) {
       const n = this.night,
         ng = n.getContext('2d');
       if (n.width !== W || n.height !== H) {
@@ -818,34 +1233,52 @@ export class Renderer {
       }
       ng.globalCompositeOperation = 'source-over';
       ng.clearRect(0, 0, W, H);
-      ng.fillStyle = `rgba(10,14,48,${dark})`;
+      ng.fillStyle = tint.night;
       ng.fillRect(0, 0, W, H);
       ng.globalCompositeOperation = 'destination-out';
       const { x: cx, y: cy, z } = this.cam;
       const light = (wx, wy, r, a = 1) => {
-        const sx = (wx - cx) * z + W / 2,
-          sy = (wy - cy) * z + H / 2,
+        const lx = (wx - cx) * z + W / 2,
+          ly = (wy - cy) * z + H / 2,
           R = r * z;
-        if (sx < -R || sy < -R || sx > W + R || sy > H + R) return;
-        const grd = ng.createRadialGradient(sx, sy, 0, sx, sy, R);
+        if (lx < -R || ly < -R || lx > W + R || ly > H + R) return;
+        const grd = ng.createRadialGradient(lx, ly, 0, lx, ly, R);
         grd.addColorStop(0, `rgba(0,0,0,${a})`);
         grd.addColorStop(1, 'rgba(0,0,0,0)');
         ng.fillStyle = grd;
-        ng.fillRect(sx - R, sy - R, R * 2, R * 2);
+        ng.fillRect(lx - R, ly - R, R * 2, R * 2);
       };
-      for (const p of snap.p) if (!p.d) light(p.x, p.y, p.id === me?.id ? 300 : 130 + p.r * 2, p.id === me?.id ? 1 : 0.7);
-      for (const t of this.towns) light(t.x, t.y, 260, 0.9);
-      for (const b of snap.pr) light(b.x, b.y, 70, 0.8);
+      let lit = 0;
+      const cap = FX_CAPS.nightLights;
+      for (const p of snap.p || []) {
+        if (lit >= cap) break;
+        if (p.d) continue;
+        light(p.x, p.y, p.id === me?.id ? 300 : 130 + p.r * 2, p.id === me?.id ? 1 : 0.7);
+        lit++;
+      }
+      for (const t of this.towns) {
+        if (lit >= cap) break;
+        if (townTier(t) === 'village') light(t.x, t.y, 120, 0.6);
+        else light(t.x, t.y, 260, 0.9);
+        lit++;
+      }
+      for (const b of snap.pr || []) {
+        if (lit >= cap) break;
+        light(b.x, b.y, 70, 0.8);
+        lit++;
+      }
       g.drawImage(n, 0, 0);
-    } else if (day < 0.5) {
-      g.fillStyle = `rgba(248,140,60,${(0.5 - day) * 0.25})`;
+    }
+    if (tint.warmA > 0.01) {
+      g.fillStyle = tint.warm;
       g.fillRect(0, 0, W, H);
     }
     const sky = mp && snap.sky?.[me?.region];
     if (!sky || sky === 'clear') return;
-    const many = this.opts.particles === 'low' ? 50 : this.drops.length;
+    const many = Math.min(this.drops.length, M.ambientDrops);
+    if (!(many > 0)) return;
     if (sky === 'rain' || sky === 'snow' || sky === 'sand') {
-      g.strokeStyle = sky === 'rain' ? 'rgba(170,200,255,0.55)' : sky === 'sand' ? 'rgba(220,190,120,0.5)' : 'rgba(255,255,255,0.85)';
+      g.strokeStyle = sky === 'rain' ? SKY.rain : sky === 'sand' ? SKY.sand : SKY.snow;
       g.fillStyle = g.strokeStyle;
       g.lineWidth = 1.5;
       for (let i = 0; i < many; i++) {
@@ -866,7 +1299,7 @@ export class Renderer {
           y = d.y * H;
         if (sky === 'snow') {
           g.beginPath();
-          g.arc(x, y, 2 * d.s, 0, 7);
+          g.arc(x, y, 2 * d.s, 0, TWO_PI);
           g.fill();
         } else {
           g.beginPath();
@@ -876,816 +1309,39 @@ export class Renderer {
         }
       }
       if (sky === 'sand') {
-        g.fillStyle = 'rgba(210,170,100,0.18)';
+        g.fillStyle = SKY.sandVeil;
         g.fillRect(0, 0, W, H);
       }
       if (sky === 'rain') {
-        g.fillStyle = 'rgba(40,60,110,0.12)';
+        g.fillStyle = SKY.rainVeil;
         g.fillRect(0, 0, W, H);
       }
     } else if (sky === 'fog') {
-      g.fillStyle = `rgba(220,225,235,${0.28 + Math.sin(now * 0.5) * 0.05})`;
+      g.fillStyle = `rgba(${SKY.fogRgb},${0.28 + Math.sin(now * 0.5) * 0.05})`;
       g.fillRect(0, 0, W, H);
     } else if (sky === 'sun') {
       const grd = g.createRadialGradient(W * 0.85, -40, 10, W * 0.85, -40, W * 0.7);
-      grd.addColorStop(0, 'rgba(255,240,170,0.45)');
-      grd.addColorStop(1, 'rgba(255,240,170,0)');
+      grd.addColorStop(0, `rgba(${SKY.sunRgb},0.45)`);
+      grd.addColorStop(1, `rgba(${SKY.sunRgb},0)`);
       g.fillStyle = grd;
       g.fillRect(0, 0, W, H);
     }
   }
 
-  drawZone2(br, cx, cy, z, now) {
-    const g = this.g,
-      W = this.W / z,
-      H = this.H / z;
-    g.fillStyle = 'rgba(110,30,160,0.3)';
-    g.beginPath();
-    g.rect(cx - W, cy - H, W * 2, H * 2);
-    g.arc(br.x, br.y, br.r, 0, Math.PI * 2, true);
-    g.fill();
-    g.strokeStyle = '#c060ff';
-    g.lineWidth = 6;
-    g.beginPath();
-    g.arc(br.x, br.y, br.r, 0, 7);
-    g.stroke();
-    if (br.tr < br.r) {
-      g.strokeStyle = 'rgba(255,255,255,0.7)';
-      g.lineWidth = 3;
-      g.setLineDash([18, 12]);
-      g.lineDashOffset = -now * 40;
-      g.beginPath();
-      g.arc(br.tx, br.ty, br.tr, 0, 7);
-      g.stroke();
-      g.setLineDash([]);
+  // Per-draw housekeeping: prune stale effect/animation maps and cap them at 256 entries.
+  pruneMaps(snap, now) {
+    const present = new Set();
+    for (const p of snap.p || []) present.add(p.id);
+    for (const id of this.ent.keys()) if (!present.has(id)) this.ent.delete(id);
+    for (const id of this.tails.keys()) if (!present.has(id)) this.tails.delete(id);
+    for (const id of this.hurt.keys()) if (!present.has(id) || now - this.hurt.get(id) > 0.25) this.hurt.delete(id);
+    for (const id of this.anim.keys()) if (!present.has(id) || now - this.anim.get(id).t0 > 0.3) this.anim.delete(id);
+    for (const id of this.shakes.keys()) if (now - this.shakes.get(id) > 0.5) this.shakes.delete(id);
+    for (const id of this.trails.keys()) if (!present.has(id)) this.trails.delete(id);
+    for (const map of [this.ent, this.tails, this.hurt, this.anim, this.shakes, this.trails]) {
+      while (map.size > FX_CAPS.mapEntries) map.delete(map.keys().next().value);
     }
-  }
-
-  // Slither-style tail: each benched party Pokémon walks in the leader's footsteps.
-  drawTail(p, now) {
-    let tail = this.tails.get(p.id);
-    if (!tail) {
-      tail = [];
-      this.tails.set(p.id, tail);
-    }
-    const last = tail[tail.length - 1];
-    if (!last || Math.hypot(last[0] - p.x, last[1] - p.y) > 14) {
-      tail.push([p.x, p.y]);
-      if (tail.length > 40) tail.shift();
-    }
-    if (!p.pf) return;
-    const g = this.g;
-    p.pf.forEach(([form, sh, fainted], i) => {
-      const k = tail.length - 1 - (i + 1) * 3;
-      if (k < 0) return;
-      const [x, y] = tail[k],
-        [nx] = tail[Math.min(tail.length - 1, k + 1)];
-      const img = this.sprite(form, sh),
-        pk = this.d.pokemon[form];
-      if (!img?.complete || !img.naturalWidth || !pk) return;
-      const r = bodySize(pk.h, 20) * 0.8,
-        bx = this.box(img),
-        s = (r * 2.6) / Math.max(bx.w, bx.h),
-        bob = Math.abs(Math.sin(now * 10 + i * 2)) * -3;
-      g.fillStyle = 'rgba(0,0,0,0.2)';
-      g.beginPath();
-      g.ellipse(x, y + r * 0.8, r * 0.8, r * 0.3, 0, 0, 7);
-      g.fill();
-      g.save();
-      g.translate(x, y + r * 0.85 + bob);
-      if (nx > x) g.scale(-1, 1);
-      g.globalAlpha = fainted ? 0.35 : 0.95;
-      if (fainted) g.filter = 'grayscale(1)';
-      g.drawImage(img, bx.x, bx.y, bx.w, bx.h, (-bx.w * s) / 2, -bx.h * s, bx.w * s, bx.h * s);
-      g.restore();
-    });
-  }
-
-  drawBall(x, y, r, rot) {
-    const g = this.g;
-    g.save();
-    g.translate(x, y);
-    g.rotate(rot);
-    g.fillStyle = '#e83030';
-    g.beginPath();
-    g.arc(0, 0, r, Math.PI, 0);
-    g.fill();
-    g.fillStyle = '#f8f8f8';
-    g.beginPath();
-    g.arc(0, 0, r, 0, Math.PI);
-    g.fill();
-    g.strokeStyle = '#202020';
-    g.lineWidth = r * 0.22;
-    g.beginPath();
-    g.arc(0, 0, r, 0, 7);
-    g.stroke();
-    g.beginPath();
-    g.moveTo(-r, 0);
-    g.lineTo(r, 0);
-    g.stroke();
-    g.fillStyle = '#f8f8f8';
-    g.beginPath();
-    g.arc(0, 0, r * 0.3, 0, 7);
-    g.fill();
-    g.stroke();
-    g.restore();
-  }
-
-  drawOrb(o, now) {
-    const g = this.g,
-      bob = Math.sin(now * 4 + o.id) * 2;
-    if (o.k === 'e' || o.k === 'x') {
-      const r = o.k === 'e' ? 4 : Math.min(12, 4 + Math.log10(o.v + 1) * 1.6);
-      g.fillStyle = o.k === 'e' ? 'rgba(248,232,120,0.35)' : 'rgba(120,200,248,0.4)';
-      g.beginPath();
-      g.arc(o.x, o.y + bob, r * 1.9, 0, 7);
-      g.fill();
-      g.fillStyle = o.k === 'e' ? '#f8f0a0' : '#c0e8ff';
-      g.beginPath();
-      g.arc(o.x, o.y + bob, r, 0, 7);
-      g.fill();
-      return;
-    }
-    const im = this.items[o.k];
-    g.fillStyle = o.k === 'mega' ? `hsla(${(now * 200) % 360},90%,60%,0.45)` : o.k === 'dmax' ? 'rgba(248,64,96,0.45)' : 'rgba(255,255,255,0.4)';
-    g.beginPath();
-    g.arc(o.x, o.y + bob, 15, 0, 7);
-    g.fill();
-    if (im?.complete && im.naturalWidth) g.drawImage(im, o.x - 14, o.y - 14 + bob, 28, 28);
-  }
-
-  drawZone(zn, now) {
-    const g = this.g,
-      col = TYPE_COLORS[zn.t] || '#fff';
-    g.globalAlpha = 0.2;
-    g.fillStyle = col;
-    g.beginPath();
-    g.arc(zn.x, zn.y, zn.r, 0, 7);
-    g.fill();
-    g.globalAlpha = 0.7;
-    g.strokeStyle = col;
-    g.lineWidth = 3;
-    g.setLineDash([10, 8]);
-    g.lineDashOffset = -now * 30;
-    g.beginPath();
-    g.arc(zn.x, zn.y, zn.r, 0, 7);
-    g.stroke();
-    g.setLineDash([]);
-    g.fillStyle = LIGHT[zn.t] || '#fff';
-    const r = rng(zn.id);
-    for (let i = 0; i < 9; i++) {
-      const a = r() * 7,
-        d = r() * zn.r * 0.85,
-        x = zn.x + Math.cos(a) * d,
-        y = zn.y + Math.sin(a) * d;
-      if (/spikes|stealth|debris/.test(zn.mv)) {
-        g.fillStyle = col;
-        star(g, x, y, 7, 3, 3, r() * 7);
-        g.fill();
-      } else {
-        g.globalAlpha = 0.5 + Math.sin(now * 5 + i) * 0.3;
-        g.beginPath();
-        g.arc(x, y - ((now * 30 + i * 10) % 20), 4, 0, 7);
-        g.fill();
-      }
-    }
-    g.globalAlpha = 1;
-  }
-
-  drawProj(b, tr, now) {
-    if (b.ball) return this.drawBall(b.x, b.y, 9, now * 15);
-    const g = this.g,
-      t = b.t,
-      col = TYPE_COLORS[t] || '#fff',
-      lt = LIGHT[t] || '#fff',
-      r = b.r;
-    tr.forEach(([x, y], i) => {
-      g.globalAlpha = (i / tr.length) * 0.35;
-      g.fillStyle = col;
-      g.beginPath();
-      g.arc(x, y, r * (0.4 + (i / tr.length) * 0.6), 0, 7);
-      g.fill();
-    });
-    g.globalAlpha = 0.3;
-    g.fillStyle = col;
-    g.beginPath();
-    g.arc(b.x, b.y, r * 1.8, 0, 7);
-    g.fill();
-    g.globalAlpha = 1;
-    g.save();
-    g.translate(b.x, b.y);
-    const spin = now * 10 + b.id;
-    if (t === 'fire') {
-      for (const [k, c] of [
-        [1.25, '#e83018'],
-        [0.9, '#f8a030'],
-        [0.5, '#f8f8a0'],
-      ]) {
-        g.fillStyle = c;
-        g.beginPath();
-        g.arc((Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3, r * k, 0, 7);
-        g.fill();
-      }
-      if (Math.random() < 0.5) this.emit(b.x, b.y, 1, ['#f8a030', '#e83018'], { spd: 30, up: 40, life: 0.3, size: 3 });
-    } else if (t === 'water') {
-      g.fillStyle = col;
-      g.beginPath();
-      g.arc(0, 0, r, 0, 7);
-      g.fill();
-      g.strokeStyle = lt;
-      g.lineWidth = 2;
-      g.stroke();
-      g.fillStyle = '#fff';
-      g.beginPath();
-      g.arc(-r * 0.35, -r * 0.35, r * 0.3, 0, 7);
-      g.fill();
-    } else if (t === 'electric') {
-      g.fillStyle = '#fff';
-      g.beginPath();
-      g.arc(0, 0, r * 0.6, 0, 7);
-      g.fill();
-      g.strokeStyle = col;
-      g.lineWidth = 2.5;
-      for (let i = 0; i < 3; i++) {
-        const a = Math.random() * 7;
-        zigzag(g, 0, 0, Math.cos(a) * r * 2, Math.sin(a) * r * 2, r * 0.4, 3);
-        g.stroke();
-      }
-    } else if (t === 'grass' || t === 'bug') {
-      g.rotate(spin);
-      g.fillStyle = col;
-      g.beginPath();
-      g.ellipse(0, 0, r * 1.3, r * 0.55, 0, 0, 7);
-      g.fill();
-      g.strokeStyle = t === 'grass' ? '#2c7c2c' : '#607010';
-      g.lineWidth = 1.5;
-      g.beginPath();
-      g.moveTo(-r * 1.2, 0);
-      g.lineTo(r * 1.2, 0);
-      g.stroke();
-    } else if (t === 'ice' || t === 'steel') {
-      g.rotate(t === 'ice' ? b.a : spin);
-      g.fillStyle = lt;
-      g.strokeStyle = t === 'ice' ? '#68b8d8' : '#8888a0';
-      g.lineWidth = 2;
-      star(g, 0, 0, r * 1.4, r * 0.45, t === 'ice' ? 2 : 4);
-      g.fill();
-      g.stroke();
-    } else if (t === 'rock' || t === 'ground') {
-      g.rotate(spin * 0.6);
-      g.fillStyle = col;
-      g.strokeStyle = '#584020';
-      g.lineWidth = 2;
-      g.beginPath();
-      for (let i = 0; i < 6; i++) {
-        const a = i * 1.047,
-          k = 0.75 + ((i * 37 + b.id) % 5) / 10;
-        g.lineTo(Math.cos(a) * r * k, Math.sin(a) * r * k);
-      }
-      g.closePath();
-      g.fill();
-      g.stroke();
-    } else if (t === 'poison') {
-      g.fillStyle = col;
-      g.beginPath();
-      for (let i = 0; i < 10; i++) {
-        const a = i * 0.628,
-          k = r * (1 + Math.sin(now * 12 + i * 2) * 0.15);
-        g.lineTo(Math.cos(a) * k, Math.sin(a) * k);
-      }
-      g.closePath();
-      g.fill();
-      g.fillStyle = lt;
-      g.beginPath();
-      g.arc(-r * 0.3, -r * 0.3, r * 0.25, 0, 7);
-      g.fill();
-    } else if (t === 'psychic' || (t === 'fairy' && /voice|wind/.test(b.mv))) {
-      g.strokeStyle = col;
-      g.lineWidth = 2.5;
-      for (let i = 0; i < 3; i++) {
-        g.globalAlpha = 1 - i * 0.3;
-        g.beginPath();
-        g.arc(0, 0, r * (0.5 + ((now * 3 + i / 3) % 1) * 0.9), 0, 7);
-        g.stroke();
-      }
-      g.globalAlpha = 1;
-    } else if (t === 'ghost' || t === 'dark') {
-      g.fillStyle = t === 'ghost' ? '#382850' : '#282020';
-      g.beginPath();
-      g.arc(0, 0, r, 0, 7);
-      g.fill();
-      g.strokeStyle = t === 'ghost' ? '#a080d0' : '#806860';
-      g.lineWidth = 2.5;
-      g.stroke();
-      if (t === 'dark') {
-        g.rotate(b.a);
-        g.strokeStyle = '#f8f8f8';
-        g.lineWidth = 2;
-        g.beginPath();
-        g.arc(-r * 0.3, 0, r * 0.9, -1, 1);
-        g.stroke();
-      }
-    } else if (t === 'dragon') {
-      g.rotate(spin);
-      g.strokeStyle = col;
-      g.lineWidth = 3;
-      for (let i = 0; i < 2; i++) {
-        g.beginPath();
-        g.arc(0, 0, r, i * Math.PI, i * Math.PI + 2);
-        g.stroke();
-      }
-      g.fillStyle = lt;
-      g.beginPath();
-      g.arc(0, 0, r * 0.5, 0, 7);
-      g.fill();
-    } else if (t === 'fairy') {
-      g.rotate(spin * 0.5);
-      g.fillStyle = col;
-      star(g, 0, 0, r * 1.3, r * 0.55, 5);
-      g.fill();
-      g.fillStyle = '#fff';
-      g.beginPath();
-      g.arc(0, 0, r * 0.3, 0, 7);
-      g.fill();
-    } else if (t === 'flying') {
-      g.rotate(b.a);
-      g.strokeStyle = '#fff';
-      g.lineWidth = 3;
-      for (let i = 0; i < 2; i++) {
-        g.beginPath();
-        g.arc(-i * r * 0.6, 0, r * 1.1, -1.1, 1.1);
-        g.stroke();
-      }
-    } else {
-      const blue = /aura|focus/.test(b.mv);
-      g.rotate(spin * 0.4);
-      g.fillStyle = blue ? '#5890f8' : col;
-      star(g, 0, 0, r * 1.2, r * 0.6, 6);
-      g.fill();
-      g.fillStyle = '#fff';
-      g.beginPath();
-      g.arc(0, 0, r * 0.4, 0, 7);
-      g.fill();
-    }
-    g.restore();
-  }
-
-  drawPoke(p, isMe, now, dt) {
-    const g = this.g,
-      z = this.cam.z;
-    if (p.cb) return this.drawBall(p.x, p.y + p.r * 0.5, 12, Math.sin(now * 25) * 0.5);
-    if (p.wt && Math.random() < 0.3) this.emit(p.x + (Math.random() - 0.5) * p.r * 2, p.y - p.r, 1, '#a8d0f8', { dir: Math.PI / 2, spread: 0.3, spd: 60, life: 0.5, size: 3 });
-    let e = this.ent.get(p.id);
-    if (!e) {
-      e = { ph: 0, lx: p.x, ly: p.y, dust: 0 };
-      this.ent.set(p.id, e);
-    }
-    const moved = Math.hypot(p.x - e.lx, p.y - e.ly);
-    e.lx = p.x;
-    e.ly = p.y;
-    if (p.mv && moved < 60) {
-      e.ph += moved / Math.max(8, p.r * 0.55);
-      e.dust += moved;
-      if (e.dust > p.r * 1.4) {
-        e.dust = 0;
-        this.emit(p.x, p.y + p.r * 0.8, 2, ['rgba(255,255,255,0.7)', 'rgba(200,180,140,0.7)'], { spd: 25, up: 20, life: 0.4, size: p.r * 0.18 });
-      }
-    } else e.ph += (Math.round(e.ph / Math.PI) * Math.PI - e.ph) * Math.min(1, dt * 10);
-
-    const back = Math.sin(p.fa) < -0.4;
-    const img = this.sprite(p.f, p.sh, back);
-    const s = Math.sin(e.ph),
-      step = Math.abs(s);
-    let ox = 0,
-      oy = -step * p.r * 0.2,
-      sc = 1;
-    let sxk = 1 + step * 0.05,
-      syk = 1 - step * 0.06 + (p.mv ? 0 : Math.sin(now * 3 + p.id) * 0.025);
-    const an = this.anim.get(p.id);
-    if (an) {
-      const k = (now - an.t0) / 0.25;
-      if (k > 1) this.anim.delete(p.id);
-      else {
-        const pulse = Math.sin(Math.PI * k);
-        if (an.k === 'melee') {
-          ox += Math.cos(an.a) * pulse * p.r * 0.5;
-          oy += Math.sin(an.a) * pulse * p.r * 0.5;
-        } else {
-          ox -= Math.cos(an.a) * pulse * p.r * 0.15;
-          oy -= Math.sin(an.a) * pulse * p.r * 0.15;
-          sc += pulse * 0.1;
-        }
-      }
-    }
-    const hk = now - (this.hurt.get(p.id) ?? -9);
-    if (hk < 0.2) {
-      ox += (Math.random() - 0.5) * 6;
-      oy += (Math.random() - 0.5) * 4;
-    }
-
-    g.fillStyle = 'rgba(0,0,0,0.25)';
-    g.beginPath();
-    g.ellipse(p.x, p.y + p.r * 0.8, p.r * 0.95 * (1 - step * 0.1), p.r * 0.35, 0, 0, 7);
-    g.fill();
-    if (p.tm || p.b || p.wx) {
-      const grd = g.createRadialGradient(p.x, p.y, p.r * 0.3, p.x, p.y, p.r * 1.8);
-      const col = p.tm === 'mega' ? `hsla(${(now * 180) % 360},100%,65%,` : p.tm === 'gmax' ? 'rgba(248,40,90,' : p.b ? 'rgba(168,96,248,' : `rgba(${this.rgb(TYPE_COLORS[p.wx])},`;
-      grd.addColorStop(0, col + (p.wx && !p.tm && !p.b ? '0.3)' : '0.55)'));
-      grd.addColorStop(1, col + '0)');
-      g.fillStyle = grd;
-      g.beginPath();
-      g.arc(p.x, p.y, p.r * 1.8, 0, 7);
-      g.fill();
-      if (p.wx === 'water' && Math.random() < 0.4) this.emit(p.x + (Math.random() - 0.5) * p.r * 3, p.y - p.r * 2, 1, '#a8d0f8', { dir: Math.PI / 2, spread: 0.1, spd: 300, life: 0.3, size: 2 });
-      if (p.wx === 'ice' && Math.random() < 0.3) this.emit(p.x + (Math.random() - 0.5) * p.r * 3, p.y - p.r * 2, 1, '#fff', { dir: Math.PI / 2, spread: 0.6, spd: 60, life: 0.9, size: 3 });
-      if (p.wx === 'rock' && Math.random() < 0.4) this.emit(p.x - p.r * 2, p.y + (Math.random() - 0.5) * p.r * 2, 1, '#d8c088', { dir: 0, spread: 0.3, spd: 260, life: 0.5, size: 2 });
-    }
-    if (isMe) {
-      g.strokeStyle = 'rgba(255,255,255,0.7)';
-      g.lineWidth = 2 / z;
-      g.beginPath();
-      g.ellipse(p.x, p.y + p.r * 0.8, p.r, p.r * 0.38, 0, 0, 7);
-      g.stroke();
-    }
-
-    if (img?.complete && img.naturalWidth) {
-      const bx = this.box(img),
-        k = (p.r * 2.7 * sc) / Math.max(bx.w, bx.h),
-        w = bx.w * k,
-        h = bx.h * k;
-      g.save();
-      g.translate(p.x + ox, p.y + p.r * 0.85 + oy);
-      if (p.rl) {
-        g.translate(0, -h / 2);
-        g.rotate(now * 22 * (Math.cos(p.fa) > 0 ? 1 : -1));
-        g.translate(0, h / 2);
-      } else g.rotate(s * 0.07);
-      const faceRight = Math.cos(p.fa) > 0;
-      g.scale((back ? !faceRight : faceRight) ? -sxk : sxk, syk);
-      if (p.pt) g.globalAlpha = 0.45 + Math.sin(now * 20) * 0.25;
-      if (p.rl) g.globalAlpha = 0.65;
-      if (p.fl || hk < 0.08) g.filter = 'brightness(3)';
-      g.drawImage(img, bx.x, bx.y, bx.w, bx.h, -w / 2, -h, w, h);
-      g.restore();
-    } else {
-      g.fillStyle = TYPE_COLORS[this.d.pokemon[p.f]?.t[0]] || '#aaa';
-      g.beginPath();
-      g.arc(p.x, p.y, p.r, 0, 7);
-      g.fill();
-    }
-    const ft = this.world?.tile((p.x / TILE) | 0, ((p.y + p.r * 0.7) / TILE) | 0);
-    if (ft === T.TALL && !p.tm) {
-      g.save();
-      g.beginPath();
-      g.rect(p.x - p.r * 2, p.y + p.r * 0.35, p.r * 4, p.r);
-      g.clip();
-      for (let i = -2; i <= 2; i++) g.drawImage(this.tiles.blades, p.x + i * p.r * 0.7 - p.r * 0.5, p.y + p.r * 0.2, p.r, p.r * 0.8);
-      g.restore();
-    }
-    if (p.sd) {
-      g.strokeStyle = 'rgba(120,248,200,0.85)';
-      g.fillStyle = 'rgba(120,248,200,0.15)';
-      g.lineWidth = 3;
-      star(g, p.x, p.y, p.r * 1.45, p.r * 1.3, 6, now);
-      g.fill();
-      g.stroke();
-    }
-    if (p.np?.[3] && !p.np[4]) {
-      const by = p.y - p.r * 2.6 - 22 / z - Math.abs(Math.sin(now * 4)) * 6;
-      g.fillStyle = '#f8f8f8';
-      g.strokeStyle = '#383838';
-      g.lineWidth = 2 / z;
-      g.beginPath();
-      g.arc(p.x, by, 9 / z, 0, 7);
-      g.fill();
-      g.stroke();
-      g.fillStyle = '#e83030';
-      g.font = `${10 / z}px ${FONT}`;
-      g.textAlign = 'center';
-      g.fillText('!', p.x, by + 4 / z);
-      g.textAlign = 'left';
-    }
-    if (p.pt && !p.np) {
-      g.strokeStyle = `rgba(255,255,255,${0.4 + Math.sin(now * 10) * 0.3})`;
-      g.lineWidth = 2;
-      g.beginPath();
-      g.arc(p.x, p.y, p.r * 1.3, 0, 7);
-      g.stroke();
-    }
-    if (p.sh && Math.sin(now * 6 + p.id) > 0.7) {
-      g.fillStyle = '#fff8a0';
-      g.font = `${12 / z}px ${FONT}`;
-      g.fillText('✦', p.x + p.r, p.y - p.r);
-    }
-
-    const w = Math.max(44, p.r * 2.4) / Math.max(z, 0.7),
-      bx = p.x - w / 2,
-      by = p.y - p.r * 2.1 - 8 / z,
-      bh = 5 / z;
-    const ratio = Math.max(0, p.hp / p.mh);
-    g.fillStyle = '#383838';
-    g.fillRect(bx - 1 / z, by - 1 / z, w + 2 / z, bh + 2 / z);
-    g.fillStyle = '#f8f8f8';
-    g.fillRect(bx, by, w, bh);
-    g.fillStyle = ratio > 0.5 ? '#58d080' : ratio > 0.2 ? '#f8d030' : '#f85838';
-    g.fillRect(bx, by, w * ratio, bh);
-    if (!this.opts.names && !isMe && !p.np && !p.b) {
-      g.textAlign = 'left';
-      return;
-    }
-    g.font = `${8 / z}px ${FONT}`;
-    g.textAlign = 'center';
-    const text = `${p.np ? '★ ' : ''}${this.label(p)} Lv${p.l}${p.ks >= 3 ? ` ×${p.ks}` : ''}`;
-    g.lineWidth = 3 / z;
-    g.strokeStyle = '#202020';
-    g.strokeText(text, p.x, by - 4 / z);
-    g.fillStyle = p.np ? '#f8d030' : p.ks >= 5 ? '#f8a030' : p.b ? '#d8a8ff' : isMe ? '#f8f8f8' : p.w ? '#c8f0c8' : p.bt ? '#f8d8a0' : '#f8a0a0';
-    g.fillText(text, p.x, by - 4 / z);
-    if (p.s && STATUS[p.s]) {
-      const [st, c] = STATUS[p.s];
-      g.fillStyle = c;
-      g.fillRect(bx + w + 2 / z, by - 2 / z, 26 / z, 9 / z);
-      g.fillStyle = '#fff';
-      g.font = `${6 / z}px ${FONT}`;
-      g.textAlign = 'left';
-      g.fillText(st, bx + w + 3.5 / z, by + 5 / z);
-    }
-    g.textAlign = 'left';
-  }
-
-  rgb(hex = '#ffffff') {
-    const n = parseInt(hex.slice(1), 16);
-    return `${n >> 16},${(n >> 8) & 255},${n & 255}`;
-  }
-
-  drawMelee(f, k, col, lt) {
-    const g = this.g,
-      { x, y, a, r } = f,
-      ca = Math.cos(a),
-      sa = Math.sin(a);
-    g.lineCap = 'round';
-    if (f.st === 'claw') {
-      for (let i = -1; i <= 1; i++) {
-        const nx = -sa * i * r * 0.35,
-          ny = ca * i * r * 0.35,
-          p0 = -0.7,
-          p1 = p0 + Math.min(1, k * 3) * 1.4;
-        const [x1, y1] = [x + nx + (ca * p0 - sa * 0.7) * r * 0.8, y + ny + (sa * p0 + ca * 0.7) * r * 0.8];
-        const [x2, y2] = [x + nx + (ca * p1 - sa * (0.7 - (p1 - p0))) * r * 0.8, y + ny + (sa * p1 + ca * (0.7 - (p1 - p0))) * r * 0.8];
-        g.strokeStyle = col;
-        g.lineWidth = 7;
-        g.beginPath();
-        g.moveTo(x1, y1);
-        g.lineTo(x2, y2);
-        g.stroke();
-        g.strokeStyle = '#fff';
-        g.lineWidth = 2.5;
-        g.stroke();
-      }
-    } else if (f.st === 'bite') {
-      const gap = r * 0.7 * (1 - Math.min(1, k * 2.5));
-      g.save();
-      g.translate(x, y);
-      g.rotate(a + Math.PI / 2);
-      for (const dir of [-1, 1]) {
-        g.fillStyle = '#f8f8f8';
-        g.strokeStyle = '#383838';
-        g.lineWidth = 2;
-        g.beginPath();
-        g.arc(0, dir * gap, r * 0.7, dir < 0 ? Math.PI : 0, dir < 0 ? 0 : Math.PI, false);
-        g.stroke();
-        for (let i = -2; i <= 2; i++) {
-          g.beginPath();
-          g.moveTo(i * r * 0.22 - r * 0.09, dir * gap);
-          g.lineTo(i * r * 0.22, dir * (gap - r * 0.28));
-          g.lineTo(i * r * 0.22 + r * 0.09, dir * gap);
-          g.fill();
-          g.stroke();
-        }
-      }
-      g.restore();
-    } else if (f.st === 'horn') {
-      const L = r * (0.4 + k * 1.2);
-      g.strokeStyle = col;
-      g.lineWidth = 9;
-      g.beginPath();
-      g.moveTo(x - ca * r, y - sa * r);
-      g.lineTo(x + ca * (L - r), y + sa * (L - r));
-      g.stroke();
-      g.strokeStyle = '#fff';
-      g.lineWidth = 3;
-      g.stroke();
-    } else if (f.st === 'tail' || f.st === 'kick') {
-      g.strokeStyle = col;
-      g.lineWidth = 10 * (1 - k) + 3;
-      g.beginPath();
-      g.arc(x - ca * r * 0.4, y - sa * r * 0.4, r * 0.9, a - 1.6 + k * 0.6, a - 1.6 + k * 3.4);
-      g.stroke();
-      g.strokeStyle = '#fff';
-      g.lineWidth = 2.5;
-      g.stroke();
-    }
-    if (f.st === 'punch' || f.st === 'kick' || f.st === 'tackle' || k > 0.5) {
-      const s = r * (0.4 + k * 0.7);
-      g.fillStyle = lt;
-      star(g, x, y, s, s * 0.45, f.st === 'punch' ? 8 : 6, a);
-      g.fill();
-      g.fillStyle = col;
-      star(g, x, y, s * 0.6, s * 0.3, f.st === 'punch' ? 8 : 6, a + 0.3);
-      g.fill();
-      if (f.st === 'tackle') {
-        g.strokeStyle = '#fff';
-        g.lineWidth = 2;
-        for (let i = 0; i < 5; i++) {
-          const b = a + (i - 2) * 0.4;
-          g.beginPath();
-          g.moveTo(x + Math.cos(b) * s, y + Math.sin(b) * s);
-          g.lineTo(x + Math.cos(b) * s * 1.6, y + Math.sin(b) * s * 1.6);
-          g.stroke();
-        }
-      }
-    }
-    g.lineCap = 'butt';
-  }
-
-  drawFx(now) {
-    const g = this.g,
-      z = this.cam.z;
-    this.fx = this.fx.filter(f => now - f.t0 < f.life);
-    for (const f of this.fx) {
-      const k = (now - f.t0) / f.life,
-        col = TYPE_COLORS[f.t] || '#fff',
-        lt = LIGHT[f.t] || '#fff';
-      g.globalAlpha = Math.max(0, 1 - k);
-      if (f.k === 'melee') {
-        g.globalAlpha = Math.min(1, 2 - k * 2);
-        this.drawMelee(f, k, col, lt);
-      } else if (f.k === 'beam') {
-        const ex = f.x + Math.cos(f.a) * f.l,
-          ey = f.y + Math.sin(f.a) * f.l,
-          w = f.w * (1 - k * 0.6) * (0.9 + Math.random() * 0.2);
-        g.lineCap = 'round';
-        if (f.t === 'electric') {
-          g.strokeStyle = col;
-          g.lineWidth = w * 0.8;
-          zigzag(g, f.x, f.y, ex, ey, w, 10);
-          g.stroke();
-          g.strokeStyle = '#fff';
-          g.lineWidth = w * 0.3;
-          g.stroke();
-        } else {
-          g.strokeStyle = col;
-          g.globalAlpha *= 0.45;
-          g.lineWidth = w * 2.2;
-          g.beginPath();
-          g.moveTo(f.x, f.y);
-          g.lineTo(ex, ey);
-          g.stroke();
-          g.globalAlpha = Math.max(0, 1 - k);
-          g.lineWidth = w;
-          g.stroke();
-          g.strokeStyle = lt;
-          g.lineWidth = w * 0.35;
-          g.stroke();
-        }
-        g.lineCap = 'butt';
-      } else if (f.k === 'strike') {
-        g.globalAlpha = 0.5 + Math.sin(now * 30) * 0.3;
-        g.strokeStyle = '#f83030';
-        g.lineWidth = 3;
-        g.setLineDash([8, 6]);
-        g.beginPath();
-        g.arc(f.x, f.y, f.r, 0, 7);
-        g.stroke();
-        g.setLineDash([]);
-        g.fillStyle = col;
-        g.globalAlpha = 0.2;
-        g.beginPath();
-        g.arc(f.x, f.y, f.r * k, 0, 7);
-        g.fill();
-      } else if (f.k === 'boom') {
-        const thunder = f.t === 'electric' || /thunder|bolt/.test(f.mv),
-          rocks = f.t === 'rock' || /meteor|stone|blades/.test(f.mv);
-        if (thunder && k < 0.5) {
-          g.strokeStyle = col;
-          g.lineWidth = 10;
-          zigzag(g, f.x + (Math.random() - 0.5) * 40, f.y - 700, f.x, f.y, 30, 12);
-          g.stroke();
-          g.strokeStyle = '#fff';
-          g.lineWidth = 4;
-          g.stroke();
-        }
-        if (rocks && k < 0.6) {
-          g.fillStyle = col;
-          g.strokeStyle = '#584020';
-          g.lineWidth = 2;
-          for (let i = 0; i < 5; i++) {
-            const rx = f.x + (i - 2) * f.r * 0.35,
-              ry = f.y - 300 * (1 - Math.min(1, k * 2.5 + i * 0.08));
-            g.beginPath();
-            g.arc(rx, ry, f.r * 0.22, 0, 7);
-            g.fill();
-            g.stroke();
-          }
-        }
-        g.fillStyle = lt;
-        g.globalAlpha = Math.max(0, 0.7 - k);
-        g.beginPath();
-        g.arc(f.x, f.y, f.r * (0.6 + k * 0.6), 0, 7);
-        g.fill();
-        g.strokeStyle = col;
-        g.lineWidth = 8 * (1 - k);
-        g.globalAlpha = 1 - k;
-        g.beginPath();
-        g.arc(f.x, f.y, f.r * (0.5 + k), 0, 7);
-        g.stroke();
-      } else if (f.k === 'aoe' || f.k === 'quake' || f.k === 'evo' || f.k === 'form' || f.k === 'zone') {
-        const r = f.k === 'aoe' || f.k === 'quake' || f.k === 'zone' ? f.r * (f.k === 'zone' ? 1 - k * 0.3 : k) : 30 + k * 160;
-        g.strokeStyle = f.k === 'form' ? `hsl(${k * 720},100%,65%)` : f.k === 'evo' ? '#fff' : col;
-        g.lineWidth = 12 * (1 - k) + 2;
-        g.beginPath();
-        g.arc(f.x, f.y, r, 0, 7);
-        g.stroke();
-        if (f.k === 'quake') {
-          g.strokeStyle = '#584020';
-          g.lineWidth = 3;
-          for (let i = 0; i < 8; i++) {
-            const a = i * 0.785 + f.x;
-            g.beginPath();
-            g.moveTo(f.x + Math.cos(a) * 20, f.y + Math.sin(a) * 20);
-            g.lineTo(f.x + Math.cos(a + 0.2) * r * 0.5, f.y + Math.sin(a + 0.2) * r * 0.5);
-            g.lineTo(f.x + Math.cos(a) * r, f.y + Math.sin(a) * r);
-            g.stroke();
-          }
-        }
-      } else if (f.k === 'ball') {
-        this.drawBall(f.x, f.y, 12 + k * 6, k * 8);
-      } else if (f.k === 'self' || f.k === 'shield') {
-        g.strokeStyle = f.k === 'shield' ? '#78f8c8' : col;
-        g.lineWidth = 4;
-        g.beginPath();
-        g.arc(f.x, f.y, f.r * (1 + k * 0.8), 0, 7);
-        g.stroke();
-      } else if (f.k === 'pop' || f.k === 'ko') {
-        g.fillStyle = f.k === 'ko' ? '#f8f8f8' : lt;
-        star(g, f.x, f.y, (f.k === 'ko' ? 40 : 18) * (0.5 + k), (f.k === 'ko' ? 15 : 7) * (0.5 + k), 6, k);
-        g.fill();
-      } else {
-        const fs = (f.k === 'dmg' ? (f.e > 1 || f.c || f.cb >= 3 ? 14 : 10) : f.k === 'catch' || f.k === 'raid' ? 14 : 9) / z;
-        const txt =
-          f.k === 'dmg'
-            ? f.e === 0
-              ? 'No effect'
-              : `${f.v}${f.e > 1 ? '!' : ''}${f.c ? ' CRIT' : ''}${f.cb >= 3 ? ` x${f.cb}` : ''}`
-            : f.k === 'lvl'
-              ? 'Lv UP!'
-              : f.k === 'stat'
-                ? f.up
-                  ? '▲'
-                  : '▼'
-                : f.k === 'catch'
-                  ? 'Gotcha!'
-                  : f.k === 'raid'
-                    ? 'RAID CLEAR!'
-                    : f.k === 'free'
-                      ? ''
-                      : f.s;
-        if (!txt) continue;
-        g.fillStyle = f.k === 'dmg' ? (f.e > 1 ? '#f86030' : f.e < 1 ? '#c8c8c8' : '#fff') : f.k === 'lvl' ? '#f8e030' : f.k === 'stat' ? (f.up ? '#f86040' : '#6090f8') : '#fff';
-        g.font = `${fs}px ${FONT}`;
-        g.textAlign = 'center';
-        g.lineWidth = 3 / z;
-        g.strokeStyle = '#202020';
-        const ty = f.y - k * 40 - (f.k === 'weather' ? 30 : 0);
-        g.strokeText(txt, f.x, ty);
-        g.fillText(txt, f.x, ty);
-        g.textAlign = 'left';
-      }
-    }
-    g.globalAlpha = 1;
-  }
-
-  drawParts(now, dt) {
-    const g = this.g;
-    this.parts = this.parts.filter(p => now - p.t0 < p.life);
-    if (this.parts.length > 1500) this.parts.splice(0, this.parts.length - 1500);
-    for (const p of this.parts) {
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
-      p.vy += p.g * dt;
-      p.vx *= 0.97;
-      p.vy *= 0.97;
-      g.globalAlpha = Math.max(0, 1 - (now - p.t0) / p.life);
-      g.fillStyle = p.col;
-      if (p.sh === 'plus') {
-        g.fillRect(p.x - p.size, p.y - p.size / 3, p.size * 2, p.size * 0.66);
-        g.fillRect(p.x - p.size / 3, p.y - p.size, p.size * 0.66, p.size * 2);
-      } else if (p.sh === 'star') {
-        star(g, p.x, p.y, p.size * 1.4, p.size * 0.5, 4, now * 4);
-        g.fill();
-      } else g.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
-    }
-    g.globalAlpha = 1;
+    if (this.boxes.size > FX_CAPS.mapEntries) this.boxes.clear();
   }
 
   drawWorld(c, snap, me) {
@@ -1694,7 +1350,7 @@ export class Renderer {
       s = S / (MAP * TILE);
     g.imageSmoothingEnabled = false;
     g.drawImage(this.miniBg, 0, 0, S, S);
-    g.strokeStyle = 'rgba(0,0,0,0.5)';
+    g.strokeStyle = rgbaCss('#000000', 0.5);
     g.lineWidth = 2;
     for (let i = 1; i < GRID; i++) {
       g.beginPath();
@@ -1706,28 +1362,31 @@ export class Renderer {
     }
     this.worldScale = s;
     g.textAlign = 'center';
-    g.font = `${Math.max(7, Math.round(S / 120))}px ${FONT}`;
+    g.font = `${Math.max(8, Math.round(S / 120))}px ${FONT}`;
     for (const t of this.towns) {
       const x = t.x * s,
         y = t.y * s,
-        here = t.region === me?.region && !t.village;
-      g.fillStyle = t.league ? '#f8d030' : t.gyms.length ? TYPE_COLORS[REGIONS[t.region].gyms[t.gyms[0]][1]] : '#ffffff';
-      g.strokeStyle = '#202020';
+        tier = townTier(t),
+        m = MARKER[tier] || MARKER.town,
+        here = t.region === me?.region && tier !== 'village';
+      const r = tier === 'league' ? 5 : tier === 'gym' ? 4 : tier === 'village' ? 1.5 : 2.5;
+      g.fillStyle = m.fill;
+      g.strokeStyle = OUTLINE.color;
       g.lineWidth = 1.5;
       g.beginPath();
-      g.arc(x, y, t.league ? 5 : t.gyms.length ? 4 : t.village ? 1.5 : 2.5, 0, 7);
+      g.arc(x, y, r, 0, TWO_PI);
       g.fill();
       g.stroke();
       if (this.visited?.has(t.id)) {
-        g.strokeStyle = '#58f8a8';
+        g.strokeStyle = MARKER.visited.stroke;
         g.lineWidth = 2;
         g.beginPath();
-        g.arc(x, y, 7, 0, 7);
+        g.arc(x, y, 7, 0, TWO_PI);
         g.stroke();
       }
       if (here) {
         g.lineWidth = 3;
-        g.fillStyle = '#fff';
+        g.fillStyle = FX_TOKENS.white;
         g.strokeText(t.n, x, y - 7);
         g.fillText(t.n, x, y - 7);
       }
@@ -1736,33 +1395,33 @@ export class Renderer {
       const cell = this.world.cellOf[i],
         x = (((cell % GRID) + 0.5) * S) / GRID,
         y = (((cell / GRID) | 0) * S) / GRID + 16;
-      g.font = `bold ${Math.round(S / 60)}px ${FONT}`;
+      g.font = `${Math.round(S / 60)}px ${FONT}`;
       g.lineWidth = 4;
-      g.strokeStyle = '#202020';
-      g.fillStyle = i === me?.region ? '#ffffff' : '#f8d030';
+      g.strokeStyle = OUTLINE.color;
+      g.fillStyle = i === me?.region ? FX_TOKENS.white : FX_TOKENS.level;
       g.strokeText(r.n, x, y);
       g.fillText(r.n, x, y);
     });
     if (snap.br) {
-      g.strokeStyle = '#c060ff';
+      g.strokeStyle = FX_TOKENS.br;
       g.lineWidth = 3;
       g.beginPath();
-      g.arc(snap.br.x * s, snap.br.y * s, snap.br.r * s, 0, 7);
+      g.arc(snap.br.x * s, snap.br.y * s, snap.br.r * s, 0, TWO_PI);
       g.stroke();
     }
-    for (const p of snap.p) {
+    for (const p of snap.p || []) {
       if (p.d || (p.w && !p.b) || p.np) continue;
       const mine = p.id === me?.id;
-      g.fillStyle = mine ? '#ffffff' : p.b ? '#c060ff' : p.bt ? '#f8a030' : '#f83838';
+      g.fillStyle = mine ? MARKER.me.fill : p.b ? MARKER.boss.fill : p.bt ? MARKER.battle.fill : MARKER.wild.fill;
       g.beginPath();
-      g.arc(p.x * s, p.y * s, mine ? 6 : p.b ? 7 : 3, 0, 7);
+      g.arc(p.x * s, p.y * s, mine ? 6 : p.b ? 7 : 3, 0, TWO_PI);
       g.fill();
       if (p.b) {
-        g.fillStyle = '#fff';
+        g.fillStyle = FX_TOKENS.white;
         g.fillText('★', p.x * s, p.y * s + 4);
       }
       if (mine) {
-        g.strokeStyle = '#202020';
+        g.strokeStyle = OUTLINE.color;
         g.lineWidth = 2;
         g.stroke();
       }
@@ -1785,62 +1444,302 @@ export class Renderer {
     const inside = (x, y) => x >= ox && y >= oy && x < ox + span && y < oy + span;
     for (const t of this.towns) {
       if (!inside(t.x, t.y)) continue;
-      g.fillStyle = t.league ? '#f8d030' : t.gyms.length ? '#e84038' : '#ffffff';
-      g.fillRect((t.x - ox) * s - 2, (t.y - oy) * s - 2, 4, 4);
+      const kind = markerFor(t);
+      drawMiniMarker(g, kind, (t.x - ox) * s, (t.y - oy) * s, kind === 'gym' ? { gymFill: typeColor(gymTypeOf(t)) } : null);
     }
-    for (const p of snap.p) {
+    for (const p of snap.p || []) {
       if (p.d || (p.w && !p.b) || !inside(p.x, p.y)) continue;
       const mine = p.id === me?.id;
-      g.fillStyle = mine ? '#fff' : p.b ? '#c060ff' : p.np ? '#f8d030' : p.bt ? '#f8a030' : '#f83838';
-      const r = mine ? 5 : p.b ? 5 : 3;
-      g.fillRect((p.x - ox) * s - r / 2, (p.y - oy) * s - r / 2, r, r);
+      const kind = mine ? 'me' : p.b ? 'boss' : p.np ? 'npc' : p.bt ? 'battle' : 'wild';
+      drawMiniMarker(g, kind, (p.x - ox) * s, (p.y - oy) * s, null);
     }
     if (snap.br) {
-      g.strokeStyle = '#c060ff';
+      g.strokeStyle = FX_TOKENS.br;
       g.lineWidth = 2;
       g.beginPath();
-      g.arc((snap.br.x - ox) * s, (snap.br.y - oy) * s, snap.br.r * s, 0, 7);
+      g.arc((snap.br.x - ox) * s, (snap.br.y - oy) * s, snap.br.r * s, 0, TWO_PI);
       g.stroke();
     }
-    g.strokeStyle = 'rgba(255,255,255,0.8)';
+    g.strokeStyle = rgbaCss('#ffffff', 0.8);
     g.lineWidth = 1;
     const { x, y, z } = this.cam;
     g.strokeRect((x - this.W / 2 / z - ox) * s, (y - this.H / 2 / z - oy) * s, (this.W / z) * s, (this.H / z) * s);
   }
 
   // Crosshair at the cursor, plus a pulsing ring on the soft-locked target.
-  drawAim(input, snap, now) {
+  drawAim(input, snap, now, M) {
     const g = this.g,
       z = this.cam.z;
-    // A touch player gets the same reticle the mouse gets: the lock is set by `read()` from the last tap.
+    const motion = !!this.opts.motion;
     const locked = input.lock ?? input.tap;
-    const t = locked && snap.p.find(p => p.id === locked);
+    const t = locked && (snap.p || []).find(p => p.id === locked);
     if (t && !t.d) {
-      const [sx, sy] = [(t.x - this.cam.x) * z + this.W / 2, (t.y - this.cam.y) * z + this.H / 2],
-        r = t.r * z * 1.4 + 6 + Math.sin(now * 8) * 2;
-      g.strokeStyle = '#f83838';
-      g.lineWidth = 2.5;
-      for (let i = 0; i < 4; i++) {
-        const a = (i * Math.PI) / 2 + now;
-        g.beginPath();
-        g.arc(sx, sy, r, a, a + 0.9);
-        g.stroke();
+      const sxx = (t.x - this.cam.x) * z + this.W / 2,
+        syy = (t.y - this.cam.y) * z + this.H / 2,
+        r = t.r * z * 1.4 + 6 + (motion ? 0 : Math.sin(now * 2 * Math.PI * 1.27) * 2);
+      const rot = M.spin ? now : 0;
+      for (const [col, lw] of [
+        [OUTLINE.color, 5],
+        [FX_TOKENS.dangerHot, 2.5],
+      ]) {
+        g.strokeStyle = col;
+        g.lineWidth = lw;
+        for (let i = 0; i < 4; i++) {
+          const a = (i * Math.PI) / 2 + rot;
+          g.beginPath();
+          g.arc(Math.round(sxx), Math.round(syy), r, a, a + 0.9);
+          g.stroke();
+        }
       }
     }
     if (input.usedTouch || input.usedPad) return;
     const { x, y } = input.mouse;
-    g.strokeStyle = t ? '#f83838' : 'rgba(255,255,255,0.85)';
-    g.lineWidth = 2;
-    g.beginPath();
-    g.arc(x, y, 9, 0, 7);
-    g.moveTo(x - 15, y);
-    g.lineTo(x - 5, y);
-    g.moveTo(x + 5, y);
-    g.lineTo(x + 15, y);
-    g.moveTo(x, y - 15);
-    g.lineTo(x, y - 5);
-    g.moveTo(x, y + 5);
-    g.lineTo(x, y + 15);
-    g.stroke();
+    for (const [col, lw] of [
+      [OUTLINE.color, 4],
+      [t ? FX_TOKENS.dangerHot : FX_TOKENS.reticle, 2],
+    ]) {
+      g.strokeStyle = col;
+      g.lineWidth = lw;
+      g.beginPath();
+      g.arc(x, y, 9, 0, TWO_PI);
+      g.moveTo(x - 15, y);
+      g.lineTo(x - 5, y);
+      g.moveTo(x + 5, y);
+      g.lineTo(x + 15, y);
+      g.moveTo(x, y - 15);
+      g.lineTo(x, y - 5);
+      g.moveTo(x, y + 5);
+      g.lineTo(x, y + 15);
+      g.stroke();
+    }
   }
+}
+
+// BR-ENVCOMBAT: clipped alpha for animated env marks.
+function envAlpha(v, fallback) {
+  return Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : fallback;
+}
+
+// BR-ENVCOMBAT: token-tinted floor disc (alpha carried by rgbaCss, never a raw colour).
+function envDisc(g, x, y, radius, color, alpha) {
+  g.globalAlpha = 1;
+  g.fillStyle = rgbaCss(color, envAlpha(alpha, 0));
+  g.beginPath();
+  g.arc(x, y, radius, 0, TWO_PI);
+  g.fill();
+}
+
+// BR-ENVCOMBAT: overlay for hazard zones carrying `env` (ice/fire/water/grass) on top of drawZoneRing.
+// reduced=true => fully static: no animated read of `now`, dash offsets stay 0 and alphas stay constant.
+function drawEnvZoneFx(g, zn, now, z, reduced) {
+  if (!g || !zn || typeof zn !== 'object') return;
+  const x = zn.x,
+    y = zn.y,
+    r = zn.r;
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(r) || r <= 0) return;
+  const env = zn.env;
+  if (typeof env !== 'string' || !Object.hasOwn(ENV_ZONE_STYLE, env)) return;
+  const style = ENV_ZONE_STYLE[env];
+  const zz = Number.isFinite(z) && z > 0 ? z : 1;
+  const t = Number.isFinite(now) ? now : 0;
+  const animate = !reduced;
+  const id = Number.isFinite(zn.id) ? zn.id : 0;
+  const phase = (((id % 31) + 31) % 31) * 0.21;
+  const rnd = rng(id);
+  const ink = FX_TOKENS.ink;
+
+  g.save();
+  g.globalAlpha = 1;
+  g.lineCap = 'butt';
+  g.lineJoin = 'miter';
+  g.setLineDash([]);
+  g.lineDashOffset = 0;
+
+  if (env === 'ice') {
+    envDisc(g, x, y, r, style.tint, 0.18);
+    envDisc(g, x, y, r * 0.62, style.core, 0.07);
+    fxRing(g, x, y, r, {
+      ink,
+      color: style.core,
+      inkPx: 7,
+      colorPx: 3,
+      z: zz,
+      alpha: 0.86,
+      dash: style.outerDash,
+      dashOffset: animate ? -t * 14 : 0,
+    });
+    fxRing(g, x, y, r * 0.78, {
+      ink,
+      color: style.tint,
+      inkPx: 4,
+      colorPx: 2,
+      z: zz,
+      alpha: 0.74,
+      dash: style.innerDash,
+      dashOffset: animate ? t * 18 : 0,
+    });
+    g.globalAlpha = 1;
+    for (let i = 0; i < style.marks; i++) {
+      const a = rnd() * TWO_PI;
+      const d = (0.12 + rnd() * 0.7) * r;
+      const gx = x + Math.cos(a) * d;
+      const gy = y + Math.sin(a) * d;
+      const s = Math.max(3.5, Math.min(10, r * (0.045 + rnd() * 0.035)));
+      const rot = rnd() * (Math.PI / 2);
+      const twinkle = animate ? envAlpha(0.62 + 0.3 * Math.sin(t * 3.2 + phase + i * 1.7), 0.82) : 0.82;
+      g.fillStyle = rgbaCss(style.core, twinkle);
+      g.beginPath();
+      for (let k = 0; k < 8; k++) {
+        const ang = rot + k * (Math.PI / 4);
+        const rad = k % 2 === 0 ? s : s * 0.36;
+        const px = gx + Math.cos(ang) * rad;
+        const py = gy + Math.sin(ang) * rad;
+        if (k === 0) g.moveTo(px, py);
+        else g.lineTo(px, py);
+      }
+      g.closePath();
+      g.fill();
+    }
+  } else if (env === 'fire') {
+    envDisc(g, x, y, r, style.tint, 0.16);
+    envDisc(g, x, y, r * 0.56, style.core, 0.1);
+    const ringAlpha = animate ? envAlpha(0.8 + 0.12 * Math.sin(t * 5 + phase), 0.84) : 0.84;
+    fxRing(g, x, y, r, {
+      ink,
+      color: style.tint,
+      inkPx: 7,
+      colorPx: 3,
+      z: zz,
+      alpha: ringAlpha,
+      dash: style.outerDash,
+      dashOffset: animate ? -t * 22 : 0,
+    });
+    fxRing(g, x, y, r * 0.72, {
+      ink,
+      color: style.core,
+      inkPx: 4,
+      colorPx: 2,
+      z: zz,
+      alpha: 0.72,
+      dash: style.innerDash,
+      dashOffset: 0,
+    });
+    for (let i = 0; i < style.marks; i++) {
+      const a = rnd() * TWO_PI;
+      const d = r * (0.6 + rnd() * 0.3);
+      const ex = x + Math.cos(a) * d;
+      const ey = y + Math.sin(a) * d;
+      const rad = Math.max(2.2, Math.min(5.5, r * (0.028 + rnd() * 0.022)));
+      const flick = animate ? envAlpha(0.45 + 0.35 * Math.sin(t * 6.2 + phase + i * 1.9), 0.68) : 0.68;
+      envDisc(g, ex, ey, rad, i % 3 === 0 ? style.core : style.tint, flick);
+    }
+  } else if (env === 'water') {
+    envDisc(g, x, y, r, style.tint, 0.15);
+    envDisc(g, x, y, r * 0.54, style.core, 0.06);
+    fxRing(g, x, y, r, {
+      ink,
+      color: style.tint,
+      inkPx: 6,
+      colorPx: 3,
+      z: zz,
+      alpha: 0.8,
+      dash: style.outerDash,
+      dashOffset: animate ? -t * 18 : 0,
+    });
+    fxRing(g, x, y, r * 0.74, {
+      ink,
+      color: style.core,
+      inkPx: 4,
+      colorPx: 2,
+      z: zz,
+      alpha: 0.66,
+      dash: style.innerDash,
+      dashOffset: animate ? t * 12 : 0,
+    });
+    for (let i = 0; i < style.marks; i++) {
+      const a = rnd() * TWO_PI;
+      const d = rnd() * r * 0.55;
+      const rx = x + Math.cos(a) * d;
+      const ry = y + Math.sin(a) * d;
+      const rr = Math.max(3, r * (0.055 + rnd() * 0.045));
+      const ripple = animate ? envAlpha(0.34 + 0.14 * Math.sin(t * 2.4 + phase + i * 1.5), 0.38) : 0.38;
+      g.globalAlpha = 1;
+      g.strokeStyle = rgbaCss(style.core, ripple);
+      g.lineWidth = 2 / zz;
+      g.setLineDash([]);
+      g.lineDashOffset = 0;
+      g.beginPath();
+      g.arc(rx, ry, rr, 0, TWO_PI);
+      g.stroke();
+    }
+  } else if (env === 'grass') {
+    envDisc(g, x, y, r, style.tint, 0.14);
+    envDisc(g, x, y, r * 0.5, style.core, 0.05);
+    fxRing(g, x, y, r, {
+      ink,
+      color: style.tint,
+      inkPx: 6,
+      colorPx: 3,
+      z: zz,
+      alpha: 0.8,
+      dash: style.outerDash,
+      dashOffset: animate ? -t * 12 : 0,
+    });
+    for (let i = 0; i < style.marks; i++) {
+      const a = rnd() * TWO_PI;
+      const d = rnd() * r * 0.74;
+      const tx = x + Math.cos(a) * d;
+      const ty = y + Math.sin(a) * d;
+      const h = Math.max(4, Math.min(11, r * (0.055 + rnd() * 0.03)));
+      const sway = animate ? Math.sin(t * 1.8 + phase + i * 1.3) * h * 0.14 : 0;
+      g.globalAlpha = 1;
+      g.strokeStyle = rgbaCss(style.core, 0.72);
+      g.lineWidth = 2 / zz;
+      g.lineCap = 'round';
+      g.setLineDash([]);
+      g.lineDashOffset = 0;
+      g.beginPath();
+      g.moveTo(tx - h * 0.45, ty + h * 0.25);
+      g.lineTo(tx - h * 0.2 + sway, ty - h * 0.45);
+      g.moveTo(tx, ty + h * 0.3);
+      g.lineTo(tx + sway, ty - h * 0.6);
+      g.moveTo(tx + h * 0.45, ty + h * 0.25);
+      g.lineTo(tx + h * 0.2 + sway, ty - h * 0.45);
+      g.stroke();
+    }
+  }
+
+  g.globalAlpha = 1;
+  g.setLineDash([]);
+  g.lineDashOffset = 0;
+  g.restore();
+}
+
+const ASSIST_DASH = Object.freeze([5, 4]);
+
+// Thin keyed ring around a partner-assisted projectile; static under reduced motion.
+function drawAssistMark(g, b, now, z, motion) {
+  if (!g || !b || !Number.isFinite(b.x) || !Number.isFinite(b.y)) return;
+  const zz = Number.isFinite(z) && z > 0 ? z : 1;
+  const r = Number.isFinite(b.r) && b.r > 0 ? b.r : 8;
+  const t = Number.isFinite(now) ? now : 0;
+  const id = Number.isFinite(b.id) ? b.id : 0;
+  const wave = motion ? 0 : Math.sin(t * 6 + id);
+  g.save();
+  g.beginPath();
+  g.arc(b.x, b.y, r * 1.95 + wave * 1.5, 0, TWO_PI);
+  g.setLineDash(ASSIST_DASH);
+  g.lineDashOffset = motion ? 0 : -t * 18;
+  g.lineCap = 'round';
+  g.strokeStyle = FX_TOKENS.ink;
+  g.lineWidth = 4.5 / zz;
+  g.stroke();
+  g.strokeStyle = FX_TOKENS.level;
+  g.lineWidth = 2 / zz;
+  g.stroke();
+  g.restore();
+}
+
+function emitSparks(renderer, b) {
+  renderer.emit(b.x, b.y, 1, [FX_TOKENS.super, FX_TOKENS.ballRed], { spd: 30, up: 40, life: 0.3, size: 3 });
 }

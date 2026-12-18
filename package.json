@@ -13,11 +13,11 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "ws": "8.23.0"
+    "ws": "8.23.2"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
-    "prettier": "^3.10.1",
+    "prettier": "^3.10.2",
     "typescript": "^7.0.2"
   },
   "engines": {

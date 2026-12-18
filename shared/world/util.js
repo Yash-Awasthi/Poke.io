@@ -10,6 +10,7 @@ export { ABIL, pickAbility } from '../abilities.js';
 export { HELD, HELD_NAMES } from '../items.js';
 export { TILE, MAP, WORLD, RS, T, SOLID, TREES, BIOMES, REGIONS, genMap } from '../map.js';
 export { rng, randomSeed } from '../rng.js';
+export { TYPE_TUTOR, isOwnType, tutorEntries, tutorAtLevel } from '../typedMoves.js';
 export const ORBS = 6000,
   WILDS = 200,
   NEAR = 3200,
@@ -18,6 +19,7 @@ export const ORBS = 6000,
   BOSS_EVERY = 150,
   SPAWN_PROT = 3,
   PARTY_MAX = 2,
+  PC_MAX = 30,
   BALLS_MAX = 10,
   // Fast travel is paid in upgrade points, so reach always trades against power.
   FLY_COST = 1;
@@ -78,8 +80,31 @@ export const BOT_NAMES = [
 export const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 export const angDiff = (a, b) => Math.abs(((a - b + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
 
-// Body radius from real height (decimetres): compressed so a 14 m Wailord stays playable next to a 0.3 m Joltik.
-export const bodySize = (h, lvl) => clamp(8 + 16 * ((h || 10) / 10) ** 0.6, 11, 80) * (0.85 + lvl * 0.003);
+/**
+ * Body radius from a species' real height, independent of level.
+ *
+ * Requirements:
+ * 1. Size never changes with level: the second argument exists only so legacy call sites keep
+ *    working, and is ignored (no level factor).
+ * 2. Height is the actual species height in decimetres from PokeAPI (`data/game.json pokemon[].h`).
+ * 3. Normalized log-like scale: strictly increasing in height, so species preserve their sorted
+ *    size order, yet bounded to ~10.95..56 world units so a 14.5 m Wailord stays playable next
+ *    to a 0.3 m Joltik and an Eternatus-Eternamax (1000 dm).
+ *
+ * Sanitisation: non-finite or <= 0 values fall back to 10 dm, then the height is clamped to
+ * [1, 1000] dm before applying `10 + 46 * log1p(x / 10) / log1p(100)`.
+ *
+ * @param {number} h Height in decimetres.
+ * @param {number} [_lvl] Legacy level argument; ignored so size cannot depend on level.
+ * @returns {number} Body radius in world units.
+ */
+export const bodySize = (h, _lvl) => {
+  void _lvl; // Compatibility arity: level must never affect size.
+  const x = clamp(Number.isFinite(h) && h > 0 ? h : 10, 1, 1000);
+  return 10 + (46 * Math.log1p(x / 10)) / Math.log1p(100);
+};
+// Bounds of the normalized scale: min at the smallest species (h=1 dm), max at h=1000 dm.
+export const BODY_SIZE_RANGE = Object.freeze({ min: bodySize(1), max: bodySize(1000), logCap: 1000 });
 
 export const starterList = d =>
   Object.keys(d.species).filter(n => {

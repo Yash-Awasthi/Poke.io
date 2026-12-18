@@ -1,5 +1,5 @@
 import { starterList, REGIONS, BIOMES, FLY_COST } from '/shared/sim.js';
-import { TYPE_COLORS, cooldown, prep, KIND, NATURES, natureMul, UPGRADE_MAX } from '/shared/rules.js';
+import { cooldown, prep, KIND, NATURES, natureMul, UPGRADE_MAX } from '/shared/rules.js';
 import { ABIL, pickAbility } from '/shared/abilities.js';
 import { HELD } from '/shared/items.js';
 import { Renderer } from './render.js';
@@ -7,16 +7,22 @@ import { Input } from './input.js';
 import { Offline } from './offline.js';
 import { Net } from './net.js';
 import { Audio } from './audio.js';
+import { evolutionStage, cueForEvent } from './sound.js';
 import { Profile, SHINY_AT } from './profile.js';
 import { Quests } from './quests.js';
 import { setupCanvas, canvasScale } from './canvas.js';
 import { leader } from './spectate.js';
 import { newRun, step, metres, rank, label, parseRuns } from './runs.js';
 import { dailySeed, dailyStarters, dayKey } from '/shared/daily.js';
+import { signatureMoveId } from '/shared/signatures.js';
+import { traitInfo } from '/shared/personality.js';
+import { bondInfo } from '/shared/friendship.js';
 import { moveRows } from './movelist.js';
 import { regionRows } from './worldmap.js';
 import { stampRows, composeShot } from './share.js';
 import { joinLink, copyText } from './join.js';
+import { prefersReducedMotion, motionMode, nextMotion } from './feedback.js';
+import { THEME, MOTION, TYPE_UI, STATUS_UI, typeUi, statusUi, paintType, clearType } from './tokens.js';
 
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => {
@@ -24,6 +30,15 @@ const el = (tag, cls, text) => {
   if (cls) e.className = cls;
   if (text !== undefined) e.textContent = text;
   return e;
+};
+// HUD writes go through these so a missing node skips the update instead of stopping the frame loop.
+const setText = (sel, text) => {
+  const e = $(sel);
+  if (e) e.textContent = text;
+};
+const setStyle = (sel, prop, val) => {
+  const e = $(sel);
+  if (e) e.style[prop] = val;
 };
 const store = {
   get: k => {
@@ -39,11 +54,57 @@ const store = {
     } catch {}
   },
 };
+// Minimal dialog focus: remember the opener, move focus to the first control on open, restore the opener on close.
+const dialogOpeners = new Map();
+function focusDialog(box) {
+  if (!box) return;
+  dialogOpeners.set(box, document.activeElement instanceof HTMLElement ? document.activeElement : null);
+  const controls = box.querySelectorAll('button, input, select, textarea, a[href], [tabindex]');
+  const first = [...controls].find(c => !c.disabled && c.tabIndex !== -1 && !c.closest('[hidden]'));
+  if (first) first.focus({ preventScroll: true });
+  else {
+    box.setAttribute('tabindex', '-1');
+    box.focus({ preventScroll: true });
+  }
+}
+function blurDialog(box) {
+  if (!box) return;
+  const opener = dialogOpeners.get(box);
+  dialogOpeners.delete(box);
+  if (opener && opener.isConnected && !opener.closest('[hidden]') && typeof opener.focus === 'function') opener.focus({ preventScroll: true });
+  else if (document.activeElement === box) box.blur();
+}
 
 const data = prep(await (await fetch('/data/game.json')).json());
 const profile = new Profile(data);
 const quests = new Quests(profile);
-const settings = { music: 1, sfx: 1, particles: 'high', shake: true, names: true, quiet: false, ...JSON.parse(store.get('settings') || '{}') };
+const saved = (() => {
+  try {
+    const v = JSON.parse(store.get('settings') || '{}');
+    return v && typeof v === 'object' ? v : {};
+  } catch {
+    return {};
+  }
+})();
+const settings = {
+  music: 1,
+  sfx: 1,
+  cries: 1,
+  particles: 'high',
+  shake: true,
+  names: true,
+  quiet: false,
+  motion: prefersReducedMotion(typeof matchMedia === 'function' ? matchMedia : null),
+  motionUser: false,
+  ...saved,
+};
+// Missing or malformed saved cry levels fall back to the default; a stored 0 stays 0, and out-of-range numbers clamp.
+if (typeof settings.cries !== 'number' || !Number.isFinite(settings.cries)) settings.cries = 1;
+else settings.cries = Math.min(1, Math.max(0, settings.cries));
+// A stored motion choice without motionUser is a legacy user override; only an explicit toggle sets motionUser.
+if (Object.prototype.hasOwnProperty.call(saved, 'motion') && !('motionUser' in saved)) settings.motionUser = true;
+document.documentElement.dataset.motion = motionMode(settings);
+$('#setMotion').checked = !!settings.motion;
 const STAT_NAMES = ['HP', 'Atk', 'Def', 'SpA', 'SpD', 'Spe'];
 const KIND_HELP = {
   self: 'Buffs or heals yourself',
@@ -57,16 +118,7 @@ const KIND_HELP = {
   multi: 'Fires a spread volley',
   beam: 'Instant line that pierces every target',
   melee: 'Dashes forward and strikes up close',
-};
-const STATUS = {
-  burn: ['BRN', '#f08030'],
-  poison: ['PSN', '#a040a0'],
-  paralysis: ['PAR', '#d8b800'],
-  sleep: ['SLP', '#8898a8'],
-  freeze: ['FRZ', '#68c8e8'],
-  confusion: ['CNF', '#f85888'],
-  trap: ['TRP', '#a8a878'],
-  'leech-seed': ['SED', '#78c850'],
+  heal: 'Heals you or your allies over time',
 };
 const spriteId = form => {
   const p = data.pokemon[form];
@@ -84,7 +136,7 @@ const renderer = new Renderer($('#game'), $('#mini'), data);
 const moveBtns = [...document.querySelectorAll('#moves .move')];
 const input = new Input($('#game'), moveBtns);
 input.bindDodge($('#dodgeBtn'));
-input.bindThrow($('#ballBtn'));
+input.bindCatch($('#catchBtn'));
 const UP_KEYS = ['5', '6', '7', '8', '9', '0'];
 const upBtns = STAT_NAMES.map((n, i) => {
   const b = el('button', 'up');
@@ -93,13 +145,120 @@ const upBtns = STAT_NAMES.map((n, i) => {
   return b;
 });
 renderer.opts = settings;
-audio.setVolumes(settings.music, settings.sfx);
+audio.setMix({ music: settings.music, sfx: settings.sfx, cries: settings.cries });
 let src = null,
   attract = null,
   chosen = profile.unlocked(store.get('sp')) ? store.get('sp') : null,
   wantShiny = store.get('shiny') === '1';
 $('#name').value = store.get('name') || '';
 $('#controls').value = store.get('controls') || 'follow';
+
+// BR-SIGNATURE: signature move lookup for the move bar, Info card and cast narration. Form keys win over species keys,
+// results (misses included) are cached per key, and a missing, junk or throwing lookup yields null so the frame loop never stops.
+const SIG_TITLE = 'Signature move (+25% power, +crit)';
+const sigCache = new Map();
+function sigMove(key) {
+  if (typeof key !== 'string' || !key) return null;
+  if (sigCache.has(key)) return sigCache.get(key);
+  let id = null;
+  try {
+    if (typeof signatureMoveId === 'function') {
+      const got = signatureMoveId(data, key);
+      if (typeof got === 'string' && data.moves && Object.hasOwn(data.moves, got) && data.moves[got]) id = got;
+    }
+  } catch {
+    id = null;
+  }
+  sigCache.set(key, id);
+  return id;
+}
+function sigFor(p, me) {
+  const key = (typeof p?.f === 'string' && p.f) || (typeof me?.form === 'string' && me.form) || (typeof p?.sp === 'string' && p.sp) || (typeof me?.sp === 'string' && me.sp) || '';
+  return sigMove(key);
+}
+
+// BR-PERSONALITY: trait display read for the Info card, HUD badge, party slots and move tips. shared/personality.js
+// traitInfo(tr) returns a fresh { id, n, d } and answers unknown or prototype keys with id 'unknown'; anything that
+// does not resolve to a named trait is null here so legacy snapshots without tr render exactly as before.
+function traitRead(tr) {
+  if (typeof tr !== 'string' || !tr) return null;
+  try {
+    const info = traitInfo(tr);
+    if (!info || info.id === 'unknown') return null;
+    const name = typeof info.n === 'string' ? info.n.trim() : '',
+      desc = typeof info.d === 'string' ? info.d.trim() : '';
+    return name ? { name, desc } : null;
+  } catch {
+    return null;
+  }
+}
+function traitText(tr) {
+  const t = traitRead(tr);
+  if (!t) return '';
+  return t.desc ? `Trait: ${t.name} — ${t.desc}` : `Trait: ${t.name}`;
+}
+
+// BR-FRIENDSHIP: bond display read for the Info card, HUD badge and party slot tooltips. shared/friendship.js
+// bondValue accepts only finite numbers and clamps them to an integer 0..255 (floor, like clampBond); anything else
+// is null so legacy snapshots without bd leave the HUD badge, party title and setOnce keys exactly as before.
+function bondValue(bd) {
+  if (typeof bd !== 'number' || !Number.isFinite(bd)) return null;
+  return Math.max(0, Math.min(255, Math.floor(bd)));
+}
+// Landed bondInfo(value) returns { bd, id, n, d, next, perks }; the reader also tolerates { tier/name/label/title,
+// desc/perks/reward/r/e } and ignores the 'unknown' sentinel. A missing, throwing or 'unknown' lookup still yields a
+// readable Bond: <value>/255 line (name and perks empty).
+function bondRead(bd) {
+  const value = bondValue(bd);
+  if (value === null) return null;
+  const fallback = { value, key: 'bond', name: '', perks: '' };
+  let info = null;
+  try {
+    if (typeof bondInfo === 'function') info = bondInfo(value);
+  } catch {
+    info = null;
+  }
+  if (!info) return fallback;
+  if (typeof info === 'string') {
+    const name = info.trim();
+    return name && name.toLowerCase() !== 'unknown' ? { value, key: name, name, perks: '' } : fallback;
+  }
+  if (typeof info !== 'object') return fallback;
+  try {
+    if (info.id === 'unknown' || info.tier === 'unknown') return fallback;
+    const pick = keys => {
+      for (const k of keys) {
+        const v = info[k];
+        if (typeof v === 'string' && v.trim()) return v.trim();
+        if (Array.isArray(v)) {
+          const list = v
+            .filter(x => typeof x === 'string')
+            .map(x => x.trim())
+            .filter(Boolean);
+          if (list.length) return list.join(', ');
+        }
+      }
+      return '';
+    };
+    const name = pick(['n', 'name', 'label', 'title']),
+      perks = pick(['d', 'desc', 'perks', 'reward', 'r', 'e']);
+    if (!name && !perks) return fallback;
+    const id = typeof info.id === 'string' && info.id.trim() ? info.id.trim() : '';
+    return { value, key: id || name || 'bond', name, perks };
+  } catch {
+    return fallback;
+  }
+}
+// Info line wording: Bond: <bd>/255 — <Tier> (<perks>); a non-numeric bd (e.g. NaN) reads as 0 like an old snapshot.
+function bondLine(bd) {
+  const b = bondRead(bd) ?? bondRead(0);
+  if (!b.name) return `Bond: ${b.value}/255`;
+  return b.perks ? `Bond: ${b.value}/255 — ${b.name} (${b.perks})` : `Bond: ${b.value}/255 — ${b.name}`;
+}
+// HUD badge and party slot tooltips repeat the same wording as the Info line.
+function bondTip(bd) {
+  return bondLine(bd);
+}
 
 function card(form, live) {
   const p = data.pokemon[form],
@@ -115,8 +274,8 @@ function card(form, live) {
   title.append(el('b', '', `#${String(p.id).padStart(4, '0')} ${s.n}${s.leg ? ' ★' : ''}`));
   const types = el('div', 'types');
   for (const t of p.t) {
-    const b = el('span', 'badge', t.toUpperCase());
-    b.style.background = TYPE_COLORS[t];
+    const b = el('span', 'badge', TYPE_UI[t] ? typeUi(t).code : String(t).slice(0, 3).toUpperCase());
+    if (TYPE_UI[t]) paintType(b, t);
     types.append(b);
   }
   const home = REGIONS.find(r => r.gen.some(([lo, hi]) => p.id >= lo && p.id <= hi));
@@ -129,7 +288,7 @@ function card(form, live) {
     const row = el('div', 'stat'),
       bar = el('i');
     bar.style.width = `${Math.min(100, v / 2)}%`;
-    bar.style.background = v >= 100 ? '#58d080' : v >= 70 ? '#f8d030' : '#f88050';
+    bar.className = v >= 100 ? 'hi' : v >= 70 ? 'mid' : 'lo';
     row.append(el('span', '', STAT_NAMES[i]), el('span', 'bar2', ''), el('span', 'num', live && i ? `${v} (${live.stat[i - 1]})` : `${v}`));
     row.children[1].append(bar);
     stats.append(row);
@@ -141,6 +300,10 @@ function card(form, live) {
       plus = [0, 1, 2, 3, 4].find(i => natureMul(n, i) > 1),
       minus = [0, 1, 2, 3, 4].find(i => natureMul(n, i) < 1);
     box.append(el('div', 'dim', `Nature: ${NATURES[n]}${plus !== undefined ? ` (+${STAT_NAMES[plus + 1]} −${STAT_NAMES[minus + 1]})` : ' (neutral)'} · IVs ${live.iv.join('/')}`));
+    const tr = traitRead(live.tr);
+    if (tr) box.append(el('div', 'dim', traitText(live.tr)));
+    // BR-FRIENDSHIP: every live Pokémon shows its bond; legacy snapshots without bd read as 0/255
+    box.append(el('div', 'dim', bondLine(live.bd ?? 0)));
     box.append(el('div', 'dim', `Upgrades: ${live.up.map((u, i) => `${STAT_NAMES[i]} ${u}`).join(' · ')}`));
     if (live.item) box.append(el('div', 'dim', `Holding ${HELD[live.item].n}: ${HELD[live.item].e}`));
   } else {
@@ -157,6 +320,9 @@ function card(form, live) {
     .sort((a, b) => data.moves[b[0]].p - data.moves[a[0]].p)
     .slice(0, 4);
   if (best.length) box.append(el('div', 'dim', `Signature moves: ${best.map(([mv, l]) => `${data.moves[mv].n} (Lv${l})`).join(', ')}`));
+  // BR-SIGNATURE: the line's real signature move from the shared lookup, shown next to the top-power list above.
+  const sigId = sigMove(form);
+  if (sigId) box.append(el('div', 'dim', `★ Signature move: ${data.moves[sigId].n} (+25% power, +crit stage)`));
   box.append(moveList(form, live));
   return box;
 }
@@ -170,13 +336,14 @@ function moveList(form, live) {
   box.append(el('div', 'mvHead', `Moves (${rows.length}) — level · type · kind · power · cooldown`));
   const table = el('div', 'mvRows');
   for (const r of rows) {
-    const row = el('div', 'mvRow' + (now.has(r.name) ? ' known' : ''));
-    const badge = el('span', 'badge', r.type.toUpperCase());
-    badge.style.background = TYPE_COLORS[r.type] || '#888';
+    const known = now.has(r.name);
+    const row = el('div', 'mvRow' + (known ? ' known' : ''));
+    const badge = el('span', 'badge', TYPE_UI[r.type] ? typeUi(r.type).code : String(r.type).slice(0, 3).toUpperCase());
+    if (TYPE_UI[r.type]) paintType(badge, r.type);
     row.append(
       el('span', 'mvLvl', `Lv${r.lvl}`),
       badge,
-      el('span', 'mvName', r.title),
+      el('span', 'mvName', `${known ? '✓ ' : ''}${r.title}`),
       el('span', 'mvKind', r.kind),
       el('span', 'mvPow', r.power ? String(r.power) : '—'),
       el('span', 'mvCd', `${r.cd}s`),
@@ -199,6 +366,7 @@ function picker(root, label) {
     grid = el('div', 'grid'),
     count = el('span', 'dim');
   search.placeholder = 'Search Pokémon...';
+  search.setAttribute('aria-label', 'Search Pokémon');
   head.append(search, count);
   root.append(head, grid);
   const buttons = pickable.map(sp => {
@@ -230,7 +398,10 @@ function picker(root, label) {
     for (const p of pickers) p.mark(sp);
   };
   const mark = sp => {
-    for (const [s, b] of buttons) b.classList.toggle('sel', s === sp);
+    for (const [s, b] of buttons) {
+      b.classList.toggle('sel', s === sp);
+      b.setAttribute('aria-pressed', s === sp ? 'true' : 'false');
+    }
     document.querySelectorAll('.chosen').forEach(c => {
       c.textContent = sp ? data.species[sp].n : 'Random';
     });
@@ -336,7 +507,7 @@ async function start(mode, extra = {}) {
   newLife();
   runMode = mode;
   if (dailySet) say(`Daily ${dayKey()} · ${dailySet.map(x => data.species[x].n).join(', ')} — same world, same starters, for everyone today.`);
-  setTimeout(() => audio.cry(dex(sp)), 400);
+  setTimeout(() => audio.cry(dex(sp), evolutionStage(sp, data.species)), 400);
   $('#menu').hidden = true;
   $('#hud').hidden = false;
   $('#chat').hidden = mode !== 'lan';
@@ -376,19 +547,39 @@ let last = 0,
 // Time to playable: the first frame drawn with a live player in it. Read it in the browser console or as
 // window.__pokeio.playableMs; tools/load-report.mjs prints the page weight that goes with it.
 performance.mark('pokeio:boot');
-const stats = (window.__pokeio = { playableMs: null, frames: 0, sprites: 0 });
+const stats = (window.__pokeio = {
+  playableMs: null,
+  frames: 0,
+  sprites: 0,
+  aim: null,
+  frameMs: 0,
+  renderer,
+  motion: !!settings.motion,
+  fxEvents: 0,
+  shakePeak: 0,
+  flashFrames: 0,
+  audio,
+  get mix() {
+    return audio.mix;
+  },
+});
 
 function loop(now) {
+  const frameStart = performance.now();
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   const mine = snap.p.find(p => p.id === me?.id);
   const blocked = !mine || me?.dead || document.activeElement === $('#chatIn');
-  if (!spectating) src.input(blocked ? { ix: 0, iy: 0, aim: mine?.a || 0, use: -1 } : input.read(renderer, mine, snap.p));
+  const cmd = blocked ? { ix: 0, iy: 0, aim: mine?.a || 0, use: -1, dodge: false, throw: false } : input.read(renderer, mine, snap.p);
+  if (!spectating) {
+    src.input(cmd);
+    if (!blocked) stats.aim = cmd.aim;
+  }
   if (spectating) {
     const on = leader(snap.p);
     renderer.follow = on || null;
     setOnce('watch', on?.id, v => {
-      $('#spectateName').textContent = on ? `${on.n} · Lv${on.l}` : 'waiting for a leader…';
+      setText('#spectateName', on ? `${on.n} · Lv${on.l}` : 'waiting for a leader…');
     });
   }
   const f = src.frame(dt);
@@ -407,7 +598,8 @@ function loop(now) {
     stats.playableMs = Math.round(performance.getEntriesByName('pokeio:playable')[0].duration);
     console.info(`[pokeio] playable in ${stats.playableMs} ms with ${stats.sprites} sprites loaded`);
   }
-  if (!$('#worldMap').hidden) renderer.drawWorld($('#worldCanvas'), snap, me);
+  const worldMap = $('#worldMap');
+  if (worldMap && !worldMap.hidden) renderer.drawWorld($('#worldCanvas'), snap, me);
   hud(players, now);
   if (mine && !me.dead) {
     life.peak = Math.max(life.peak, mine.l);
@@ -423,6 +615,7 @@ function loop(now) {
     profile.best(mine.l);
     profile.save();
   }
+  stats.frameMs = performance.now() - frameStart;
   requestAnimationFrame(loop);
 }
 
@@ -451,7 +644,7 @@ function renderBest() {
     box.textContent = 'No finished runs yet.';
     return;
   }
-  best.forEach((r, i) => box.append(el('li', i === 0 ? 'mine' : '', `${label(r, r.secs || 0)}`)));
+  best.forEach((r, i) => box.append(el('li', i === 0 ? 'mine' : '', `${i === 0 ? '▸ ' : ''}${label(r, r.secs || 0)}`)));
 }
 const dex = sp => data.pokemon[data.species[sp]?.base]?.id;
 function questDone(list) {
@@ -489,7 +682,7 @@ function showSign(big, small) {
   void s.offsetWidth;
   s.classList.add('show');
   clearTimeout(signT);
-  signT = setTimeout(() => s.classList.remove('show'), 2800);
+  signT = setTimeout(() => s.classList.remove('show'), MOTION.signHoldMs ?? 2800);
 }
 
 function near(e, players, dist = 900) {
@@ -498,27 +691,45 @@ function near(e, players, dist = 900) {
   return m && p && Math.hypot(p.x - m.x, p.y - m.y) < dist;
 }
 
+// Display name for one side of a duel fx: precomputed name fields first, then player ids looked up in the snapshot map.
+function duelWho(e, players, nameKeys, idKeys) {
+  for (const k of nameKeys) if (typeof e[k] === 'string' && e[k]) return e[k];
+  for (const k of idKeys) {
+    const v = e[k];
+    if (v === undefined || v === null) continue;
+    const p = players?.get(v) ?? (typeof v === 'string' ? players?.get(Number(v)) : null);
+    if (p?.n) return p.n;
+  }
+  return '';
+}
+
+// BR-HOT heal ticks fire every ~0.5 s and an ally AOE heal can emit several fx at once, so own-heal narration is coalesced.
+const HEAL_SAY_MS = 1500;
+let healFxAt = 0;
+// BR-SIGNATURE: own signature-move casts can arrive in bursts (multi-hit or AOE), so the sting and dialog line are coalesced like BR-HOT.
+// The gate is at least the 2200 ms dialog cadence, so even a fast signature move (cooldown ~1.7 s) cannot grow the dialog queue.
+const SIG_SAY_MS = 2400;
+let sigFxAt = -Infinity;
 function onFx(e, players) {
+  stats.fxEvents = (stats.fxEvents || 0) + 1;
   const mine = e.id === me?.id;
-  const sound = {
-    roll: 'roll',
-    proj: 'cast',
-    multi: 'cast',
-    zone: 'cast',
-    melee: 'melee',
-    aoe: 'aoe',
-    quake: 'aoe',
-    boom: 'boom',
-    beam: 'beam',
-    strike: 'cast',
-    self: 'self',
-    shield: 'self',
-    weather: 'self',
-    throw: 'roll',
-  }[e.k];
-  if (sound && near(e, players)) audio.play(sound, e.t);
-  else if (e.k === 'dmg' && near(e, players, 700)) {
-    audio.play(e.e > 1 || e.c ? 'super' : 'hit');
+  if (e.sg && mine && me?.id != null) {
+    // Signature casts keep their cueForEvent cue below; this own-cast block adds the impact sting and one coalesced dialog line.
+    const nowMs = performance.now();
+    if (nowMs - sigFxAt >= SIG_SAY_MS) {
+      sigFxAt = nowMs;
+      const m = typeof e.mv === 'string' ? data.moves?.[e.mv] : null;
+      const name = (typeof m?.n === 'string' && m.n.trim()) || (typeof e.s === 'string' && e.s.trim()) || '';
+      say(name ? `${name} ★` : 'Signature move!');
+      audio.play('super');
+    }
+  }
+  const sound = cueForEvent(e);
+  if (sound && e.k !== 'dmg' && near(e, players)) {
+    audio.play(sound, e.t);
+    if (e.k === 'weather' && mine) say(`${e.s}! ${e.t[0].toUpperCase() + e.t.slice(1)} moves are boosted.`);
+  } else if (e.k === 'dmg' && near(e, players, 700)) {
+    if (sound) audio.play(sound);
     if (e.by === me?.id && e.cb === 3) questDone(quests.on({ k: 'combo' }, {}));
   } else if (e.k === 'pick' && mine) audio.play(e.it === 'e' || e.it === 'x' ? 'orb' : 'item');
   else if (e.k === 'lvl' && mine) audio.play('lvl');
@@ -527,7 +738,7 @@ function onFx(e, players) {
     say(e.s);
     if (e.sp) {
       profile.see(e.sp);
-      audio.cry(dex(e.sp));
+      audio.cry(dex(e.sp), evolutionStage(e.sp, data.species));
     }
     if (e.k === 'evo') questDone(quests.on({ k: 'evolve' }, {}));
   } else if (e.k === 'ko') {
@@ -546,15 +757,37 @@ function onFx(e, players) {
   } else if (e.k === 'swap' && mine) {
     toast(e.s);
     const p = snap.p.find(q => q.id === me.id);
-    if (p) audio.cry(dex(p.sp));
-  } else if (e.k === 'weather' && mine) say(`${e.s}! ${e.t[0].toUpperCase() + e.t.slice(1)} moves are boosted.`);
-  else if (e.k === 'catch' && mine) {
-    audio.play('evo');
+    if (p) audio.cry(dex(p.sp), evolutionStage(p.sp, data.species));
+  } else if (e.k === 'duel' || e.k === 'duelEnd') {
+    // Duel fx carry a short message and/or ids on the challenger (by/a/id) and target (to/tgt/b/w) sides.
+    // Narrate our own duel (or a nearby one) once; far-away duels stay quiet so the dialog queue is not flooded.
+    const mate = duelMate,
+      sides = [e.by, e.a, e.id, e.to, e.tgt, e.b, e.w],
+      who = sides.some(v => v !== undefined && v !== null && (v === me?.id || (mate && v === mate))),
+      located = sides.some(v => v !== undefined && v !== null) || Number.isFinite(e.x);
+    if (who || !located || near(e, players, 1200)) {
+      if (e.k === 'duel') {
+        const a = duelWho(e, players, ['an', 'aN'], ['by', 'a', 'id']),
+          b = duelWho(e, players, ['bn', 'bN'], ['to', 'tgt', 'b', 'w']);
+        say(typeof e.s === 'string' && e.s ? e.s : a && b ? `${a} challenges ${b}!` : a || b ? `${a || b} starts a duel!` : 'Duel started!');
+        audio.play('lvl');
+      } else {
+        say(typeof e.s === 'string' && e.s ? e.s : 'The duel ended.');
+        audio.play('ko');
+      }
+    }
+    if (e.k === 'duelEnd' && who) duelMate = 0;
+  } else if (e.k === 'catch' && mine) {
+    audio.play('caught');
     say(e.s);
-    for (const m of profile.caught(e.sp, snap.p.find(p => p.id === e.id)?.sh)) say(m);
-    audio.cry(dex(e.sp));
-    life.cats++;
-    questDone(quests.on({ k: 'catch', types: data.pokemon[data.species[e.sp].base].t }, {}));
+    const sp = e.sp && data.species[e.sp] ? e.sp : null,
+      sh = e.sh ?? snap.p.find(p => p.id === e.id)?.sh ?? 0;
+    if (sp) {
+      for (const m of profile.caught(sp, sh)) say(m);
+      audio.cry(dex(sp), evolutionStage(sp, data.species));
+      life.cats++;
+      questDone(quests.on({ k: 'catch', types: data.pokemon[data.species[sp].base]?.t }, {}));
+    }
     pickers.forEach(p => p.refresh());
     profile.save();
   } else if (e.k === 'raid' && mine) {
@@ -581,6 +814,24 @@ function onFx(e, players) {
     if (e.boss) {
       audio.play('boss');
       say(e.s);
+    }
+  } else if (e.k === 'assist') {
+    // Only the local player's own partner assist is narrated and sounded; nearby bots and other players stay quiet.
+    const own = me?.id != null && (mine || e.id === me.id || e.by === me.id || e.owner === me.id);
+    if (own) {
+      say(typeof e.s === 'string' && e.s.trim() ? e.s : 'Partner assist!');
+      audio.play('hit');
+    }
+  } else if (e.k === 'heal') {
+    // BR-HOT: only the local player's own heal fx narrates and plays a cue; 0.5 s ticks are coalesced so the dialog queue cannot flood.
+    const own = me?.id != null && (mine || e.by === me.id || e.owner === me.id);
+    if (own) {
+      const nowMs = performance.now();
+      if (nowMs - healFxAt >= HEAL_SAY_MS) {
+        healFxAt = nowMs;
+        say(typeof e.s === 'string' && e.s.trim() ? e.s : 'Healing over time!');
+        audio.play('lvl');
+      }
     }
   }
 }
@@ -618,8 +869,8 @@ function feed(s, hot) {
   while ($('#feed').children.length > 5) $('#feed').lastChild.remove();
   setTimeout(() => {
     d.style.opacity = 0;
-    setTimeout(() => d.remove(), 500);
-  }, 6000);
+    setTimeout(() => d.remove(), MOTION.feedFadeMs ?? 500);
+  }, MOTION.feedMs ?? 6000);
 }
 
 function addChat(m) {
@@ -632,82 +883,236 @@ function addChat(m) {
 }
 
 let shown = {},
-  promptLeader = null;
+  promptLeader = null,
+  duelMate = 0; // partner id of the local player's catch duel, so the matching duelEnd fx is recognised after the snapshot clears it
 const setOnce = (key, val, fn) => {
   if (!(key in shown) || shown[key] !== val) {
     shown[key] = val;
     fn(val);
   }
 };
+// PC summary from the snapshot can be a plain count, an array of stored mons, or an object carrying n/count.
+function pcCount(pc) {
+  if (Array.isArray(pc)) return pc.length;
+  if (typeof pc === 'number') return Number.isFinite(pc) ? Math.max(0, Math.floor(pc)) : 0;
+  if (typeof pc?.n === 'number') return pc.n;
+  if (typeof pc?.count === 'number') return pc.count;
+  return 0;
+}
+// Partner-assist HUD state from me.sup (per bench-partner cooldown in seconds, 0 = ready) and me.party.
+// Missing or malformed sup/party yields no badge; a missing/short cd array reads as ready, so old snapshots and empty parties leave #meStatus unchanged.
+function assistStatus(me) {
+  const sup = me?.sup,
+    party = me?.party;
+  if (!sup || typeof sup !== 'object' || !Array.isArray(party)) return null;
+  let live = false,
+    wait = Infinity;
+  party.forEach((m, i) => {
+    if (!m || typeof m !== 'object' || m.fainted || (Number.isFinite(m.hp) && m.hp <= 0)) return;
+    live = true;
+    const raw = Array.isArray(sup.cd) ? sup.cd[i] : 0,
+      cd = typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? raw : 0;
+    if (cd < wait) wait = cd;
+  });
+  if (!live) return null;
+  if (wait <= 0) return { text: 'ASSIST READY', cls: 'badge amber', title: 'Partner assist ready: a bench partner can add an own-type attack when it supplements yours' };
+  return {
+    text: Number.isFinite(wait) ? `ASSIST CD ${Math.ceil(wait)}s` : 'ASSIST CD',
+    cls: 'badge',
+    title: 'Partner assist cooling down: bench partners occasionally add an own-type attack when they can supplement yours',
+  };
+}
+// BR-HOT healing-over-time HUD state from me.hots ([{ mv, t, heal }]) and bench counts me.party[].ht (or me.ht).
+// Missing or malformed fields yield no badge, so old snapshots leave #meStatus unchanged.
+function hotStatus(me) {
+  let count = 0,
+    maxT = 0,
+    sumHeal = 0;
+  if (Array.isArray(me?.hots)) {
+    for (const h of me.hots) {
+      if (!h || typeof h !== 'object') continue;
+      if (typeof h.t !== 'number' || !Number.isFinite(h.t) || h.t <= 0) continue;
+      count++;
+      if (h.t > maxT) maxT = h.t;
+      if (typeof h.heal === 'number' && Number.isFinite(h.heal) && h.heal > 0) sumHeal += h.heal;
+    }
+  }
+  let partyCount = 0;
+  if (Array.isArray(me?.party)) {
+    for (const m of me.party) {
+      if (m && typeof m === 'object' && typeof m.ht === 'number' && Number.isFinite(m.ht) && m.ht > 0) partyCount += Math.floor(m.ht);
+    }
+  }
+  if (!partyCount && typeof me?.ht === 'number' && Number.isFinite(me.ht) && me.ht > 0) partyCount = Math.floor(me.ht);
+  if (count <= 0 && partyCount <= 0) return null;
+  let own = null;
+  if (count > 0) {
+    const text = Number.isFinite(maxT) ? `REGEN ${Math.ceil(maxT)}s` : 'REGEN';
+    own = { text, title: sumHeal > 0 ? `Healing over time: +${sumHeal} HP per tick, ${text}` : `Healing over time: ${text}` };
+  }
+  const party = partyCount > 0 ? { text: `PARTY REGEN ×${partyCount}`, title: 'Bench partners are regenerating HP over time' } : null;
+  return { key: `${own ? own.text : ''}|${party ? party.text : ''}`, own, party };
+}
+// BR-ENVCOMBAT: env-zone badges for the local player standing inside a snapshot zone carrying env (z.env from shared/world/snapshot.js).
+// Titles match the landed sim rules in shared/terrainCombat.js, shared/world/combat.js and shared/world/movement.js.
+// Only ice and fire zones are emitted today (water/grass stay as forward-compatible entries; Electric-on-water is a hit-time effect).
+const ENV_ZONES = Object.freeze({
+  ice: { label: 'ICE FIELD', type: 'ice', title: 'Frozen ground: non-Ice types move slower inside' },
+  fire: { label: 'EMBER FIELD', type: 'fire', title: 'Burning patch: scorches and burns everything inside except the caster' },
+  water: { label: 'WATER', type: 'water', title: 'Water: Electric moves conduct through it and hit harder' },
+  grass: { label: 'GRASS', type: 'grass', title: 'Grass: Fire moves set it alight' },
+});
+// BR-ENVCOMBAT: nearest containing env zone (smallest r - dist, first in array order on ties); malformed zones and non-finite coords are skipped.
+function envZoneAt(zones, x, y) {
+  if (!Array.isArray(zones) || typeof x !== 'number' || typeof y !== 'number' || !Number.isFinite(x) || !Number.isFinite(y)) return null;
+  let best = null,
+    bestGap = Infinity;
+  for (const zn of zones) {
+    if (!zn || typeof zn !== 'object') continue;
+    if (typeof zn.env !== 'string' || !zn.env || !Object.prototype.hasOwnProperty.call(ENV_ZONES, zn.env)) continue;
+    if (typeof zn.x !== 'number' || typeof zn.y !== 'number' || typeof zn.r !== 'number' || !Number.isFinite(zn.x) || !Number.isFinite(zn.y) || !Number.isFinite(zn.r) || zn.r <= 0) continue;
+    const dist = Math.hypot(x - zn.x, y - zn.y);
+    if (!Number.isFinite(dist) || dist > zn.r) continue;
+    const gap = zn.r - dist;
+    if (gap < bestGap) {
+      bestGap = gap;
+      best = { kind: zn.env, label: ENV_ZONES[zn.env].label, type: ENV_ZONES[zn.env].type, title: ENV_ZONES[zn.env].title };
+    }
+  }
+  return best;
+}
 function hud(players, now) {
   if (!me) return;
+  if (me.duel?.id) duelMate = me.duel.id;
   const p = players.get(me.id);
   if (p) {
     const ratio = Math.max(0, p.hp / p.mh);
     setOnce('name', `${data.species[p.sp].n}${p.sh ? ' ✦' : ''}`, v => {
-      $('#meName').textContent = v;
+      setText('#meName', v);
     });
     setOnce('lv', p.l, v => {
-      $('#meLv').textContent = `Lv${v}`;
+      setText('#meLv', `Lv${v}`);
     });
     setOnce('hp', `${p.hp}/${p.mh}`, v => {
-      $('#hpText').textContent = v;
-      $('#hpFill').style.width = `${ratio * 100}%`;
-      $('#hpFill').style.background = ratio > 0.5 ? '#58d080' : ratio > 0.2 ? '#f8d030' : '#f85838';
+      setText('#hpText', v);
+      setStyle('#hpFill', 'width', `${ratio * 100}%`);
+      const fill = $('#hpFill');
+      if (fill) fill.className = ratio > 0.5 ? 'ok' : ratio > 0.2 ? 'warn' : 'low';
     });
-    setOnce('st', `${p.s}|${me.temp?.k}|${me.temp?.t}|${me.wx?.t}|${me.wx?.s}|${p.pt}|${me.streak}`, () => {
-      const box = $('#meStatus');
-      box.textContent = '';
-      if (p.s && STATUS[p.s]) {
-        const b = el('span', 'badge', STATUS[p.s][0]);
-        b.style.background = STATUS[p.s][1];
-        box.append(b, ' ');
-      }
-      if (me.wx) {
-        const b = el('span', 'badge', `${me.wx.t.toUpperCase()}${me.wx.s ? ' ' + me.wx.s + 's' : ''}`);
-        b.style.background = TYPE_COLORS[me.wx.t];
-        box.append(b, ' ');
-      }
-      if (me.streak >= 2) {
-        const b = el('span', 'badge', `STREAK ×${me.streak} +${Math.min(me.streak, 10) * 10}% EXP`);
-        b.style.background = '#f88030';
-        box.append(b, ' ');
-      }
-      if (me.temp) box.append(`${me.temp.k === 'mega' ? 'MEGA' : 'DMAX'} ${me.temp.t}s `);
-      if (p.pt) box.append('SAFE');
-    });
-    setOnce('ab', `${p.f}|${me.ab}`, () => {
+    const duel = me.duel || p.dl;
+    const assist = duel ? null : assistStatus(me);
+    const hot = hotStatus(me);
+    const env = envZoneAt(snap?.z, p.x, p.y); // BR-ENVCOMBAT: only appends to the key when inside a known env zone, so env-free snapshots keep the old key
+    const tr = traitRead(me.tr ?? p.tr); // BR-PERSONALITY: active trait from mine(p).tr with p.tr fallback; null hides the trait badge and leaves every key below unchanged
+    const rawBond = me.bd ?? p.bd; // BR-FRIENDSHIP: active bond from mine(p).bd with p.bd fallback; non-numeric hides the badge and leaves every key below unchanged
+    const bond = bondValue(rawBond) !== null ? bondRead(rawBond) : null;
+    setOnce(
+      'st',
+      `${p.s}|${me.temp?.k}|${me.temp?.t}|${me.wx?.t}|${me.wx?.s}|${p.pt}|${me.streak}|${me.duel ? 1 : 0}|${p.dl ? 1 : 0}|${assist ? `${assist.cls}:${assist.text}` : ''}${hot ? '|' + hot.key : ''}${env ? '|' + env.kind : ''}${tr ? '|' + tr.name : ''}${bond ? '|bd:' + bond.value + ':' + bond.key : ''}`,
+      () => {
+        const box = $('#meStatus');
+        if (!box) return;
+        box.textContent = '';
+        if (duel) {
+          const b = el('span', 'badge', 'DUEL');
+          b.title = '1v1 catch duel: defeat your opponent to catch it';
+          box.append(b, ' ');
+        } else if (assist) {
+          const b = el('span', assist.cls, assist.text);
+          b.title = assist.title;
+          box.append(b, ' ');
+        }
+        if (hot?.own) {
+          const b = el('span', 'badge regen', hot.own.text);
+          b.title = hot.own.title;
+          box.append(b, ' ');
+        }
+        if (hot?.party) {
+          const b = el('span', 'badge regen', hot.party.text);
+          b.title = hot.party.title;
+          box.append(b, ' ');
+        }
+        if (p.s && STATUS_UI[p.s]) {
+          const u = statusUi(p.s);
+          const b = el('span', 'badge', u.label);
+          b.style.setProperty('--pk-type-bg', u.bg);
+          b.style.setProperty('--pk-type-fg', u.fg);
+          box.append(b, ' ');
+        }
+        if (me.wx) {
+          const code = TYPE_UI[me.wx.t] ? typeUi(me.wx.t).code : String(me.wx.t).slice(0, 3).toUpperCase();
+          const b = el('span', 'badge', `${code}${me.wx.s ? ' ' + me.wx.s + 's' : ''}`);
+          if (TYPE_UI[me.wx.t]) paintType(b, me.wx.t);
+          box.append(b, ' ');
+        }
+        if (me.streak >= 2) {
+          const b = el('span', 'badge amber', `STREAK ×${me.streak} +${Math.min(me.streak, 10) * 10}% EXP`);
+          box.append(b, ' ');
+        }
+        if (env) {
+          // BR-ENVCOMBAT: token-painted env badge; text label carries the state, title repeats the rule wording
+          const b = el('span', 'badge env', env.label);
+          b.title = env.title;
+          paintType(b, env.type);
+          box.append(b, ' ');
+        }
+        if (tr) {
+          // BR-PERSONALITY: token-painted trait badge; the uppercase name is the state, the title repeats the trait rule
+          const b = el('span', 'badge trait', tr.name.toUpperCase());
+          b.title = 'Trait: ' + tr.name + (tr.desc ? ' — ' + tr.desc : '');
+          box.append(b, ' ');
+        }
+        if (bond) {
+          // BR-FRIENDSHIP: token-painted bond badge; the tier name (or value when unnamed) is the state, the title repeats the full bond line
+          const b = el('span', 'badge bond', bond.name ? '♥ ' + bond.name.toUpperCase() : '♥ ' + bond.value);
+          b.title = bondTip(bond.value);
+          box.append(b, ' ');
+        }
+        if (me.temp) box.append(`${me.temp.k === 'mega' ? 'MEGA' : 'DMAX'} ${me.temp.t}s `);
+        if (p.pt) box.append('SAFE');
+      },
+    );
+    setOnce('ab', `${p.f}|${me.ab}${tr ? '|' + tr.name : ''}${bond ? '|bd:' + bond.value + ':' + bond.key : ''}`, () => {
       const a = data.abilities[me.ab];
-      $('#meAb').textContent = `${a?.n || me.ab}${ABIL[me.ab] ? '' : ' (no effect yet)'}`;
-      $('#meAb').title = a?.e || '';
-      if (!$('#info').hidden) showInfo($('#info'), p.f, me);
+      setText('#meAb', `${a?.n || me.ab}${ABIL[me.ab] ? '' : ' (no effect yet)'}`);
+      const ab = $('#meAb');
+      if (ab) ab.title = a?.e || '';
+      const info = $('#info');
+      if (info && !info.hidden) showInfo(info, p.f, me);
     });
-    $('#expFill').style.width = `${me.hi > me.lo ? ((me.exp - me.lo) / (me.hi - me.lo)) * 100 : 100}%`;
+    setStyle('#expFill', 'width', `${me.hi > me.lo ? ((me.exp - me.lo) / (me.hi - me.lo)) * 100 : 100}%`);
   }
   // Team mode: the shared score sits under the ability line, so it needs no extra widget.
   setOnce('team', `${me.team}|${JSON.stringify(me.th)}`, () => {
     const box = $('#teamScore');
+    if (!box) return;
     box.hidden = !me.team;
     if (!me.team) return;
     const t = me.th || {};
     const side = x => `${x === 'red' ? 'Red' : 'Blue'} ${t[x]?.l || 0} Lv · ${t[x]?.kos || 0} KO · ${t[x]?.alive || 0} up`;
     box.textContent = `You are ${me.team === 'red' ? 'Red' : 'Blue'} — ${side('red')} | ${side('blue')}`;
-    box.style.color = me.team === 'red' ? '#f08080' : '#8fb8ff';
+    box.classList.toggle('team-red', me.team === 'red');
+    box.classList.toggle('team-blue', me.team !== 'red');
   });
   setOnce('where', `${me.region}|${me.biome}|${me.town}`, () => {
     const t = me.town && renderer.towns.find(x => x.n === me.town && x.region === me.region);
     if (t) visited.add(t.id);
     if (!me.dead) showSign(me.town || REGIONS[me.region]?.n, me.town ? `${REGIONS[me.region]?.n} · Pokémon Center` : BIOMES[me.biome]?.n);
-    $('#where').textContent = `${REGIONS[me.region]?.n} · ${me.town ? `${me.town} (Pokémon Center: healing)` : BIOMES[me.biome]?.n}`;
+    setText('#where', `${REGIONS[me.region]?.n} · ${me.town ? `${me.town} (Pokémon Center: healing)` : BIOMES[me.biome]?.n}`);
   });
-  setOnce('bag', `${me.balls}|${me.item}`, () => {
+  setOnce('bag', `${me.item}|${pcCount(me.pc)}`, () => {
     const it = HELD[me.item];
-    $('#ballBtn').querySelector('.n').textContent = `×${me.balls}`;
+    const pc = pcCount(me.pc);
+    setText('#pcHud', `PC ${pc}`);
+    const pcEl = $('#pcHud');
+    if (pcEl) pcEl.title = `Pokémon stored in your PC: ${pc}`;
     const box = $('#held');
+    if (!box) return;
     box.textContent = '';
     if (it) {
       const img = el('img');
       img.src = `/items/${me.item}.png`;
+      img.alt = it.n;
       box.append(img, it.n);
       box.title = it.e;
     } else {
@@ -715,28 +1120,46 @@ function hud(players, now) {
       box.title = 'Pick up held items on the map';
     }
   });
-  setOnce('party', JSON.stringify(me.party) + (p?.f || '') + me.swapCd, () => renderParty(p));
+  // BR-FRIENDSHIP: append the raw active and bench bd values so party slot bond tooltips refresh when they change
+  const partyBd = [me.bd ?? p?.bd ?? null, ...(Array.isArray(me.party) ? me.party : []).map(m => m?.bd ?? null)];
+  setOnce('party', JSON.stringify(me.party) + (p?.f || '') + me.swapCd + (p?.tr || '') + '|' + JSON.stringify(partyBd), () => renderParty(p));
 
+  const sig = sigFor(p, me);
+  const trAct = me.tr ?? p?.tr,
+    trTip = traitText(trAct),
+    trKey = traitRead(trAct)?.name || '';
   moveBtns.forEach((b, i) => {
     const mv = me.moves[i],
-      m = data.moves[mv];
-    setOnce('mv' + i, mv, () => {
+      m = data.moves[mv],
+      isSig = !!m && !!sig && mv === sig;
+    b.classList.toggle('sig', isSig);
+    setOnce('mv' + i, `${mv}|${isSig ? 1 : 0}${trKey ? '|' + trKey : ''}`, () => {
       b.textContent = '';
       b.classList.toggle('empty', !m);
-      b.style.background = m ? TYPE_COLORS[m.t] : '';
-      b.append(el('span', 'k', `${i + 1}`), m ? m.n : '—', el('span', 'ty', m ? `${KIND[m.k].label} · ${m.t}${m.p ? ' ' + m.p : ''}` : ''), el('div', 'cd'));
-      b.title = m
-        ? `${m.n}: ${KIND_HELP[m.k]}. ${m.c} ${m.t}, power ${m.p || '-'}, PP ${m.pp}${m.ail !== 'none' ? `, may cause ${m.ail}` : ''}${m.mh[1] > 1 ? `, hits ${m.mh[0]}-${m.mh[1]}x` : ''}`
+      if (m && TYPE_UI[m.t]) paintType(b, m.t);
+      else clearType(b);
+      b.append(el('span', 'k', `${i + 1}`), m ? m.n : '—');
+      if (isSig) b.append(el('span', 'sigBadge', '★'));
+      b.append(el('span', 'ty', m ? `${KIND[m.k]?.label || String(m.k || '').toUpperCase()} · ${m.t}${m.p ? ' ' + m.p : ''}` : ''), el('div', 'cd'));
+      const desc = m
+        ? `${m.n}: ${KIND_HELP[m.k] || 'Move'}. ${m.c} ${m.t}, power ${m.p || '-'}, PP ${m.pp}${m.ail !== 'none' ? `, may cause ${m.ail}` : ''}${m.mh[1] > 1 ? `, hits ${m.mh[0]}-${m.mh[1]}x` : ''}`
         : '';
+      const tip = isSig ? `${desc} ★ ${SIG_TITLE}` : desc;
+      b.title = tip && trTip ? `${tip} · ${trTip}` : tip || trTip;
     });
-    if (m) b.lastChild.style.height = `${Math.min(1, me.cd[i] / cooldown(m.pp, m.p)) * 100}%`;
+    const cd = b.querySelector('.cd');
+    if (m && cd) cd.style.height = `${Math.min(1, me.cd[i] / cooldown(m.pp, m.p)) * 100}%`;
   });
 
-  $('#dodgeBtn').lastChild.style.height = `${Math.min(1, me.dcd / me.dmax) * 100}%`;
+  const dcd = $('#dodgeCd');
+  if (dcd) dcd.style.height = `${Math.min(1, me.dcd / me.dmax) * 100}%`;
   setOnce('ups', `${me.pts}|${me.up.join()}`, () => {
-    $('#ups').classList.toggle('has', me.pts > 0);
-    $('#ups').hidden = !(me.pts > 0);
-    $('#upPts').textContent = me.pts > 0 ? `${me.pts} point${me.pts > 1 ? 's' : ''} to spend` : 'Level up to earn points';
+    const ups = $('#ups');
+    if (ups) {
+      ups.classList.toggle('has', me.pts > 0);
+      ups.hidden = !(me.pts > 0);
+    }
+    setText('#upPts', me.pts > 0 ? `${me.pts} point${me.pts > 1 ? 's' : ''} to spend` : 'Level up to earn points');
     upBtns.forEach((b, i) => {
       b.textContent = '';
       const pips = el('span', 'pips');
@@ -744,14 +1167,22 @@ function hud(players, now) {
       b.append(el('span', 'kk', UP_KEYS[i]), el('span', 'nm', STAT_NAMES[i]), pips, el('span', 'plus', me.up[i] >= UPGRADE_MAX ? 'MAX' : '+'));
       b.disabled = !(me.pts > 0) || me.up[i] >= UPGRADE_MAX;
     });
-    if (!$('#info').hidden && p) showInfo($('#info'), p.f, me);
+    const info = $('#info');
+    if (info && !info.hidden && p) showInfo(info, p.f, me);
   });
   setOnce('pending', me.pending, mv => {
     const box = $('#learn');
-    box.hidden = !mv;
-    if (!mv) return;
+    if (!box) return;
+    const wasHidden = box.hidden;
+    if (!mv) {
+      box.hidden = true;
+      if (!wasHidden) blurDialog(box);
+      return;
+    }
     box.textContent = '';
-    box.append(el('div', '', `${data.species[p?.sp]?.n || 'Your Pokémon'} wants to learn ${data.moves[mv].n}! Forget which move? (Shift+1-4, X to skip)`));
+    const title = el('h3', 'sr-only', 'Learn a move');
+    title.id = 'learnTitle';
+    box.append(title, el('div', '', `${data.species[p?.sp]?.n || 'Your Pokémon'} wants to learn ${data.moves[mv].n}! Forget which move? (Shift+1-4, X to skip)`));
     const opts = el('div', 'opts');
     me.moves.forEach((old, i) => {
       const b = el('button', 'btn', `${i + 1}. ${data.moves[old].n}`);
@@ -762,67 +1193,86 @@ function hud(players, now) {
     skip.onclick = () => src.learn(-1);
     opts.append(skip);
     box.append(opts);
+    box.hidden = false;
+    if (wasHidden) focusDialog(box);
   });
 
   const near = p && snap.p.find(q => q.np && q.np[3] && Math.hypot(q.x - p.x, q.y - p.y) < 300);
   promptLeader = near || null;
   setOnce('prompt', near ? `${near.id}|${near.np[4]}` : '', () => {
-    $('#prompt').hidden = !near;
+    const prompt = $('#prompt');
+    if (!prompt) return;
+    prompt.hidden = !near;
     if (!near) return;
     const [kind, r, idx] = near.np,
       reg = REGIONS[r];
     if (near.np[4]) {
-      $('#prompt').textContent = `${near.n} is resting...`;
+      prompt.textContent = `${near.n} is resting...`;
       return;
     }
     if (kind === 1) {
       const [n, t, badge] = reg.gyms[idx],
         got = profile.badges(r).includes(idx);
-      $('#prompt').textContent = `G: challenge ${n} (${t.toUpperCase()}) for the ${badge}${got ? ' ✓' : ''}`;
+      prompt.textContent = `G: challenge ${n} (${t.toUpperCase()}) for the ${badge}${got ? ' ✓' : ''}`;
     } else {
       const need = Math.min(8, reg.gyms.length),
         have = profile.badges(r).length;
-      $('#prompt').textContent =
+      prompt.textContent =
         have >= need ? `G: challenge the ${reg.league.n} (${reg.league.members.length} battles in a row)` : `${reg.league.n}: collect ${need} ${reg.n} badges first (${have}/${need})`;
     }
   });
   const br = snap.br;
-  $('#brBox').hidden = !br;
-  if (br) {
-    setOnce('br', `${br.round}|${br.alive}|${br.wait}|${br.shrink}|${br.over}|${br.ph}`, () => {
-      $('#brBox').textContent = br.over ? `Next round in ${br.over}s` : `Round ${br.round} · ${br.alive} alive · ${br.shrink ? 'ZONE CLOSING!' : `zone shrinks in ${br.wait}s`}`;
-      $('#brBox').classList.toggle('hot', !!br.shrink);
-    });
+  const brBox = $('#brBox');
+  if (brBox) {
+    brBox.hidden = !br;
+    if (br) {
+      setOnce('br', `${br.round}|${br.alive}|${br.wait}|${br.shrink}|${br.over}|${br.ph}`, () => {
+        const b = $('#brBox');
+        if (!b) return;
+        b.textContent = br.over ? `Next round in ${br.over}s` : `Round ${br.round} · ${br.alive} alive · ${br.shrink ? 'ZONE CLOSING!' : `zone shrinks in ${br.wait}s`}`;
+        b.classList.toggle('hot', !!br.shrink);
+      });
+    }
   }
   setOnce('dead', `${me.dead}|${br?.over ? 1 : 0}`, () => {
-    $('#death').hidden = !me.dead;
+    const death = $('#death');
+    const wasHidden = !death || death.hidden;
+    if (death) death.hidden = !me.dead;
+    if (me.dead && wasHidden) focusDialog(death);
+    else if (!me.dead && !wasHidden) blurDialog(death);
     if (!me.dead) return;
     pickers.forEach(pk => pk.refresh());
     const sp = p ? data.species[p.sp].n : 'Your Pokémon';
     const place = me.mode === 'br' && me.place ? ` You placed #${me.place}.` : '';
-    $('#deathMsg').textContent = `${sp} fainted!${me.killer ? ` KO'd by ${me.killer}.` : ''}${place}`;
+    setText('#deathMsg', `${sp} fainted!${me.killer ? ` KO'd by ${me.killer}.` : ''}${place}`);
     const { run, secs } = saveRun();
-    $('#lifeStats').textContent =
-      `This run: ${Math.floor(secs / 60)}m ${Math.round(secs % 60)}s · peak Lv${life.peak} · ${life.kos} KOs · ${life.cats} caught · ${metres(run)} m · ${life.badges} badges`;
-    $('#deathSub').textContent = me.mode === 'br' && !br?.over ? 'Spectating until the round ends...' : 'Pick a partner and jump back in:';
+    setText('#lifeStats', `This run: ${Math.floor(secs / 60)}m ${Math.round(secs % 60)}s · peak Lv${life.peak} · ${life.kos} KOs · ${life.cats} caught · ${metres(run)} m · ${life.badges} badges`);
+    setText('#deathSub', me.mode === 'br' && !br?.over ? 'Spectating until the round ends...' : 'Pick a partner and jump back in:');
   });
-  $('#respawnBtn').disabled = !(me.deadT > 1.5) || (me.mode === 'br' && !br?.over);
+  const respawn = $('#respawnBtn');
+  if (respawn) respawn.disabled = !(me.deadT > 1.5) || (me.mode === 'br' && !br?.over);
 
   if (now - lbAt > 500) {
     lbAt = now;
     const ranked = [...players.values()].filter(q => !q.w && !q.np).sort((a, b) => b.e - a.e);
     const list = $('#lbList');
-    list.textContent = '';
-    ranked.slice(0, 10).forEach(q => list.append(el('li', `${q.id === me.id ? 'mine' : ''} ${q.d ? 'out' : ''}`, `${q.n} · ${data.species[q.sp].n} Lv${q.l}${q.ks >= 3 ? ` ×${q.ks}` : ''}`)));
+    if (list) {
+      list.textContent = '';
+      ranked.slice(0, 10).forEach(q => {
+        const mineRow = q.id === me.id;
+        list.append(el('li', `${mineRow ? 'mine' : ''} ${q.d ? 'out' : ''}`, `${mineRow ? '▸ ' : ''}${q.n} · ${data.species[q.sp].n} Lv${q.l}${q.ks >= 3 ? ` ×${q.ks}` : ''}`));
+      });
+    }
     const rank = ranked.findIndex(q => q.id === me.id);
-    $('#myRank').textContent = rank >= 10 ? `You: #${rank + 1}` : '';
+    setText('#myRank', rank >= 10 ? `You: #${rank + 1}` : '');
   }
 }
 
 function renderParty(p) {
   const box = $('#party');
+  if (!box) return;
   box.textContent = '';
-  const slot = (form, lvl, hp, mh, sh, label, onClick, cls) => {
+  const slot = (form, lvl, hp, mh, sh, label, onClick, cls, trait, bond) => {
     const b = el('button', `slot ${cls}`),
       img = el('img'),
       bar = el('i'),
@@ -832,12 +1282,21 @@ function renderParty(p) {
     bar.style.width = `${Math.max(0, hp / mh) * 100}%`;
     wrap.append(bar);
     b.append(img, el('span', 'lv', `Lv${lvl}`), wrap, el('span', 'key', label));
+    const tip = traitText(trait); // BR-PERSONALITY: active and bench trait on the slot tooltip; empty when the trait is missing or unknown
+    // BR-FRIENDSHIP: numeric bond joins the trait tooltip with ' · '; a missing or non-numeric bd keeps the old title unchanged
+    const bdTip = bondValue(bond) !== null ? bondTip(bond) : '';
+    const title = tip && bdTip ? `${tip} · ${bdTip}` : tip || bdTip;
+    if (title) b.title = title;
     if (onClick) b.onclick = onClick;
     box.append(b);
   };
-  if (p) slot(p.f, p.l, p.hp, p.mh, p.sh, 'ACTIVE', null, 'active');
-  me.party.forEach((m, i) => slot(m.form, m.lvl, m.hp, m.mh, m.sh, m.fainted ? 'FAINTED' : me.swapCd > 0 ? '...' : i ? 'R×2' : 'R', () => src.swap(i), m.fainted ? 'fainted' : ''));
-  for (let i = me.party.length; i < 2; i++) box.append(el('div', 'slot empty', 'Catch with C'));
+  if (p) slot(p.f, p.l, p.hp, p.mh, p.sh, 'ACTIVE', null, 'active', p.tr, me.bd ?? p.bd);
+  me.party.forEach((m, i) => slot(m.form, m.lvl, m.hp, m.mh, m.sh, m.fainted ? 'FAINTED' : me.swapCd > 0 ? '...' : i ? 'R×2' : 'R', () => src.swap(i), m.fainted ? 'fainted' : '', m.tr, m.bd));
+  for (let i = me.party.length; i < 2; i++) {
+    const empty = el('div', 'slot empty', 'C + attack');
+    empty.title = 'Hold C + attack a wild Pokémon to start a 1v1 duel; win to catch it';
+    box.append(empty);
+  }
 }
 
 function openJourney() {
@@ -855,7 +1314,7 @@ function openJourney() {
     const badges = el('div', 'jBadges');
     r.gyms.forEach(([n, t, badge, town], gi) => {
       const c = el('span', `jBadge ${b.includes(gi) ? 'got' : ''}`, b.includes(gi) ? '●' : '○');
-      c.style.color = TYPE_COLORS[t];
+      if (b.includes(gi) && TYPE_UI[t]) c.style.color = typeUi(t).deep;
       c.title = `${badge} · ${n} (${t}) at ${town}`;
       badges.append(c);
     });
@@ -865,7 +1324,10 @@ function openJourney() {
     box.append(row);
   });
   $('#journeyHead').textContent = `Journey · ${got}/${total} badges · ${REGIONS.filter((_, i) => profile.champs(i)).length}/${REGIONS.length} leagues conquered`;
-  $('#journey').hidden = false;
+  const panel = $('#journey');
+  const wasHidden = panel.hidden;
+  panel.hidden = false;
+  if (wasHidden) focusDialog(panel);
 }
 
 function swapNext() {
@@ -913,7 +1375,7 @@ function renderMapPanel() {
   for (const r of rows) {
     const row = el('div', `mapRow${r.here ? ' here' : ''}`);
     row.append(
-      el('b', '', r.name),
+      el('b', '', r.here ? `${r.name} · HERE` : r.name),
       el('div', 'mapStat', `${r.seen}/${r.towns} towns · ${r.badges}/${r.badgeTotal} badges${r.champs ? ` · ${r.champs}★` : ''} · ${r.natives.count} natives`),
       el('div', 'mapList', r.natives.names.join(', ') + (r.natives.more ? ` +${r.natives.more}` : '')),
     );
@@ -924,20 +1386,26 @@ function renderMapPanel() {
 
 function toggleMap() {
   const m = $('#worldMap');
-  m.hidden = !m.hidden;
-  if (!m.hidden) {
+  if (m.hidden) {
+    m.hidden = false;
+    focusDialog(m);
     const s = (Math.min(innerWidth, innerHeight) * 0.86) | 0;
     setupCanvas($('#worldCanvas'), { width: s, height: s });
     renderMapPanel();
+  } else {
+    m.hidden = true;
+    blurDialog(m);
   }
 }
 
 function openDex(region = 0) {
+  const wasHidden = $('#dex').hidden;
   const box = $('#dexGrid'),
     tabs = $('#dexTabs');
   tabs.textContent = '';
   DEX_TABS.forEach(([n], i) => {
     const b = el('button', `btn ${i === region ? 'sel' : ''}`, n);
+    b.setAttribute('aria-current', i === region ? 'true' : 'false');
     b.onclick = () => openDex(i);
     tabs.append(b);
   });
@@ -969,6 +1437,11 @@ function openDex(region = 0) {
   }
   $('#dexHead').textContent = `${DEX_TABS[region][0]} Pokédex: ${seen}/${list.length} seen · ${caught} caught`;
   $('#dex').hidden = false;
+  if (wasHidden) focusDialog($('#dex'));
+  else {
+    const sel = $('#dexTabs .sel');
+    if (sel) sel.focus({ preventScroll: true });
+  }
 }
 
 $('#infoBtn').onclick = toggleInfo;
@@ -980,16 +1453,18 @@ $('#journeyBtn').onclick = openJourney;
 $('#journeyBtn2').onclick = openJourney;
 $('#journeyClose').onclick = () => {
   $('#journey').hidden = true;
+  blurDialog($('#journey'));
 };
 $('#dexClose').onclick = () => {
   $('#dex').hidden = true;
+  blurDialog($('#dex'));
   profileSummary();
 };
 $('#respawnBtn').onclick = () => {
   const { sp, opts } = spawnChoice();
   src.respawn(sp, opts);
   newLife();
-  setTimeout(() => audio.cry(dex(sp)), 300);
+  setTimeout(() => audio.cry(dex(sp), evolutionStage(sp, data.species)), 300);
 };
 $('#muteBtn').onclick = () => {
   $('#muteBtn').textContent = audio.toggle() ? 'SOUND ON' : 'SOUND OFF';
@@ -1022,22 +1497,35 @@ function toast(s) {
   clearTimeout(toastT);
   toastT = setTimeout(() => {
     $('#toast').hidden = true;
-  }, 1500);
+  }, MOTION.toastMs ?? 1500);
 }
 
 // Settings / pause overlay (Esc). Offline play pauses underneath it.
 function applySettings() {
   renderer.opts = settings;
-  audio.setVolumes(settings.music, settings.sfx);
+  audio.setMix({ music: settings.music, sfx: settings.sfx, cries: settings.cries });
+  document.documentElement.dataset.motion = motionMode(settings);
+  if (window.__pokeio) window.__pokeio.motion = !!settings.motion;
+  const setMotion = $('#setMotion');
+  if (setMotion) setMotion.checked = !!settings.motion;
+  const setCries = $('#setCries');
+  if (setCries) setCries.value = settings.cries;
   store.set('settings', JSON.stringify(settings));
 }
 function toggleSettings(open = $('#settings').hidden) {
-  $('#settings').hidden = !open;
+  const box = $('#settings');
+  const wasHidden = box.hidden;
+  box.hidden = !open;
+  if (open && wasHidden) focusDialog(box);
+  else if (!open && !wasHidden) blurDialog(box);
   if (src && !src.lan) src.paused = open;
   $('#setMusic').value = settings.music;
   $('#setSfx').value = settings.sfx;
+  const setCries = $('#setCries');
+  if (setCries) setCries.value = settings.cries;
   $('#setParticles').value = settings.particles;
   $('#setShake').checked = settings.shake;
+  $('#setMotion').checked = !!settings.motion;
   $('#setNames').checked = settings.names;
   $('#setQuiet').checked = !!settings.quiet;
 }
@@ -1049,12 +1537,23 @@ $('#setSfx').oninput = e => {
   settings.sfx = +e.target.value;
   applySettings();
 };
+const setCriesInput = $('#setCries');
+if (setCriesInput)
+  setCriesInput.oninput = e => {
+    settings.cries = +e.target.value;
+    applySettings();
+  };
 $('#setParticles').onchange = e => {
   settings.particles = e.target.value;
   applySettings();
 };
 $('#setShake').onchange = e => {
   settings.shake = e.target.checked;
+  applySettings();
+};
+$('#setMotion').onchange = e => {
+  settings.motion = e.target.checked;
+  settings.motionUser = true;
   applySettings();
 };
 $('#setNames').onchange = e => {
@@ -1065,6 +1564,16 @@ $('#setQuiet').onchange = e => {
   settings.quiet = e.target.checked;
   applySettings();
 };
+// One matchMedia listener follows the OS preference unless the user has toggled motion themselves.
+const motionQuery = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+const onMotionPref = e => {
+  if (settings.motionUser) return;
+  settings.motion = nextMotion({ stored: settings, osReduce: e.matches });
+  applySettings();
+  if (!$('#settings').hidden) $('#setMotion').checked = !!settings.motion;
+};
+if (motionQuery && typeof motionQuery.addEventListener === 'function') motionQuery.addEventListener?.('change', onMotionPref);
+else if (motionQuery && typeof motionQuery.addListener === 'function') motionQuery.addListener(onMotionPref);
 $('#resumeBtn').onclick = () => toggleSettings(false);
 $('#quitBtn').onclick = () => {
   profile.save();
@@ -1078,59 +1587,79 @@ $('#gBtn').onclick = () => {
 };
 
 addEventListener('keydown', e => {
-  if (e.code === 'Escape' && !e.target.closest?.('input')) {
+  const chat = $('#chatIn');
+  if (e.code === 'Escape') {
+    if (e.target === chat) {
+      chat.blur();
+      return;
+    }
     if (!$('#dex').hidden) {
       $('#dex').hidden = true;
+      blurDialog($('#dex'));
       return;
     }
     if (!$('#journey').hidden) {
       $('#journey').hidden = true;
+      blurDialog($('#journey'));
       return;
     }
     if (!$('#worldMap').hidden) {
       toggleMap();
       return;
     }
-    if (!me?.pending) {
-      toggleSettings();
+    if (me?.pending) {
+      src?.learn(-1);
       return;
     }
+    toggleSettings();
+    return;
   }
-  if (!src) return;
-  const chat = $('#chatIn');
   if (e.target === chat) {
     if (e.key === 'Enter') {
-      if (chat.value.trim()) src.chat(chat.value);
+      if (chat.value.trim()) src?.chat(chat.value);
       chat.value = '';
       chat.blur();
     }
-    if (e.key === 'Escape') chat.blur();
     return;
   }
-  if (e.target.tagName === 'INPUT') return;
-  if (e.key === 'Enter' && src.lan) {
+  const t = e.target instanceof Element ? e.target : null;
+  if (me?.pending && src) {
+    if (e.shiftKey && /^Digit[1-4]$/.test(e.code)) {
+      src.learn(+e.code.at(-1) - 1);
+      return;
+    }
+    if (e.code === 'KeyX') {
+      src.learn(-1);
+      return;
+    }
+  }
+  if (me?.dead && e.code === 'Space' && !t?.closest('input, select, textarea')) {
+    e.preventDefault();
+    $('#respawnBtn').click();
+    return;
+  }
+  if (!src) return;
+  if (t?.closest?.('input, select, textarea, button, a, [role="dialog"]')) return;
+  if ($('#settings') && !$('#settings').hidden) return;
+  if (e.key === 'Enter' && src.lan && (t === document.body || t === $('#game'))) {
     e.preventDefault();
     chat.focus();
   } else if (e.code === 'KeyM') $('#muteBtn').click();
   else if (!e.shiftKey && /^Digit[5-90]$/.test(e.code) && me && !me.dead) src.upgrade(UP_KEYS.indexOf(e.code.at(-1)));
-  else if (e.code === 'KeyI' || e.code === 'Tab') {
-    e.preventDefault();
-    toggleInfo();
-  } else if (e.code === 'KeyO') toggleMap();
+  else if (e.code === 'KeyI') toggleInfo();
+  else if (e.code === 'KeyO') toggleMap();
   else if (e.code === 'KeyP') saveShot();
   else if (e.code === 'KeyJ') {
     if ($('#journey').hidden) openJourney();
-    else $('#journey').hidden = true;
+    else {
+      $('#journey').hidden = true;
+      blurDialog($('#journey'));
+    }
   } else if (e.code === 'KeyG' && promptLeader && !promptLeader.np[4]) src.challenge(promptLeader.id, profile.badges(promptLeader.np[1]).length);
   else if (e.code === 'KeyR' && !e.repeat) swapNext();
   else if (e.code === 'KeyF') {
     input.follow = !input.follow;
     toast(input.follow ? 'Mouse steering ON' : 'WASD movement');
-  } else if (me?.pending && e.shiftKey && /^Digit[1-4]$/.test(e.code)) src.learn(+e.code.at(-1) - 1);
-  else if (me?.pending && (e.code === 'KeyX' || e.code === 'Escape')) src.learn(-1);
-  else if (me?.dead && e.code === 'Space') {
-    e.preventDefault();
-    $('#respawnBtn').click();
   }
 });
 

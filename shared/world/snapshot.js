@@ -1,6 +1,7 @@
 // WorldSnapshot: snapshot methods, mixed into World by sim.js.
 import { BUDGET, clamp } from './util.js';
 import { teamScores } from '../rules.js';
+import { clampBond } from '../friendship.js';
 
 /** @param {new (...args: any[]) => any} Base */
 export function WorldSnapshot(Base) {
@@ -38,13 +39,28 @@ export function WorldSnapshot(Base) {
           wx: p.wx?.t || null,
           ks: p.streak || 0,
           wt: p.wet > 0 ? 1 : 0,
-          cb: p.catching > 0 ? 1 : 0,
+          dl: p.duel ? { id: p.duel.id, t: Math.round(p.duel.t * 10) / 10 } : null,
+          pc: p.pc?.length || 0,
+          tr: p.tr || null,
+          bd: clampBond(p.bd ?? 0),
           np: p.npc ? [p.npc.kind === 'gym' ? 1 : 2, p.npc.region, p.npc.idx, p.dormant ? 1 : 0, p.cool > 0 ? 1 : 0, p.npc.stage || 0] : undefined,
-          pf: p.party?.length ? p.party.map(m => [m.form, m.shiny ? 1 : 0, m.fainted ? 1 : 0]) : undefined,
+          pf: p.party?.length ? p.party.map(m => [m.form, m.shiny ? 1 : 0, m.fainted ? 1 : 0, Array.isArray(m.hots) ? m.hots.length : 0, m.tr || null, clampBond(m.bd ?? 0)]) : undefined,
+          sup: { cd: Array.isArray(p.supCds) ? p.supCds.map(v => Math.round(Math.max(0, v) * 10) / 10) : [], t: Math.round(Math.max(0, p.supT ?? 0) * 10) / 10 },
+          hots: Array.isArray(p.hots) ? p.hots.map(h => ({ mv: h.mv, t: Math.round(Math.max(0, h.t) * 10) / 10, heal: Math.round(h.heal || 0) })) : [],
         });
       }
-      const pr = this.proj.map(b => ({ id: b.id, x: Math.round(b.x), y: Math.round(b.y), r: Math.round(b.r), t: b.t, mv: b.mv, a: +Math.atan2(b.vy, b.vx).toFixed(2), ball: b.ball || 0 }));
-      const z = this.zones.map(q => ({ id: q.id, x: q.x, y: q.y, r: q.r, t: q.ty, mv: q.mv }));
+      const pr = this.proj.map(b => ({
+        id: b.id,
+        x: Math.round(b.x),
+        y: Math.round(b.y),
+        r: Math.round(b.r),
+        t: b.t,
+        mv: b.mv,
+        a: +Math.atan2(b.vy, b.vx).toFixed(2),
+        ball: b.ball || 0,
+        sup: b.sup ? 1 : 0,
+      }));
+      const z = this.zones.map(q => ({ id: q.id, x: q.x, y: q.y, r: q.r, t: q.ty, mv: q.mv, env: q.env || null }));
       const zn = this.zone;
       const br = zn && {
         x: Math.round(zn.x),
@@ -97,7 +113,11 @@ export function WorldSnapshot(Base) {
         dmax: clamp(1 + Math.sqrt(p.kg) / 8 + p.r / 60, 1.2, 4.5),
         wx: p.wx && { t: p.wx.t, s: Number.isFinite(p.wx.time) ? Math.ceil(p.wx.time) : 0 },
         item: p.item,
-        balls: p.balls,
+        balls: p.balls ?? 0,
+        duel: p.duel ? { id: p.duel.id, t: Math.round(p.duel.t * 10) / 10 } : null,
+        pc: p.pc?.length || 0,
+        tr: p.tr || null,
+        bd: clampBond(p.bd ?? 0),
         streak: p.streak,
         swapCd: Math.max(0, +p.swapCd.toFixed(1)),
         place: p.place,
@@ -108,7 +128,21 @@ export function WorldSnapshot(Base) {
         biome: this.biomeAt(p.x, p.y),
         region: this.regionOf(p.x, p.y),
         town: p.town,
-        party: p.party.map(m => ({ sp: m.sp, form: m.form, lvl: m.lvl, hp: Math.ceil(m.hp), mh: m.mh, sh: m.shiny ? 1 : 0, fainted: m.fainted ? 1 : 0, item: m.item })),
+        party: p.party.map(m => ({
+          sp: m.sp,
+          form: m.form,
+          lvl: m.lvl,
+          hp: Math.ceil(m.hp),
+          mh: m.mh,
+          sh: m.shiny ? 1 : 0,
+          fainted: m.fainted ? 1 : 0,
+          item: m.item,
+          ht: Array.isArray(m.hots) ? m.hots.length : 0,
+          tr: m.tr || null,
+          bd: clampBond(m.bd ?? 0),
+        })),
+        sup: { cd: Array.isArray(p.supCds) ? p.supCds.map(v => Math.round(Math.max(0, v) * 10) / 10) : [], t: Math.round(Math.max(0, p.supT ?? 0) * 10) / 10 },
+        hots: Array.isArray(p.hots) ? p.hots.map(h => ({ mv: h.mv, t: Math.round(Math.max(0, h.t) * 10) / 10, heal: Math.round(h.heal || 0) })) : [],
       };
     }
   };

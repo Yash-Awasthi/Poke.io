@@ -62,11 +62,11 @@ Limits the server enforces on every connection:
 | Move | Your Pokémon steers toward the mouse in any direction. WASD/arrows override. `F` toggles mouse steering. |
 | Aim | Mouse. The foe nearest your cursor is soft-locked (red ring) and gets every attack. |
 | Moves | `1`-`4`, left click (move 1), right click (move 2), Space (move 3), `E` (move 4) |
-| Gamepad | Left stick moves (analog, 0.2 dead zone), right stick aims, A/B/X/Y fire moves 1-4, RT/LT fire moves 1-2, RB dodges, LB throws. Release the right stick and the aim falls back to the nearest foe. |
-| Touch | Drag anywhere to steer (a stick ring appears under your thumb). A quick tap picks the target nearest the tapped spot and locks the attacks on it; tap again to change targets. The four move buttons, DODGE and THROW work as buttons. Laid out for a 360×640 phone. |
+| Gamepad | Left stick moves (analog, 0.2 dead zone), right stick aims, A/B/X/Y fire moves 1-4, RT/LT fire moves 1-2, RB dodges, LB is the catch control (hold LB + attack starts a catch duel). Release the right stick and the aim falls back to the nearest foe. |
+| Touch | Drag anywhere to steer (a stick ring appears under your thumb). A quick tap picks the target nearest the tapped spot and locks the attacks on it; tap again to change targets. The four move buttons, DODGE and CATCH work as buttons. Laid out for a 360×640 phone. |
 | Dodge roll | `Q` (gamepad RB, or the DODGE button). Brief invulnerability. |
 | Stat upgrades | `5`-`0` = HP/Atk/Def/SpA/SpD/Spe, or click the panel |
-| Throw Poké Ball | `C` (gamepad LB) |
+| Catch duel | Hold `C` + attack (gamepad LB, or touch CATCH). `C` alone does nothing. |
 | Swap party Pokémon | `R`, or click a party slot |
 | World map | `O` |
 | Info | `I` or Tab shows stats, ability, size and evolutions |
@@ -90,6 +90,8 @@ On phones, drag anywhere to move and tap the move buttons. Aiming is automatic.
   - Shield
   - Weather aura
   - Self-buff
+  - Healing over time
+- **Movesets**: every Pokémon knows only moves that match its current form's type; dual types can mix both. An 18-type tutor teaches four or more damaging own-type moves by level 5 (power 80 or less), plus further moves up to level 40, so every Pokémon starts with a full four-move set. Evolution and temporary forms re-check the set against the new form's type.
 - **Stats**:
   - Every level gives 1 upgrade point (15 ranks per stat, +4% each).
   - Each spawn rolls random IVs and one of the 25 natures.
@@ -101,6 +103,13 @@ On phones, drag anywhere to move and tap the move buttons. Aiming is automatic.
 - **Cooldowns** scale with power and PP: Tackle is about 1 s, Hyper Beam about 3.5 s.
 - **Spawns**: bots and wild Pokémon start from stage-1 species. They match a human's level (±3) and evolution stage, and 1 in 25 is one stage up or down, never more.
 - **Fairness**: a single hit deals at most 35% of max HP. You get 3 s of spawn protection, and bots ignore much weaker trainers unless provoked.
+- **Healing over time**: the 16 healing moves (Recover, Life Dew, Heal Pulse and others) no longer heal instantly; each cast queues a heal-over-time that ticks every 0.5 s for 4 s and heals the bench too.
+- **Own-party AOE**: damaging burst and quake moves also hit your own benched partners for typed collateral at 15% scale; a partner reduced to 0 HP faints until it recovers.
+- See [`docs/SUSTAIN.md`](docs/SUSTAIN.md) for the healing-over-time and own-party AOE rules.
+- **Terrain reactions**: Electric moves conduct on water (1.25x damage and wet on a water tile, then arc to up to 2 nearby targets at half power); Fire moves leave a burning patch on grass, Route, Forest and Volcano (8% max HP per 0.5 s plus burn, no knockout credit); Ice moves freeze water and Snowfield into a patch that slows non-Ice types to 0.5x speed.
+- See [`docs/ENVIRONMENT.md`](docs/ENVIRONMENT.md) for the terrain reaction rules.
+- **Personalities**: every individual has one of six traits that change how it fights and moves. Timid moves 12% faster below half HP, and wilds and bots below 35% HP flee. Aggressive deals 8% more damage, and aggressive bots and boss wilds spot foes 15% farther and hunt the weakest foe in reach. Curious picks up orbs from 25% farther, and wandering wilds and bots head for orbs within 400 px. Protective takes 8% less damage. Bold adds 1 crit stage at or above half HP. Calm makes bots and boss wilds spot foes 25% closer.
+- See [`docs/PERSONALITIES.md`](docs/PERSONALITIES.md) for the personality trait rules.
 
 ## World and progression
 
@@ -117,8 +126,11 @@ On phones, drag anywhere to move and tap the move buttons. Aiming is automatic.
   - Wild Pokémon are natives of their region and biome, including regional forms in Alola, Galar and Paldea. Legendary raid bosses reward everyone who fought them.
 - **Foraging:** running through grass, surfing, or bumping into trees can drop berries and Rare Candy, or ambush you with a low-level wild Pokémon.
 - **Catching:**
-  - Throw balls at wild Pokémon, or at other trainers' Pokémon (you get a copy; they keep theirs). The target needs at least 5% HP.
-  - Your party of 3 trails behind you and fires support shots. Swapping is instant, and a teammate steps in when your active Pokémon faints.
+  - Hold `C` and attack a nearby wild Pokémon to start a 1v1 duel; `C` alone does nothing. No other Pokémon can interrupt it. Defeat the target in the duel to catch it.
+  - Caught Pokémon join your party if there is room, otherwise they go to the PC (30 slots). Benched party members trail behind you and occasionally add an assist attack of their own type when they can supplement your active Pokémon.
+  - See [`docs/PARTNER_ASSIST.md`](docs/PARTNER_ASSIST.md) for the partner assist rules.
+  - Swapping is instant, and a healthy teammate steps in when your active Pokémon faints; without one, your trainer dies.
+  - See [`docs/CATCH_DUEL.md`](docs/CATCH_DUEL.md) for the full duel rules.
 - **Profile:**
   - You start with 29 starters. Catching a Pokémon unlocks its line.
   - More catches of a line raise its mastery, which means stronger starting moves. 10 catches unlock its shiny.
@@ -144,7 +156,7 @@ On phones, drag anywhere to move and tap the move buttons. Aiming is automatic.
 - **Day/night:** a 6-minute day. Nights are dark with light around Pokémon and towns, Ghost and Dark moves get 1.2x, and more Ghost and Dark types spawn.
 - **Regional weather:** rain, harsh sun, sandstorm, snow and fog. Each changes per region every 1-2.5 minutes, boosts matching types, and has on-screen effects.
 - **Cries:** real Pokémon cries (`npm run fetch` downloads them) on spawn, swap, evolution and catch.
-- **Quests:** 3 rotating objectives that pay out Poké Balls, Rare Candy, held items or EXP.
+- **Quests:** 3 rotating objectives that pay out Rare Candy, held items or bonus EXP.
 - **Area signs:** FireRed-style popups for each region, town and biome.
 - **Title screen:** a live world with bots fighting behind the menu.
 - **Pause and options:** `Esc` pauses offline play. You can set music and SFX volume, particle quality, screen shake and name tags.

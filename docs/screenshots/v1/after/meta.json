@@ -1,0 +1,3134 @@
+{
+  "tool": "shots.mjs",
+  "version": 3,
+  "seed": 2106302080,
+  "seedB": 935129797,
+  "starter": "popplio",
+  "starterName": "Popplio",
+  "frames": {
+    "start": 64,
+    "game": 200
+  },
+  "gameFrames": 200,
+  "virtualStepMs": 15.625,
+  "preClickFrames": 16,
+  "repeat": 2,
+  "font": {
+    "family": "Press Start 2P",
+    "loaded": true,
+    "fallback": false
+  },
+  "capturedAt": "2026-12-18T17:08:51.289Z",
+  "chrome": {
+    "bin": "C:/Users/Yash/AppData/Local/ms-playwright/chromium-1255/chrome-win64/chrome.exe",
+    "version": "Chrome/159.0.8154.6"
+  },
+  "node": "v26.8.1",
+  "protocol": {
+    "rngSeed": 28972,
+    "seedB": 33966,
+    "settleFrames": 8,
+    "settlePasses": 4,
+    "castAfter": 4,
+    "quiescentMs": 250,
+    "expectedWhereA": "Alola · Route",
+    "expectedWhereB": "Alola · Volcano"
+  },
+  "shots": [
+    {
+      "name": "start.png",
+      "tier": "required",
+      "width": 1280,
+      "height": 800,
+      "dpr": 1,
+      "mobile": false,
+      "touch": false,
+      "frames": 0,
+      "vcFrame": 64,
+      "nowMs": 1000,
+      "playableMs": null,
+      "sprites": 0,
+      "starter": "popplio",
+      "seed": null,
+      "rngSeed": 28972,
+      "virtualStepMs": 15.625,
+      "bytes": 392431,
+      "sha256": "c865ac77964376523ae23549d09866a178ca90b1c1a4ba072ca9b1bc0569c3ee",
+      "colourType": 2,
+      "bitDepth": 8,
+      "exactColours": 4795,
+      "distinctIdatBytes": 256,
+      "font": {
+        "family": "Press Start 2P",
+        "loaded": true,
+        "fallback": false
+      },
+      "media": {
+        "reducedMotion": false,
+        "pointerCoarse": false,
+        "hoverNone": false
+      },
+      "viewport": {
+        "innerWidth": 1280,
+        "innerHeight": 800,
+        "dpr": 1
+      },
+      "chosen": "Popplio",
+      "where": null,
+      "overflow": {
+        "docScrollWidth": 1280,
+        "docClientWidth": 1280,
+        "docScrollHeight": 800,
+        "docClientHeight": 800
+      },
+      "hud": {
+        "menuExists": true,
+        "menuHidden": false,
+        "menuScrollTop": 0,
+        "hudExists": true,
+        "hudHidden": true,
+        "deathExists": true,
+        "deathHidden": true,
+        "settingsExists": true,
+        "settingsHidden": true
+      },
+      "state": {
+        "menuVisible": true,
+        "menuHidden": false,
+        "menuScrollTop": 0,
+        "hudExists": true,
+        "hudHidden": true,
+        "hudVisible": false,
+        "deathExists": true,
+        "deathHidden": true,
+        "settingsExists": true,
+        "settingsHidden": true,
+        "settingsOpen": false,
+        "meName": null,
+        "profileBox": "Pokédex 0 seen · 0 caught · best Lv0 · 0 KOs · 0 BR wins · 0 raids",
+        "chosen": "Popplio",
+        "chosenMatched": true,
+        "where": null,
+        "whereExpected": null,
+        "moves": {
+          "count": 4,
+          "slot1Text": "",
+          "slot1Ty": null,
+          "kind": null,
+          "beam": false,
+          "cdHeights": [
+            null,
+            null,
+            null,
+            null
+          ]
+        },
+        "hovered": null,
+        "activeElement": "body",
+        "reducedMotion": false,
+        "pointerCoarse": false,
+        "hoverNone": false,
+        "datasetMotion": "full",
+        "motionProbe": false,
+        "settingsValues": null,
+        "battle": null,
+        "settlePasses": 0,
+        "pageErrorCount": 0
+      },
+      "network": {
+        "requests": 626,
+        "bad": [],
+        "failures": [],
+        "warnings": [
+          {
+            "url": "http://127.0.0.1:58484/favicon.ico",
+            "why": "HTTP 404"
+          }
+        ]
+      },
+      "warnings": [
+        "/favicon.ico HTTP 404"
+      ],
+      "dom": {
+        "contrast": [
+          {
+            "selector": "#menu .panel .btn.primary",
+            "text": "Free-for-all offline vs bots",
+            "fg": "rgb(255, 253, 246)",
+            "bg": "rgba(196, 48, 47, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#menu .panel .btn.primary",
+            "text": "Battle Royale offline · last one standin",
+            "fg": "rgb(255, 253, 246)",
+            "bg": "rgba(120, 56, 200, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#brBtn",
+            "text": "Battle Royale offline · last one standin",
+            "fg": "rgb(255, 253, 246)",
+            "bg": "rgba(120, 56, 200, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lanBtn",
+            "text": "LAN Battle join this server",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#watchBtn",
+            "text": "Watch spectate the LAN game",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#dailyBtn",
+            "text": "Daily challenge same seed for everyone t",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#teamBtn",
+            "text": "Team battle two sides, friendly fire off",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#menu .hint",
+            "text": "Start with the 27 regional starters plus",
+            "fg": "rgb(74, 65, 89)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#menu .hint",
+            "text": "Move: mouse / WASD / gamepad / touch · A",
+            "fg": "rgb(74, 65, 89)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#menu .pickTop .chosen",
+            "text": "Popplio",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 700
+          },
+          {
+            "selector": "#menu .pickTop .btn",
+            "text": "Random",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#profileBox",
+            "text": "Pokédex 0 seen · 0 caught · best Lv0 · 0",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          }
+        ]
+      }
+    },
+    {
+      "name": "start-360.png",
+      "tier": "required",
+      "width": 360,
+      "height": 640,
+      "dpr": 1,
+      "mobile": true,
+      "touch": true,
+      "frames": 0,
+      "vcFrame": 64,
+      "nowMs": 1000,
+      "playableMs": null,
+      "sprites": 0,
+      "starter": "popplio",
+      "seed": null,
+      "rngSeed": 28972,
+      "virtualStepMs": 15.625,
+      "bytes": 61620,
+      "sha256": "793bd599056d480d56c70fa90d5c84a005b0c64e3c7c997eb4ab61315ab9d81b",
+      "colourType": 2,
+      "bitDepth": 8,
+      "exactColours": 2777,
+      "distinctIdatBytes": 256,
+      "font": {
+        "family": "Press Start 2P",
+        "loaded": true,
+        "fallback": false
+      },
+      "media": {
+        "reducedMotion": false,
+        "pointerCoarse": true,
+        "hoverNone": true
+      },
+      "viewport": {
+        "innerWidth": 360,
+        "innerHeight": 640,
+        "dpr": 1
+      },
+      "chosen": "Popplio",
+      "where": null,
+      "overflow": {
+        "docScrollWidth": 360,
+        "docClientWidth": 360,
+        "docScrollHeight": 640,
+        "docClientHeight": 640
+      },
+      "hud": {
+        "menuExists": true,
+        "menuHidden": false,
+        "menuScrollTop": 0,
+        "hudExists": true,
+        "hudHidden": true,
+        "deathExists": true,
+        "deathHidden": true,
+        "settingsExists": true,
+        "settingsHidden": true
+      },
+      "state": {
+        "menuVisible": true,
+        "menuHidden": false,
+        "menuScrollTop": 0,
+        "hudExists": true,
+        "hudHidden": true,
+        "hudVisible": false,
+        "deathExists": true,
+        "deathHidden": true,
+        "settingsExists": true,
+        "settingsHidden": true,
+        "settingsOpen": false,
+        "meName": null,
+        "profileBox": "Pokédex 0 seen · 0 caught · best Lv0 · 0 KOs · 0 BR wins · 0 raids",
+        "chosen": "Popplio",
+        "chosenMatched": true,
+        "where": null,
+        "whereExpected": null,
+        "moves": {
+          "count": 4,
+          "slot1Text": "",
+          "slot1Ty": null,
+          "kind": null,
+          "beam": false,
+          "cdHeights": [
+            null,
+            null,
+            null,
+            null
+          ]
+        },
+        "hovered": null,
+        "activeElement": "body",
+        "reducedMotion": false,
+        "pointerCoarse": true,
+        "hoverNone": true,
+        "datasetMotion": "full",
+        "motionProbe": false,
+        "settingsValues": null,
+        "battle": null,
+        "settlePasses": 0,
+        "pageErrorCount": 0
+      },
+      "network": {
+        "requests": 625,
+        "bad": [],
+        "failures": [],
+        "warnings": []
+      },
+      "warnings": [],
+      "dom": {
+        "contrast": [
+          {
+            "selector": "#menu .panel .btn.primary",
+            "text": "Free-for-all offline vs bots",
+            "fg": "rgb(255, 253, 246)",
+            "bg": "rgba(196, 48, 47, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#menu .panel .btn.primary",
+            "text": "Battle Royale offline · last one standin",
+            "fg": "rgb(255, 253, 246)",
+            "bg": "rgba(120, 56, 200, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#brBtn",
+            "text": "Battle Royale offline · last one standin",
+            "fg": "rgb(255, 253, 246)",
+            "bg": "rgba(120, 56, 200, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lanBtn",
+            "text": "LAN Battle join this server",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#watchBtn",
+            "text": "Watch spectate the LAN game",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#dailyBtn",
+            "text": "Daily challenge same seed for everyone t",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#teamBtn",
+            "text": "Team battle two sides, friendly fire off",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#menu .hint",
+            "text": "Start with the 27 regional starters plus",
+            "fg": "rgb(74, 65, 89)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#menu .hint",
+            "text": "Move: mouse / WASD / gamepad / touch · A",
+            "fg": "rgb(74, 65, 89)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#menu .pickTop .chosen",
+            "text": "Popplio",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 700
+          },
+          {
+            "selector": "#menu .pickTop .btn",
+            "text": "Random",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#profileBox",
+            "text": "Pokédex 0 seen · 0 caught · best Lv0 · 0",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          }
+        ]
+      }
+    },
+    {
+      "name": "game.png",
+      "tier": "required",
+      "width": 1280,
+      "height": 800,
+      "dpr": 1,
+      "mobile": false,
+      "touch": false,
+      "frames": 200,
+      "vcFrame": 216,
+      "nowMs": 3375,
+      "playableMs": 2507,
+      "sprites": 45,
+      "starter": "popplio",
+      "seed": 2106302080,
+      "rngSeed": 28972,
+      "virtualStepMs": 15.625,
+      "bytes": 166453,
+      "sha256": "9345f7378e8f99214178665c01c6afed30b44e2a1e2e2953d203b66dd337f256",
+      "colourType": 2,
+      "bitDepth": 8,
+      "exactColours": 8890,
+      "distinctIdatBytes": 256,
+      "font": {
+        "family": "Press Start 2P",
+        "loaded": true,
+        "fallback": false
+      },
+      "media": {
+        "reducedMotion": false,
+        "pointerCoarse": false,
+        "hoverNone": false
+      },
+      "viewport": {
+        "innerWidth": 1280,
+        "innerHeight": 800,
+        "dpr": 1
+      },
+      "chosen": "Popplio",
+      "where": "Alola · Route",
+      "overflow": {
+        "docScrollWidth": 1280,
+        "docClientWidth": 1280,
+        "docScrollHeight": 800,
+        "docClientHeight": 800
+      },
+      "hud": {
+        "menuExists": true,
+        "menuHidden": true,
+        "menuScrollTop": 0,
+        "hudExists": true,
+        "hudHidden": false,
+        "deathExists": true,
+        "deathHidden": true,
+        "settingsExists": true,
+        "settingsHidden": true
+      },
+      "state": {
+        "menuVisible": false,
+        "menuHidden": true,
+        "menuScrollTop": 0,
+        "hudExists": true,
+        "hudHidden": false,
+        "hudVisible": true,
+        "deathExists": true,
+        "deathHidden": true,
+        "settingsExists": true,
+        "settingsHidden": true,
+        "settingsOpen": false,
+        "meName": "Popplio",
+        "profileBox": "Pokédex 0 seen · 0 caught · best Lv0 · 0 KOs · 0 BR wins · 0 raids",
+        "chosen": "Popplio",
+        "chosenMatched": true,
+        "where": "Alola · Route",
+        "whereExpected": true,
+        "moves": {
+          "count": 4,
+          "slot1Text": "1Water GunBEAM · water 40",
+          "slot1Ty": "BEAM · water 40",
+          "kind": "BEAM",
+          "beam": true,
+          "cdHeights": [
+            "0%",
+            "0%",
+            "0%",
+            null
+          ]
+        },
+        "hovered": null,
+        "activeElement": "body",
+        "reducedMotion": false,
+        "pointerCoarse": false,
+        "hoverNone": false,
+        "datasetMotion": "full",
+        "motionProbe": false,
+        "settingsValues": null,
+        "battle": null,
+        "settlePasses": 0,
+        "pageErrorCount": 0,
+        "whereMatchesScan": true
+      },
+      "network": {
+        "requests": 630,
+        "bad": [],
+        "failures": [],
+        "warnings": []
+      },
+      "warnings": [],
+      "dom": {
+        "contrast": [
+          {
+            "selector": "#meName",
+            "text": "Popplio",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#meLv",
+            "text": "Lv5",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#hpText",
+            "text": "21/21",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#me .abl",
+            "text": "Ability: Torrent",
+            "fg": "rgb(74, 65, 89)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#me .abl",
+            "text": "Alola · Route",
+            "fg": "rgb(48, 96, 176)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#meStatus",
+            "text": "",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#me #where",
+            "text": "Alola · Route",
+            "fg": "rgb(48, 96, 176)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#me .bag .btn",
+            "text": "◓ BALL ×3 (C)",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": ".move",
+            "text": "1 Water Gun BEAM · WATER 40",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(210, 220, 244, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": ".move",
+            "text": "2 Pound MELEE · NORMAL 40",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(229, 228, 208, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": ".move",
+            "text": "3 Growl BURST · NORMAL",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(229, 228, 208, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": ".move",
+            "text": "4 —",
+            "fg": "rgb(90, 81, 104)",
+            "bg": "rgba(231, 220, 192, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": ".move",
+            "text": "Q DODGE ROLL",
+            "fg": "rgb(255, 253, 246)",
+            "bg": "rgba(86, 94, 122, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb h3",
+            "text": "Leaderboard",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 16,
+            "fontWeight": 700
+          },
+          {
+            "selector": "#lb li",
+            "text": "Cooltrainer Mary · Seviper Lv22",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Fisherman Ned · Goldeen Lv11",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Tamer Phil · Scraggy Lv9",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Engineer Baily · Magikarp Lv7",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Bird Keeper Sebastian · Phantump Lv7",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Swimmer Luis · Brute Bonnet Lv7",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Rival Blue · Magikarp Lv7",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Hiker Marcos · Buzzwole Lv7",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Super Nerd Jovan · Magikarp Lv6",
+            "fg": "rgb(106, 96, 120)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Sailor Edmond · Piplup Lv6",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#myRank",
+            "text": "You: #13",
+            "fg": "rgb(74, 65, 89)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#tools button",
+            "text": "SOUND ON",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#tools button",
+            "text": "INFO (I)",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#tools button",
+            "text": "MAP (O)",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#tools button",
+            "text": "JOURNEY (J)",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#tools button",
+            "text": "PHOTO (P)",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#tools button",
+            "text": "OPTIONS (Esc)",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#dodgeBtn",
+            "text": "Q DODGE ROLL",
+            "fg": "rgb(255, 253, 246)",
+            "bg": "rgba(86, 94, 122, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          }
+        ]
+      }
+    },
+    {
+      "name": "game-360.png",
+      "tier": "required",
+      "width": 360,
+      "height": 640,
+      "dpr": 1,
+      "mobile": true,
+      "touch": true,
+      "frames": 200,
+      "vcFrame": 216,
+      "nowMs": 3375,
+      "playableMs": 2590,
+      "sprites": 44,
+      "starter": "popplio",
+      "seed": 2106302080,
+      "rngSeed": 28972,
+      "virtualStepMs": 15.625,
+      "bytes": 56579,
+      "sha256": "7b2cbafc7156300ef45bc3c7c090880e992d97adce600a71c8debd286ce87876",
+      "colourType": 2,
+      "bitDepth": 8,
+      "exactColours": 4229,
+      "distinctIdatBytes": 256,
+      "font": {
+        "family": "Press Start 2P",
+        "loaded": true,
+        "fallback": false
+      },
+      "media": {
+        "reducedMotion": false,
+        "pointerCoarse": true,
+        "hoverNone": true
+      },
+      "viewport": {
+        "innerWidth": 360,
+        "innerHeight": 640,
+        "dpr": 1
+      },
+      "chosen": "Popplio",
+      "where": "Alola · Route",
+      "overflow": {
+        "docScrollWidth": 360,
+        "docClientWidth": 360,
+        "docScrollHeight": 640,
+        "docClientHeight": 640
+      },
+      "hud": {
+        "menuExists": true,
+        "menuHidden": true,
+        "menuScrollTop": 0,
+        "hudExists": true,
+        "hudHidden": false,
+        "deathExists": true,
+        "deathHidden": true,
+        "settingsExists": true,
+        "settingsHidden": true
+      },
+      "state": {
+        "menuVisible": false,
+        "menuHidden": true,
+        "menuScrollTop": 0,
+        "hudExists": true,
+        "hudHidden": false,
+        "hudVisible": true,
+        "deathExists": true,
+        "deathHidden": true,
+        "settingsExists": true,
+        "settingsHidden": true,
+        "settingsOpen": false,
+        "meName": "Popplio",
+        "profileBox": "Pokédex 0 seen · 0 caught · best Lv0 · 0 KOs · 0 BR wins · 0 raids",
+        "chosen": "Popplio",
+        "chosenMatched": true,
+        "where": "Alola · Route",
+        "whereExpected": true,
+        "moves": {
+          "count": 4,
+          "slot1Text": "1Water GunBEAM · water 40",
+          "slot1Ty": "BEAM · water 40",
+          "kind": "BEAM",
+          "beam": true,
+          "cdHeights": [
+            "0%",
+            "0%",
+            "0%",
+            null
+          ]
+        },
+        "hovered": null,
+        "activeElement": "body",
+        "reducedMotion": false,
+        "pointerCoarse": true,
+        "hoverNone": true,
+        "datasetMotion": "full",
+        "motionProbe": false,
+        "settingsValues": null,
+        "battle": null,
+        "settlePasses": 0,
+        "pageErrorCount": 0,
+        "whereMatchesScan": true
+      },
+      "network": {
+        "requests": 630,
+        "bad": [],
+        "failures": [],
+        "warnings": []
+      },
+      "warnings": [],
+      "dom": {
+        "contrast": [
+          {
+            "selector": "#meName",
+            "text": "Popplio",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#meLv",
+            "text": "Lv5",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#hpText",
+            "text": "21/21",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#me .abl",
+            "text": "Ability: Torrent",
+            "fg": "rgb(74, 65, 89)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#me .abl",
+            "text": "Alola · Route",
+            "fg": "rgb(48, 96, 176)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#meStatus",
+            "text": "",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#me #where",
+            "text": "Alola · Route",
+            "fg": "rgb(48, 96, 176)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#me .bag .btn",
+            "text": "◓ BALL ×3 (C)",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": ".move",
+            "text": "1 Water Gun BEAM · WATER 40",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(210, 220, 244, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": ".move",
+            "text": "2 Pound MELEE · NORMAL 40",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(229, 228, 208, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": ".move",
+            "text": "3 Growl BURST · NORMAL",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(229, 228, 208, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": ".move",
+            "text": "4 —",
+            "fg": "rgb(90, 81, 104)",
+            "bg": "rgba(231, 220, 192, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": ".move",
+            "text": "Q DODGE ROLL",
+            "fg": "rgb(255, 253, 246)",
+            "bg": "rgba(86, 94, 122, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb h3",
+            "text": "Leaderboard",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 700
+          },
+          {
+            "selector": "#lb li",
+            "text": "Cooltrainer Mary · Seviper Lv22",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Fisherman Ned · Goldeen Lv11",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Tamer Phil · Scraggy Lv9",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Engineer Baily · Magikarp Lv7",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Bird Keeper Sebastian · Phantump Lv7",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#myRank",
+            "text": "You: #13",
+            "fg": "rgb(74, 65, 89)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#tools button",
+            "text": "SOUND ON",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#tools button",
+            "text": "INFO",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#tools button",
+            "text": "MAP",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#tools button",
+            "text": "JOURNEY",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#tools button",
+            "text": "PHOTO",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#tools button",
+            "text": "OPTIONS",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#dodgeBtn",
+            "text": "Q DODGE ROLL",
+            "fg": "rgb(255, 253, 246)",
+            "bg": "rgba(86, 94, 122, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          }
+        ]
+      }
+    },
+    {
+      "name": "battle.png",
+      "tier": "required",
+      "width": 1280,
+      "height": 800,
+      "dpr": 1,
+      "mobile": false,
+      "touch": false,
+      "frames": 205,
+      "vcFrame": 221,
+      "nowMs": 3453.125,
+      "playableMs": 2721,
+      "sprites": 46,
+      "starter": "popplio",
+      "seed": 2106302080,
+      "rngSeed": 28972,
+      "virtualStepMs": 15.625,
+      "bytes": 168313,
+      "sha256": "43143a6f732cdf1dbafeee8fcd6a014c5475e2d8e3ba2193d665e105eeb60de4",
+      "colourType": 2,
+      "bitDepth": 8,
+      "exactColours": 9161,
+      "distinctIdatBytes": 256,
+      "font": {
+        "family": "Press Start 2P",
+        "loaded": true,
+        "fallback": false
+      },
+      "media": {
+        "reducedMotion": false,
+        "pointerCoarse": false,
+        "hoverNone": false
+      },
+      "viewport": {
+        "innerWidth": 1280,
+        "innerHeight": 800,
+        "dpr": 1
+      },
+      "chosen": "Popplio",
+      "where": "Alola · Route",
+      "overflow": {
+        "docScrollWidth": 1280,
+        "docClientWidth": 1280,
+        "docScrollHeight": 800,
+        "docClientHeight": 800
+      },
+      "hud": {
+        "menuExists": true,
+        "menuHidden": true,
+        "menuScrollTop": 0,
+        "hudExists": true,
+        "hudHidden": false,
+        "deathExists": true,
+        "deathHidden": true,
+        "settingsExists": true,
+        "settingsHidden": true
+      },
+      "state": {
+        "menuVisible": false,
+        "menuHidden": true,
+        "menuScrollTop": 0,
+        "hudExists": true,
+        "hudHidden": false,
+        "hudVisible": true,
+        "deathExists": true,
+        "deathHidden": true,
+        "settingsExists": true,
+        "settingsHidden": true,
+        "settingsOpen": false,
+        "meName": "Popplio",
+        "profileBox": "Pokédex 0 seen · 0 caught · best Lv0 · 0 KOs · 0 BR wins · 0 raids",
+        "chosen": "Popplio",
+        "chosenMatched": true,
+        "where": "Alola · Route",
+        "whereExpected": true,
+        "moves": {
+          "count": 4,
+          "slot1Text": "1Water GunBEAM · water 40",
+          "slot1Ty": "BEAM · water 40",
+          "kind": "BEAM",
+          "beam": true,
+          "cdHeights": [
+            "94.0728%",
+            "0%",
+            "0%",
+            null
+          ]
+        },
+        "hovered": null,
+        "activeElement": "body",
+        "reducedMotion": false,
+        "pointerCoarse": false,
+        "hoverNone": false,
+        "datasetMotion": "full",
+        "motionProbe": false,
+        "settingsValues": null,
+        "battle": {
+          "aim": {
+            "x": 720,
+            "y": 280,
+            "source": "fallback-centre-offset",
+            "box": {
+              "x0": 440,
+              "x1": 840,
+              "y0": 250,
+              "y1": 550
+            }
+          },
+          "castFrame": 201,
+          "castObserved": true,
+          "detectedBy": "cd+fx",
+          "framesAdvanced": 1,
+          "framesAtCapture": 205,
+          "cdHeight": 94.0728,
+          "cdInline": "94.0728%",
+          "fxBefore": 110,
+          "fxAfter": 118,
+          "slot1Label": "BEAM · water 40",
+          "kind": "BEAM",
+          "beam": true
+        },
+        "settlePasses": 0,
+        "pageErrorCount": 0,
+        "whereMatchesScan": true
+      },
+      "network": {
+        "requests": 631,
+        "bad": [],
+        "failures": [],
+        "warnings": []
+      },
+      "warnings": [],
+      "dom": {
+        "contrast": [
+          {
+            "selector": "#meName",
+            "text": "Popplio",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#meLv",
+            "text": "Lv5",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#hpText",
+            "text": "21/21",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#me .abl",
+            "text": "Ability: Torrent",
+            "fg": "rgb(74, 65, 89)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#me .abl",
+            "text": "Alola · Route",
+            "fg": "rgb(48, 96, 176)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#meStatus",
+            "text": "",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#me #where",
+            "text": "Alola · Route",
+            "fg": "rgb(48, 96, 176)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#me .bag .btn",
+            "text": "◓ BALL ×3 (C)",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": ".move",
+            "text": "1 Water Gun BEAM · WATER 40",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(210, 220, 244, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": ".move",
+            "text": "2 Pound MELEE · NORMAL 40",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(229, 228, 208, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": ".move",
+            "text": "3 Growl BURST · NORMAL",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(229, 228, 208, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": ".move",
+            "text": "4 —",
+            "fg": "rgb(90, 81, 104)",
+            "bg": "rgba(231, 220, 192, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": ".move",
+            "text": "Q DODGE ROLL",
+            "fg": "rgb(255, 253, 246)",
+            "bg": "rgba(86, 94, 122, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb h3",
+            "text": "Leaderboard",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 16,
+            "fontWeight": 700
+          },
+          {
+            "selector": "#lb li",
+            "text": "Cooltrainer Mary · Seviper Lv22",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Fisherman Ned · Goldeen Lv11",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Tamer Phil · Scraggy Lv9",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Engineer Baily · Magikarp Lv7",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Bird Keeper Sebastian · Phantump Lv7",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Swimmer Luis · Brute Bonnet Lv7",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Rival Blue · Magikarp Lv7",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Hiker Marcos · Buzzwole Lv7",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Super Nerd Jovan · Magikarp Lv6",
+            "fg": "rgb(106, 96, 120)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Sailor Edmond · Piplup Lv6",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#myRank",
+            "text": "You: #13",
+            "fg": "rgb(74, 65, 89)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#tools button",
+            "text": "SOUND ON",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#tools button",
+            "text": "INFO (I)",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#tools button",
+            "text": "MAP (O)",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#tools button",
+            "text": "JOURNEY (J)",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#tools button",
+            "text": "PHOTO (P)",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#tools button",
+            "text": "OPTIONS (Esc)",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#dodgeBtn",
+            "text": "Q DODGE ROLL",
+            "fg": "rgb(255, 253, 246)",
+            "bg": "rgba(86, 94, 122, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          }
+        ]
+      }
+    },
+    {
+      "name": "biome.png",
+      "tier": "recommended",
+      "width": 1280,
+      "height": 800,
+      "dpr": 1,
+      "mobile": false,
+      "touch": false,
+      "frames": 200,
+      "vcFrame": 216,
+      "nowMs": 3375,
+      "playableMs": 2866,
+      "sprites": 42,
+      "starter": "popplio",
+      "seed": 935129797,
+      "rngSeed": 33966,
+      "virtualStepMs": 15.625,
+      "bytes": 169264,
+      "sha256": "fec3227621c222d6cd68f7f0aaf7bc131aec32b1cff50a01315276b168a4ff33",
+      "colourType": 2,
+      "bitDepth": 8,
+      "exactColours": 6405,
+      "distinctIdatBytes": 256,
+      "font": {
+        "family": "Press Start 2P",
+        "loaded": true,
+        "fallback": false
+      },
+      "media": {
+        "reducedMotion": false,
+        "pointerCoarse": false,
+        "hoverNone": false
+      },
+      "viewport": {
+        "innerWidth": 1280,
+        "innerHeight": 800,
+        "dpr": 1
+      },
+      "chosen": "Popplio",
+      "where": "Alola · Volcano",
+      "overflow": {
+        "docScrollWidth": 1280,
+        "docClientWidth": 1280,
+        "docScrollHeight": 800,
+        "docClientHeight": 800
+      },
+      "hud": {
+        "menuExists": true,
+        "menuHidden": true,
+        "menuScrollTop": 0,
+        "hudExists": true,
+        "hudHidden": false,
+        "deathExists": true,
+        "deathHidden": true,
+        "settingsExists": true,
+        "settingsHidden": true
+      },
+      "state": {
+        "menuVisible": false,
+        "menuHidden": true,
+        "menuScrollTop": 0,
+        "hudExists": true,
+        "hudHidden": false,
+        "hudVisible": true,
+        "deathExists": true,
+        "deathHidden": true,
+        "settingsExists": true,
+        "settingsHidden": true,
+        "settingsOpen": false,
+        "meName": "Popplio",
+        "profileBox": "Pokédex 0 seen · 0 caught · best Lv0 · 0 KOs · 0 BR wins · 0 raids",
+        "chosen": "Popplio",
+        "chosenMatched": true,
+        "where": "Alola · Volcano",
+        "whereExpected": true,
+        "moves": {
+          "count": 4,
+          "slot1Text": "1Water GunBEAM · water 40",
+          "slot1Ty": "BEAM · water 40",
+          "kind": "BEAM",
+          "beam": true,
+          "cdHeights": [
+            "0%",
+            "0%",
+            "0%",
+            null
+          ]
+        },
+        "hovered": null,
+        "activeElement": "body",
+        "reducedMotion": false,
+        "pointerCoarse": false,
+        "hoverNone": false,
+        "datasetMotion": "full",
+        "motionProbe": false,
+        "settingsValues": null,
+        "battle": null,
+        "settlePasses": 0,
+        "pageErrorCount": 0,
+        "whereMatchesScan": true
+      },
+      "network": {
+        "requests": 630,
+        "bad": [],
+        "failures": [],
+        "warnings": []
+      },
+      "warnings": [],
+      "dom": {
+        "contrast": [
+          {
+            "selector": "#meName",
+            "text": "Popplio",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#meLv",
+            "text": "Lv5",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#hpText",
+            "text": "21/21",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#me .abl",
+            "text": "Ability: Torrent",
+            "fg": "rgb(74, 65, 89)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#me .abl",
+            "text": "Alola · Volcano",
+            "fg": "rgb(48, 96, 176)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#meStatus",
+            "text": "",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#me #where",
+            "text": "Alola · Volcano",
+            "fg": "rgb(48, 96, 176)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#me .bag .btn",
+            "text": "◓ BALL ×3 (C)",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": ".move",
+            "text": "1 Water Gun BEAM · WATER 40",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(210, 220, 244, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": ".move",
+            "text": "2 Pound MELEE · NORMAL 40",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(229, 228, 208, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": ".move",
+            "text": "3 Growl BURST · NORMAL",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(229, 228, 208, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": ".move",
+            "text": "4 —",
+            "fg": "rgb(90, 81, 104)",
+            "bg": "rgba(231, 220, 192, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": ".move",
+            "text": "Q DODGE ROLL",
+            "fg": "rgb(255, 253, 246)",
+            "bg": "rgba(86, 94, 122, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb h3",
+            "text": "Leaderboard",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 16,
+            "fontWeight": 700
+          },
+          {
+            "selector": "#lb li",
+            "text": "Engineer Baily · Mantyke Lv13",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Bug Catcher Rick · Pidgey Lv15",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Cooltrainer Mary · Bombirdier Lv12",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Rocket Grunt · Ferroseed Lv12",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Hiker Marcos · Happiny Lv12",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Biker Jaren · Roaring Moon Lv7",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Lass Janice · Cramorant Lv7",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Ace Trainer Lola · Tentacool Lv7",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Fisherman Ned · Goomy Lv7",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Psychic Tyron · Glameow Lv8",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#myRank",
+            "text": "You: #16",
+            "fg": "rgb(74, 65, 89)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#tools button",
+            "text": "SOUND ON",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#tools button",
+            "text": "INFO (I)",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#tools button",
+            "text": "MAP (O)",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#tools button",
+            "text": "JOURNEY (J)",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#tools button",
+            "text": "PHOTO (P)",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#tools button",
+            "text": "OPTIONS (Esc)",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#dodgeBtn",
+            "text": "Q DODGE ROLL",
+            "fg": "rgb(255, 253, 246)",
+            "bg": "rgba(86, 94, 122, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          }
+        ]
+      }
+    },
+    {
+      "name": "settings.png",
+      "tier": "required",
+      "width": 1280,
+      "height": 800,
+      "dpr": 1,
+      "mobile": false,
+      "touch": false,
+      "frames": 202,
+      "vcFrame": 218,
+      "nowMs": 3406.25,
+      "playableMs": 2785,
+      "sprites": 45,
+      "starter": "popplio",
+      "seed": 2106302080,
+      "rngSeed": 28972,
+      "virtualStepMs": 15.625,
+      "bytes": 124206,
+      "sha256": "0931714aa7a84951cd616f2fa265fff2b2468d6cdc60d94c30ed2f0c792f4e3d",
+      "colourType": 2,
+      "bitDepth": 8,
+      "exactColours": 3826,
+      "distinctIdatBytes": 256,
+      "font": {
+        "family": "Press Start 2P",
+        "loaded": true,
+        "fallback": false
+      },
+      "media": {
+        "reducedMotion": false,
+        "pointerCoarse": false,
+        "hoverNone": false
+      },
+      "viewport": {
+        "innerWidth": 1280,
+        "innerHeight": 800,
+        "dpr": 1
+      },
+      "chosen": "Popplio",
+      "where": "Alola · Route",
+      "overflow": {
+        "docScrollWidth": 1280,
+        "docClientWidth": 1280,
+        "docScrollHeight": 800,
+        "docClientHeight": 800
+      },
+      "hud": {
+        "menuExists": true,
+        "menuHidden": true,
+        "menuScrollTop": 0,
+        "hudExists": true,
+        "hudHidden": false,
+        "deathExists": true,
+        "deathHidden": true,
+        "settingsExists": true,
+        "settingsHidden": false
+      },
+      "state": {
+        "menuVisible": false,
+        "menuHidden": true,
+        "menuScrollTop": 0,
+        "hudExists": true,
+        "hudHidden": false,
+        "hudVisible": true,
+        "deathExists": true,
+        "deathHidden": true,
+        "settingsExists": true,
+        "settingsHidden": false,
+        "settingsOpen": true,
+        "meName": "Popplio",
+        "profileBox": "Pokédex 0 seen · 0 caught · best Lv0 · 0 KOs · 0 BR wins · 0 raids",
+        "chosen": "Popplio",
+        "chosenMatched": true,
+        "where": "Alola · Route",
+        "whereExpected": true,
+        "moves": {
+          "count": 4,
+          "slot1Text": "1Water GunBEAM · water 40",
+          "slot1Ty": "BEAM · water 40",
+          "kind": "BEAM",
+          "beam": true,
+          "cdHeights": [
+            "0%",
+            "0%",
+            "0%",
+            null
+          ]
+        },
+        "hovered": null,
+        "activeElement": "setMusic",
+        "reducedMotion": false,
+        "pointerCoarse": false,
+        "hoverNone": false,
+        "datasetMotion": "full",
+        "motionProbe": false,
+        "settingsValues": {
+          "motion": false,
+          "shake": false,
+          "particles": "high",
+          "music": 0,
+          "sfx": 0
+        },
+        "battle": null,
+        "settlePasses": 0,
+        "pageErrorCount": 0,
+        "whereMatchesScan": true
+      },
+      "network": {
+        "requests": 630,
+        "bad": [],
+        "failures": [],
+        "warnings": []
+      },
+      "warnings": [],
+      "dom": {
+        "contrast": [
+          {
+            "selector": "#meName",
+            "text": "Popplio",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#meLv",
+            "text": "Lv5",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#hpText",
+            "text": "21/21",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#me .abl",
+            "text": "Ability: Torrent",
+            "fg": "rgb(74, 65, 89)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#me .abl",
+            "text": "Alola · Route",
+            "fg": "rgb(48, 96, 176)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#meStatus",
+            "text": "",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#me #where",
+            "text": "Alola · Route",
+            "fg": "rgb(48, 96, 176)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#me .bag .btn",
+            "text": "◓ BALL ×3 (C)",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": ".move",
+            "text": "1 Water Gun BEAM · WATER 40",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(210, 220, 244, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": ".move",
+            "text": "2 Pound MELEE · NORMAL 40",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(229, 228, 208, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": ".move",
+            "text": "3 Growl BURST · NORMAL",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(229, 228, 208, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": ".move",
+            "text": "4 —",
+            "fg": "rgb(90, 81, 104)",
+            "bg": "rgba(231, 220, 192, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": ".move",
+            "text": "Q DODGE ROLL",
+            "fg": "rgb(255, 253, 246)",
+            "bg": "rgba(86, 94, 122, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb h3",
+            "text": "Leaderboard",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 16,
+            "fontWeight": 700
+          },
+          {
+            "selector": "#lb li",
+            "text": "Cooltrainer Mary · Seviper Lv22",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Fisherman Ned · Goldeen Lv11",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Tamer Phil · Scraggy Lv9",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Engineer Baily · Magikarp Lv7",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Bird Keeper Sebastian · Phantump Lv7",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Swimmer Luis · Brute Bonnet Lv7",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Rival Blue · Magikarp Lv7",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Hiker Marcos · Buzzwole Lv7",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Super Nerd Jovan · Magikarp Lv6",
+            "fg": "rgb(106, 96, 120)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Sailor Edmond · Piplup Lv6",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#myRank",
+            "text": "You: #13",
+            "fg": "rgb(74, 65, 89)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#tools button",
+            "text": "SOUND ON",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#tools button",
+            "text": "INFO (I)",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#tools button",
+            "text": "MAP (O)",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#tools button",
+            "text": "JOURNEY (J)",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#tools button",
+            "text": "PHOTO (P)",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#tools button",
+            "text": "OPTIONS (Esc)",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#dodgeBtn",
+            "text": "Q DODGE ROLL",
+            "fg": "rgb(255, 253, 246)",
+            "bg": "rgba(86, 94, 122, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#settings b",
+            "text": "Paused · Settings",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 16,
+            "fontWeight": 700
+          },
+          {
+            "selector": "#settings .btn",
+            "text": "Resume (Esc)",
+            "fg": "rgb(255, 253, 246)",
+            "bg": "rgba(196, 48, 47, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#settings .btn",
+            "text": "Quit to title",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#settings label",
+            "text": "Music",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#settings label",
+            "text": "Sound effects",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#settings label",
+            "text": "Cries",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#settings label",
+            "text": "Particles High Low (faster)",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#settings label",
+            "text": "Screen shake",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#settings label",
+            "text": "Reduced motion (no shake or hit flashes)",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#settings label",
+            "text": "Name tags on everyone",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#settings label",
+            "text": "Explore mode: nothing can knock you out",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          }
+        ]
+      }
+    },
+    {
+      "name": "motion.png",
+      "tier": "recommended",
+      "width": 1280,
+      "height": 800,
+      "dpr": 1,
+      "mobile": false,
+      "touch": false,
+      "frames": 200,
+      "vcFrame": 216,
+      "nowMs": 3375,
+      "playableMs": 2590,
+      "sprites": 45,
+      "starter": "popplio",
+      "seed": 2106302080,
+      "rngSeed": 28972,
+      "virtualStepMs": 15.625,
+      "bytes": 166779,
+      "sha256": "bcdcbd269c4a4676f8e97cdee3b09ed6b295b2c56fffd5f4e1a6bec213dabc78",
+      "colourType": 2,
+      "bitDepth": 8,
+      "exactColours": 8944,
+      "distinctIdatBytes": 256,
+      "font": {
+        "family": "Press Start 2P",
+        "loaded": true,
+        "fallback": false
+      },
+      "media": {
+        "reducedMotion": true,
+        "pointerCoarse": false,
+        "hoverNone": false
+      },
+      "viewport": {
+        "innerWidth": 1280,
+        "innerHeight": 800,
+        "dpr": 1
+      },
+      "chosen": "Popplio",
+      "where": "Alola · Route",
+      "overflow": {
+        "docScrollWidth": 1280,
+        "docClientWidth": 1280,
+        "docScrollHeight": 800,
+        "docClientHeight": 800
+      },
+      "hud": {
+        "menuExists": true,
+        "menuHidden": true,
+        "menuScrollTop": 0,
+        "hudExists": true,
+        "hudHidden": false,
+        "deathExists": true,
+        "deathHidden": true,
+        "settingsExists": true,
+        "settingsHidden": true
+      },
+      "state": {
+        "menuVisible": false,
+        "menuHidden": true,
+        "menuScrollTop": 0,
+        "hudExists": true,
+        "hudHidden": false,
+        "hudVisible": true,
+        "deathExists": true,
+        "deathHidden": true,
+        "settingsExists": true,
+        "settingsHidden": true,
+        "settingsOpen": false,
+        "meName": "Popplio",
+        "profileBox": "Pokédex 0 seen · 0 caught · best Lv0 · 0 KOs · 0 BR wins · 0 raids",
+        "chosen": "Popplio",
+        "chosenMatched": true,
+        "where": "Alola · Route",
+        "whereExpected": true,
+        "moves": {
+          "count": 4,
+          "slot1Text": "1Water GunBEAM · water 40",
+          "slot1Ty": "BEAM · water 40",
+          "kind": "BEAM",
+          "beam": true,
+          "cdHeights": [
+            "0%",
+            "0%",
+            "0%",
+            null
+          ]
+        },
+        "hovered": null,
+        "activeElement": "body",
+        "reducedMotion": true,
+        "pointerCoarse": false,
+        "hoverNone": false,
+        "datasetMotion": "reduce",
+        "motionProbe": true,
+        "settingsValues": null,
+        "battle": null,
+        "settlePasses": 0,
+        "pageErrorCount": 0,
+        "whereMatchesScan": true
+      },
+      "network": {
+        "requests": 630,
+        "bad": [],
+        "failures": [],
+        "warnings": []
+      },
+      "warnings": [],
+      "dom": {
+        "contrast": [
+          {
+            "selector": "#meName",
+            "text": "Popplio",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#meLv",
+            "text": "Lv5",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#hpText",
+            "text": "21/21",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#me .abl",
+            "text": "Ability: Torrent",
+            "fg": "rgb(74, 65, 89)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#me .abl",
+            "text": "Alola · Route",
+            "fg": "rgb(48, 96, 176)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#meStatus",
+            "text": "",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#me #where",
+            "text": "Alola · Route",
+            "fg": "rgb(48, 96, 176)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#me .bag .btn",
+            "text": "◓ BALL ×3 (C)",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": ".move",
+            "text": "1 Water Gun BEAM · WATER 40",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(210, 220, 244, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": ".move",
+            "text": "2 Pound MELEE · NORMAL 40",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(229, 228, 208, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": ".move",
+            "text": "3 Growl BURST · NORMAL",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(229, 228, 208, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": ".move",
+            "text": "4 —",
+            "fg": "rgb(90, 81, 104)",
+            "bg": "rgba(231, 220, 192, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": ".move",
+            "text": "Q DODGE ROLL",
+            "fg": "rgb(255, 253, 246)",
+            "bg": "rgba(86, 94, 122, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb h3",
+            "text": "Leaderboard",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 16,
+            "fontWeight": 700
+          },
+          {
+            "selector": "#lb li",
+            "text": "Cooltrainer Mary · Seviper Lv22",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Fisherman Ned · Goldeen Lv11",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Tamer Phil · Scraggy Lv9",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Engineer Baily · Magikarp Lv7",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Bird Keeper Sebastian · Phantump Lv7",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Swimmer Luis · Brute Bonnet Lv7",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Rival Blue · Magikarp Lv7",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Hiker Marcos · Buzzwole Lv7",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Super Nerd Jovan · Magikarp Lv6",
+            "fg": "rgb(106, 96, 120)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Sailor Edmond · Piplup Lv6",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#myRank",
+            "text": "You: #13",
+            "fg": "rgb(74, 65, 89)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#tools button",
+            "text": "SOUND ON",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#tools button",
+            "text": "INFO (I)",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#tools button",
+            "text": "MAP (O)",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#tools button",
+            "text": "JOURNEY (J)",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#tools button",
+            "text": "PHOTO (P)",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#tools button",
+            "text": "OPTIONS (Esc)",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#dodgeBtn",
+            "text": "Q DODGE ROLL",
+            "fg": "rgb(255, 253, 246)",
+            "bg": "rgba(86, 94, 122, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          }
+        ]
+      }
+    },
+    {
+      "name": "mobile-landscape.png",
+      "tier": "optional",
+      "width": 844,
+      "height": 390,
+      "dpr": 1,
+      "mobile": true,
+      "touch": true,
+      "frames": 200,
+      "vcFrame": 216,
+      "nowMs": 3375,
+      "playableMs": 2565,
+      "sprites": 45,
+      "starter": "popplio",
+      "seed": 2106302080,
+      "rngSeed": 28972,
+      "virtualStepMs": 15.625,
+      "bytes": 85965,
+      "sha256": "b137e7530a960cfbbd3ee612727a0db9bd823c067a0e9275907dbbc3bfd96067",
+      "colourType": 2,
+      "bitDepth": 8,
+      "exactColours": 6093,
+      "distinctIdatBytes": 256,
+      "font": {
+        "family": "Press Start 2P",
+        "loaded": true,
+        "fallback": false
+      },
+      "media": {
+        "reducedMotion": false,
+        "pointerCoarse": true,
+        "hoverNone": true
+      },
+      "viewport": {
+        "innerWidth": 844,
+        "innerHeight": 390,
+        "dpr": 1
+      },
+      "chosen": "Popplio",
+      "where": "Alola · Route",
+      "overflow": {
+        "docScrollWidth": 844,
+        "docClientWidth": 844,
+        "docScrollHeight": 390,
+        "docClientHeight": 390
+      },
+      "hud": {
+        "menuExists": true,
+        "menuHidden": true,
+        "menuScrollTop": 0,
+        "hudExists": true,
+        "hudHidden": false,
+        "deathExists": true,
+        "deathHidden": true,
+        "settingsExists": true,
+        "settingsHidden": true
+      },
+      "state": {
+        "menuVisible": false,
+        "menuHidden": true,
+        "menuScrollTop": 0,
+        "hudExists": true,
+        "hudHidden": false,
+        "hudVisible": true,
+        "deathExists": true,
+        "deathHidden": true,
+        "settingsExists": true,
+        "settingsHidden": true,
+        "settingsOpen": false,
+        "meName": "Popplio",
+        "profileBox": "Pokédex 0 seen · 0 caught · best Lv0 · 0 KOs · 0 BR wins · 0 raids",
+        "chosen": "Popplio",
+        "chosenMatched": true,
+        "where": "Alola · Route",
+        "whereExpected": true,
+        "moves": {
+          "count": 4,
+          "slot1Text": "1Water GunBEAM · water 40",
+          "slot1Ty": "BEAM · water 40",
+          "kind": "BEAM",
+          "beam": true,
+          "cdHeights": [
+            "0%",
+            "0%",
+            "0%",
+            null
+          ]
+        },
+        "hovered": null,
+        "activeElement": "body",
+        "reducedMotion": false,
+        "pointerCoarse": true,
+        "hoverNone": true,
+        "datasetMotion": "full",
+        "motionProbe": false,
+        "settingsValues": null,
+        "battle": null,
+        "settlePasses": 0,
+        "pageErrorCount": 0,
+        "whereMatchesScan": true
+      },
+      "network": {
+        "requests": 630,
+        "bad": [],
+        "failures": [],
+        "warnings": []
+      },
+      "warnings": [],
+      "dom": {
+        "contrast": [
+          {
+            "selector": "#meName",
+            "text": "Popplio",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#meLv",
+            "text": "Lv5",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#hpText",
+            "text": "21/21",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#me .abl",
+            "text": "Ability: Torrent",
+            "fg": "rgb(74, 65, 89)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#me .abl",
+            "text": "Alola · Route",
+            "fg": "rgb(48, 96, 176)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#meStatus",
+            "text": "",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#me #where",
+            "text": "Alola · Route",
+            "fg": "rgb(48, 96, 176)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#me .bag .btn",
+            "text": "◓ BALL ×3 (C)",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": ".move",
+            "text": "1 Water Gun BEAM · WATER 40",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(210, 220, 244, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": ".move",
+            "text": "2 Pound MELEE · NORMAL 40",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(229, 228, 208, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": ".move",
+            "text": "3 Growl BURST · NORMAL",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(229, 228, 208, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": ".move",
+            "text": "4 —",
+            "fg": "rgb(90, 81, 104)",
+            "bg": "rgba(231, 220, 192, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": ".move",
+            "text": "Q DODGE ROLL",
+            "fg": "rgb(255, 253, 246)",
+            "bg": "rgba(86, 94, 122, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb h3",
+            "text": "Leaderboard",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 700
+          },
+          {
+            "selector": "#lb li",
+            "text": "Cooltrainer Mary · Seviper Lv22",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Fisherman Ned · Goldeen Lv11",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Tamer Phil · Scraggy Lv9",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Engineer Baily · Magikarp Lv7",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Bird Keeper Sebastian · Phantump Lv7",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Swimmer Luis · Brute Bonnet Lv7",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Rival Blue · Magikarp Lv7",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Hiker Marcos · Buzzwole Lv7",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Super Nerd Jovan · Magikarp Lv6",
+            "fg": "rgb(106, 96, 120)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Sailor Edmond · Piplup Lv6",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#myRank",
+            "text": "You: #13",
+            "fg": "rgb(74, 65, 89)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#tools button",
+            "text": "SOUND ON",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#tools button",
+            "text": "INFO (I)",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#tools button",
+            "text": "MAP (O)",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#tools button",
+            "text": "JOURNEY (J)",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#tools button",
+            "text": "PHOTO (P)",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#tools button",
+            "text": "OPTIONS (Esc)",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#dodgeBtn",
+            "text": "Q DODGE ROLL",
+            "fg": "rgb(255, 253, 246)",
+            "bg": "rgba(86, 94, 122, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          }
+        ]
+      }
+    }
+  ],
+  "totals": {
+    "shots": 9,
+    "errors": 0,
+    "httpBad": 0,
+    "failed": 0
+  },
+  "repeatInfo": {
+    "identical": 9,
+    "total": 9,
+    "verdict": "PASS"
+  }
+}

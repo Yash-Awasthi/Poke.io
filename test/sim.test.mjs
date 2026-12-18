@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { World, genMap, T, MAP } from '../shared/sim.js';
 import { typeMul, calcDamage } from '../shared/rules.js';
+import { bodySize } from '../shared/world/util.js';
 
 // Prefer the fetched data set; fall back to the committed fixture so `npm test` is green on a fresh clone.
 const FULL = new URL('../data/game.json', import.meta.url);
@@ -126,12 +127,60 @@ const duel = (sa, sb) => {
 };
 
 test('real heights make bigger pokemon bigger', () => {
-  const { a, q } = duel('charmander', 'rhyhorn');
-  const w = world(),
-    big = w.addPlayer('b', 'charmander');
-  w.evolve(big, 'rhyperior');
-  assert.ok(big.r > a.r * 1.5, `${big.r} vs ${a.r}`);
-  assert.ok(q.r > a.r);
+  const w = world();
+  const h = sp => data.pokemon[sp].h;
+  // Species chosen so every height exists in both data/game.json and the committed fixture.
+  const order = ['pichu', 'charmander', 'rhyhorn', 'rhydon', 'rhyperior'];
+  const make = (sp, base = sp) => {
+    const p = w.addPlayer(base, base);
+    if (base !== sp) w.evolve(p, sp);
+    return p;
+  };
+  const mons = order.map(sp => make(sp, ['rhydon', 'rhyperior'].includes(sp) ? 'rhyhorn' : sp));
+  for (let i = 1; i < order.length; i++) {
+    assert.ok(h(order[i - 1]) < h(order[i]), `height order ${order[i - 1]} < ${order[i]}`);
+    assert.ok(mons[i].r > mons[i - 1].r, `${order[i]}.r ${mons[i].r} <= ${order[i - 1]}.r ${mons[i - 1].r}`);
+  }
+  for (let i = 0; i < order.length; i++) assert.equal(mons[i].r, bodySize(h(order[i])));
+
+  // Equal species heights produce equal radii regardless of weight or other stats.
+  const charmander = w.addPlayer('eqA', 'charmander'),
+    munchlax = w.addPlayer('eqB', 'munchlax'),
+    pichu = w.addPlayer('eqC', 'pichu'),
+    pidgey = w.addPlayer('eqD', 'pidgey');
+  assert.equal(h('charmander'), h('munchlax'));
+  assert.equal(charmander.r, munchlax.r);
+  assert.equal(h('pichu'), h('pidgey'));
+  assert.equal(pichu.r, pidgey.r);
+
+  // Size never changes with level: the same form has the same radius at level 1 and level 100.
+  const low = w.addPlayer('low', 'rhyhorn', { lvl: 1 }),
+    high = w.addPlayer('high', 'rhyhorn', { lvl: 100 });
+  assert.equal(low.r, high.r);
+  assert.equal(high.r, bodySize(h('rhyhorn')));
+  low.lvl = 100;
+  w.recalc(low);
+  assert.equal(low.r, high.r, 'recalc at a new level does not change size');
+
+  // The normalized scale stays bounded rather than growing absurdly huge or tiny.
+  const minR = bodySize(1),
+    maxR = bodySize(1000);
+  for (const m of mons) assert.ok(m.r >= minR && m.r <= maxR, `bounded radius ${m.r}`);
+
+  // Boss flag no longer inflates body size.
+  const boss = w.addPlayer('boss', 'rhyhorn', { boss: true });
+  assert.equal(boss.r, mons[order.indexOf('rhyhorn')].r);
+
+  // Dynamax/gmax size comes from the gmax form's own height (280 dm), not a 1.8x or 130-capped boost.
+  const base = w.addPlayer('base', 'charmander');
+  w.evolve(base, 'charizard');
+  const gmax = w.addPlayer('gmax', 'charmander');
+  w.evolve(gmax, 'charizard');
+  w.pickup(gmax, { k: 'dmax', id: -1 });
+  assert.equal(gmax.form, 'charizard-gmax');
+  assert.equal(gmax.r, bodySize(h('charizard-gmax')));
+  assert.ok(gmax.r > base.r, `gmax.r ${gmax.r} should exceed base ${base.r}`);
+  assert.ok(gmax.r <= maxR && gmax.r < 130, `gmax.r ${gmax.r} stays on the normalized scale`);
 });
 
 test('spawn protection blocks damage until first attack', () => {

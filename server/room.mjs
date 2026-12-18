@@ -77,7 +77,7 @@ export function intent(m) {
     ad: num(m.ad, 0, 2000, 250),
     use: Number.isInteger(m.use) && m.use >= 0 && m.use < 4 ? m.use : -1,
     dodge: m.dodge === true,
-    throw: m.throw === true,
+    throw: m.throw === true || m.catch === true,
   };
 }
 
@@ -153,7 +153,7 @@ export function createRoom({ world, mode = 'ffa', max = 30, bots = 20, view = VI
     let best = null;
     for (const q of world.players.values()) {
       if (q.wild || q.npc || q.dead) continue;
-      if (!best || q.l > best.l || (q.l === best.l && (q.e || 0) > (best.e || 0)) || (q.l === best.l && (q.e || 0) === (best.e || 0) && q.id < best.id)) best = q;
+      if (!best || q.lvl > best.lvl || (q.lvl === best.lvl && (q.exp || 0) > (best.exp || 0)) || (q.lvl === best.lvl && (q.exp || 0) === (best.exp || 0) && q.id < best.id)) best = q;
     }
     return best;
   }
@@ -275,7 +275,7 @@ export function createRoom({ world, mode = 'ffa', max = 30, bots = 20, view = VI
     // A daily room posts the table into the game log every 30 s: that is the shared leaderboard, no extra protocol.
     if (daily && now() - tableAt > 30000) {
       tableAt = now();
-      const rows = [...world.players.values()].filter(q => !q.wild && !q.npc).map(q => ({ id: q.id, name: q.name, l: q.l, e: q.e }));
+      const rows = [...world.players.values()].filter(q => !q.wild && !q.npc).map(q => ({ id: q.id, name: q.name, l: q.lvl, e: q.exp }));
       broadcast({ t: 'chat', s: tableLine(rows) });
     }
     orbRing.push({ n: ++tickNo, a: world.added, r: world.removed });

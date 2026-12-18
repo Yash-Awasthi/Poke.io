@@ -66,9 +66,9 @@ test('the score is shared: a side totals its members level, knockouts and surviv
   const a = w.addPlayer('A', 'charmander'),
     b = w.addPlayer('B', 'squirtle'),
     c = w.addPlayer('C', 'bulbasaur');
-  a.l = 10;
-  b.l = 7;
-  c.l = 12;
+  a.lvl = 10;
+  b.lvl = 7;
+  c.lvl = 12;
   a.kills = 3;
   b.kills = 5;
   c.kills = 1;

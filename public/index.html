@@ -2,19 +2,20 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>PokéIO</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="/css/app.css" />
   </head>
   <body>
-    <canvas id="game"></canvas>
+    <canvas id="game" role="img" aria-label="Game world: top-down Pokémon battle arena with your trainer and wild Pokémon around you"></canvas>
 
     <div id="menu">
       <div class="panel">
         <h1 id="logo">PokéIO<small>25 regions · 1025 Pokémon · one arena</small></h1>
-        <div class="box" style="display: grid; gap: 12px">
+        <div class="box stack">
           <div class="row2">
             <label>Trainer name<input id="name" maxlength="16" placeholder="Red" /></label>
             <label
@@ -61,14 +62,14 @@
           </div>
           <div id="menuErr"></div>
           <div class="hint">
-            Move: mouse / WASD / gamepad / touch · Attack: 1-4, click, right-click, Space, E · Q dodge · C throw Poké Ball · R swap party · 5-0 upgrade stats · I info · G challenge gym/league · J
-            journey · O world map (click a visited town to Fly) · P photo (seed and score stamp) · F steering · M mute · Enter chat
+            Move: mouse / WASD / gamepad / touch · Attack: 1-4, click, right-click, Space, E · Q dodge · hold C (or LB / touch CATCH) + attack a wild Pokémon to start a 1v1 duel; win to catch it · R
+            swap party · 5-0 upgrade stats · I info · G challenge gym/league · J journey · O world map (click a visited town to Fly) · P photo (seed and score stamp) · F steering · M mute · Enter chat
           </div>
         </div>
       </div>
     </div>
 
-    <div id="dex" hidden>
+    <div id="dex" role="dialog" aria-modal="true" aria-labelledby="dexHead" hidden>
       <div class="box dexBox">
         <div class="dexTop"><b id="dexHead"></b><button class="btn small" id="dexClose">CLOSE</button></div>
         <div id="dexTabs"></div>
@@ -76,7 +77,7 @@
       </div>
     </div>
 
-    <div id="journey" hidden>
+    <div id="journey" role="dialog" aria-modal="true" aria-labelledby="journeyHead" hidden>
       <div class="box dexBox">
         <div class="dexTop"><b id="journeyHead"></b><button class="btn small" id="journeyClose">CLOSE</button></div>
         <div class="hint">Every region has its gyms (or boss challenges) and a league. Walk up to a leader and press G. Leagues open once you hold that region's badges.</div>
@@ -84,11 +85,12 @@
       </div>
     </div>
 
-    <div id="settings" hidden>
+    <div id="settings" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" hidden>
       <div class="box setBox">
-        <b>Paused · Settings</b>
+        <b id="settingsTitle">Paused · Settings</b>
         <label>Music <input type="range" id="setMusic" min="0" max="1" step="0.05" /></label>
-        <label>Sound effects &amp; cries <input type="range" id="setSfx" min="0" max="1" step="0.05" /></label>
+        <label>Sound effects <input type="range" id="setSfx" min="0" max="1" step="0.05" /></label>
+        <label>Cries <input type="range" id="setCries" min="0" max="1" step="0.05" /></label>
         <label
           >Particles
           <select id="setParticles">
@@ -97,6 +99,7 @@
           </select></label
         >
         <label class="chk"><input type="checkbox" id="setShake" /> Screen shake</label>
+        <label class="chk"><input type="checkbox" id="setMotion" /> Reduced motion (no shake or hit flashes)</label>
         <label class="chk"><input type="checkbox" id="setNames" /> Name tags on everyone</label>
         <label class="chk"><input type="checkbox" id="setQuiet" /> Explore mode: nothing can knock you out</label>
         <div class="actions"><button class="btn primary" id="resumeBtn">Resume (Esc)</button><button class="btn" id="quitBtn">Quit to title</button></div>
@@ -125,23 +128,31 @@
         <div class="abl" id="teamScore" hidden></div>
         <div id="party"></div>
         <div class="bag">
-          <button class="btn small" id="ballBtn">◓ BALL <span class="n"></span> (C)</button><span id="held"></span>
+          <button
+            class="btn small"
+            id="catchBtn"
+            title="Catch: hold to arm, then attack a wild Pokémon to start a 1v1 duel"
+            aria-label="Catch: hold to arm, then attack a wild Pokémon to start a 1v1 duel"
+          >
+            CATCH</button
+          ><span id="pcHud" class="pcHud" title="Pokémon stored in your PC"></span><span id="held"></span>
         </div>
       </div>
       <div id="tools">
-        <button class="btn" id="muteBtn">SOUND ON</button><button class="btn" id="infoBtn">INFO (I)</button><button class="btn" id="mapBtn">MAP (O)</button
-        ><button class="btn" id="journeyBtn2">JOURNEY (J)</button><button class="btn" id="shotBtn">PHOTO (P)</button><button class="btn" id="settingsBtn">OPTIONS (Esc)</button>
+        <button class="btn" id="muteBtn">SOUND ON</button><button class="btn" id="infoBtn">INFO <span class="kbd">(I)</span></button
+        ><button class="btn" id="mapBtn">MAP <span class="kbd">(O)</span></button><button class="btn" id="journeyBtn2">JOURNEY <span class="kbd">(J)</span></button
+        ><button class="btn" id="shotBtn">PHOTO <span class="kbd">(P)</span></button><button class="btn" id="settingsBtn">OPTIONS <span class="kbd">(Esc)</span></button>
       </div>
       <div id="info" class="box" hidden></div>
       <div id="brBox" hidden></div>
-      <div id="feed"></div>
-      <div id="banner" hidden></div>
+      <div id="feed" role="status"></div>
+      <div id="banner" aria-live="polite" hidden></div>
       <div id="lb" class="box">
         <h3>Leaderboard</h3>
         <ol id="lbList"></ol>
         <div id="myRank"></div>
       </div>
-      <canvas id="mini" width="160" height="160"></canvas>
+      <canvas id="mini" width="160" height="160" aria-hidden="true"></canvas>
       <div id="moves"><button class="move"></button><button class="move"></button><button class="move"></button><button class="move"></button></div>
       <div id="ups" class="box">
         <div id="upPts"></div>
@@ -149,22 +160,23 @@
       </div>
       <button id="dodgeBtn" class="move">
         <span class="k">Q</span>DODGE<span class="ty">ROLL</span>
-        <div class="cd"></div>
+        <div class="cd" id="dodgeCd"></div>
       </button>
       <div id="chat" hidden>
         <div id="chatLog"></div>
-        <input id="chatIn" maxlength="120" placeholder="Enter to chat" />
+        <input id="chatIn" maxlength="120" placeholder="Enter to chat" aria-label="Chat message" />
       </div>
-      <div id="dialog" class="box" hidden></div>
-      <div id="learn" class="box" hidden></div>
-      <div id="toast" hidden></div>
-      <div id="worldMap" hidden>
-        <canvas id="worldCanvas"></canvas>
+      <div id="dialog" class="box" aria-live="polite" hidden></div>
+      <div id="learn" class="box" role="dialog" aria-modal="true" aria-labelledby="learnTitle" hidden></div>
+      <div id="toast" role="status" hidden></div>
+      <div id="worldMap" role="dialog" aria-modal="true" aria-labelledby="worldMapTitle" hidden>
+        <h3 id="worldMapTitle" class="sr-only">World map</h3>
+        <canvas id="worldCanvas" role="img" aria-label="World map: click a visited town to Fly there"></canvas>
         <div id="mapPanel"></div>
       </div>
-      <div id="death" hidden>
+      <div id="death" role="dialog" aria-modal="true" aria-labelledby="deathMsg" hidden>
         <div class="box">
-          <div id="deathMsg" style="font-size: 12px"></div>
+          <div id="deathMsg" class="death-msg"></div>
           <div id="lifeStats" class="dim"></div>
           <div id="deathSub"></div>
           <h3>Best runs</h3>
