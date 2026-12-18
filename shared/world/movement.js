@@ -2,6 +2,7 @@
 import { DAY, DOT, FLY_COST, T, TILE, TREES, WORLD, angDiff, clamp, natureMul, stageMul, typeMul } from './util.js';
 import { ASSIST, DUEL, HOT, sameTeam } from '../rules.js';
 import { TRAITS } from '../personality.js';
+import { BOND, clampBond } from '../friendship.js';
 
 // Arena Trap (BR-SIGNATURE): a live opposing holder within TRAP_RANGE slows the victim and blocks Fly.
 const TRAP_RANGE = 260;
@@ -104,7 +105,10 @@ export function WorldMovement(Base) {
           stabTypes = pk.t.slice();
         const shot = this.shoot(p, name, mv.t, ang, 0.6, ASSIST.cap, fx, fy, { pw, stabTypes });
         if (!shot) continue;
-        p.supCds[i] = ASSIST.cooldown;
+        // BR-FRIENDSHIP: a friendly partner shortens its assist cooldown; prefer the bench partner's bond
+        // (m.bd) when the snapshot carries one, otherwise fall back to the owner's active bond (p.bd).
+        const bond = clampBond(m.bd ?? p.bd ?? 0);
+        p.supCds[i] = ASSIST.cooldown * (bond >= BOND.friendly ? BOND.assistCdMul : 1);
         if (!p.bot)
           this.fx.push({ k: 'assist', id: p.id, sup: i, mv: name, ty: mv.t, x: Math.round(foe.x), y: Math.round(foe.y), s: `${this.d.species[m.sp]?.n || 'Partner'} assisted with ${mv.n || name}!` });
         break;
@@ -338,7 +342,24 @@ export function WorldMovement(Base) {
       }
       p.kx *= decay;
       p.ky *= decay;
+      // BR-FRIENDSHIP: travelling on foot builds bond with the active Pokemon. Wilds, NPCs and the dead never
+      // bank distance; Fly/teleports set p.x/p.y directly outside step(), so they add no displacement here.
+      const ox = p.x,
+        oy = p.y;
       this.moveBy(p, mx * dt, my * dt);
+      if (!p.wild && !p.npc && !p.dead) {
+        // Probe the bond cap through clampBond so the hook never depends on extra BOND field names.
+        const cap = clampBond(Number.MAX_SAFE_INTEGER);
+        const moved = Math.hypot(p.x - ox, p.y - oy);
+        if (Number.isFinite(cap) && cap < Number.MAX_SAFE_INTEGER && clampBond(p.bd ?? 0) >= cap) p.bdDist = 0;
+        else if (Number.isFinite(moved) && moved > 0) {
+          p.bdDist = (p.bdDist || 0) + moved;
+          while (p.bdDist >= BOND.walkDist) {
+            p.bdDist -= BOND.walkDist;
+            if (typeof this.gainBond === 'function') this.gainBond(p, BOND.walkGain);
+          }
+        }
+      }
       if (p.faceT > 0) p.face = p.aim;
       else if (Math.hypot(p.vx, p.vy) > 25) p.face = Math.atan2(p.vy, p.vx);
       if (!busy && p.use >= 0) {
