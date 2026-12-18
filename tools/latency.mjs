@@ -1,6 +1,6 @@
 // Input latency: how long the real client input path takes to apply a click. The path is DOM pointer events ->
-// public/js/input.js -> the aim that input.read() reports. The in-game loop is dead at HEAD (main.js:718 throws
-// in hud()), so no frame consumes the input; this measures the synchronous event -> state work instead.
+// public/js/input.js -> the aim that input.read() reports, plus in the live offline game the time from a click
+// until the shipped rAF loop has consumed it (window.__pokeio.aim changes) and the frame count has advanced.
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -125,6 +125,64 @@ async function measure(trials) {
   return { viewport: { w: renderer.W, h: renderer.H, dpr: renderer.dpr }, trials: out, errors, control: { unchanged, total: controls } };
 }
 
+// Runs inside the page after a fresh load. Starts the shipped offline game, waits for the live loop, then
+// dispatches a full click sequence at a new screen point and waits for the loop to consume it (stats.aim
+// changes) and advance its frame counter. Times the synchronous handlers, the frame wait and the whole turn.
+async function liveTurn(trials) {
+  const errs = [];
+  addEventListener('error', e => errs.push(String((e.error && e.error.message) || e.message)));
+  addEventListener('unhandledrejection', e => errs.push('rejection: ' + String((e.reason && e.reason.message) || e.reason)));
+  const waitFor = async (fn, ms) => {
+    const until = performance.now() + ms;
+    while (performance.now() < until && !fn() && !errs.length) await new Promise(r => setTimeout(r, 50));
+  };
+  await waitFor(() => !!window.__pokeio, 15000);
+  const btn = document.querySelector('#offlineBtn');
+  if (!btn) return { started: false, why: 'no #offlineBtn' };
+  btn.click();
+  await waitFor(() => window.__pokeio.playableMs && window.__pokeio.frames >= 10, 15000);
+  const canvas = document.querySelector('#game');
+  const rect = canvas.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2,
+    cy = rect.top + rect.height / 2;
+  const init = (x, y, extra) => ({ bubbles: true, cancelable: true, clientX: x, clientY: y, view: window, pointerId: 1, pointerType: 'mouse', isPrimary: true, button: 0, ...extra });
+  const out = [];
+  for (let i = 0; i < trials; i++) {
+    const a = (i * 2 * Math.PI) / trials + 0.3;
+    const x = cx + Math.cos(a) * 150,
+      y = cy + Math.sin(a) * 150;
+    const before = window.__pokeio.aim,
+      framesBefore = window.__pokeio.frames;
+    const t0 = performance.now();
+    canvas.dispatchEvent(new PointerEvent('pointermove', init(x, y)));
+    canvas.dispatchEvent(new MouseEvent('mousemove', init(x, y)));
+    canvas.dispatchEvent(new PointerEvent('pointerdown', init(x, y, { buttons: 1 })));
+    canvas.dispatchEvent(new MouseEvent('mousedown', init(x, y, { buttons: 1 })));
+    canvas.dispatchEvent(new PointerEvent('pointerup', init(x, y, { buttons: 0 })));
+    canvas.dispatchEvent(new MouseEvent('mouseup', init(x, y, { buttons: 0 })));
+    const t1 = performance.now();
+    const until = performance.now() + 1000;
+    let consumed = false;
+    while (performance.now() < until) {
+      await new Promise(r => requestAnimationFrame(r));
+      if (window.__pokeio.aim !== before && window.__pokeio.frames > framesBefore) {
+        consumed = true;
+        break;
+      }
+    }
+    const t2 = performance.now();
+    out.push({ aim: a, handler: t1 - t0, frameMs: t2 - t0, consumed });
+  }
+  const s = window.__pokeio;
+  return {
+    started: true,
+    trials: out,
+    frames: s.frames,
+    playableMs: s.playableMs,
+    error: errs[0] || null,
+  };
+}
+
 function pct(xs, p) {
   if (!xs.length) return 0;
   const s = [...xs].sort((a, b) => a - b);
@@ -140,8 +198,11 @@ let server, browser;
 try {
   server = await startServer();
   browser = await openBrowser(VIEW);
-  await browser.goto(`http://127.0.0.1:${server.port}/`);
+  const url = `http://127.0.0.1:${server.port}/`;
+  await browser.goto(url);
   const r = await browser.evaluate(`(${measure.toString()})(${TRIALS})`);
+  await browser.goto(url);
+  const live = await browser.evaluate(`(${liveTurn.toString()})(${TRIALS})`);
 
   const handler = r.trials.map(t => t.handler),
     read = r.trials.map(t => t.read),
@@ -151,8 +212,9 @@ try {
   console.log('pokeio input latency: click to turn on the real client input path');
   console.log(`server  http://127.0.0.1:${server.port} (PORT=0, default DATA, BOTS=0)`);
   console.log(`page    ${r.viewport.w}x${r.viewport.h} css px, dpr ${r.viewport.dpr}`);
-  console.log('mode    synchronous DOM event -> input state; no animation frame is sampled');
-  console.log('why     the in-game loop is dead at HEAD: main.js:718 throws in hud() before it reschedules');
+  console.log('mode    synchronous DOM event -> input state, then live offline game click -> loop consumes the aim');
+  console.log('live    shipped loop() and DOM HUD; per trial the click is dispatched and the time until __pokeio.aim');
+  console.log('        changes and __pokeio.frames advances is measured across the intervening animation frame');
   console.log('clock   per-event mean over 200 click sequences, because one sequence is below the 0.1 ms clock');
   console.log('');
   console.log('  #  target aim  handler ms   read ms');
@@ -163,8 +225,21 @@ try {
   console.log(`resolve  p50 ${f(pct(resolve, 0.5))} ms  p95 ${f(pct(resolve, 0.95))} ms  max ${f(Math.max(...resolve))} ms`);
   console.log(`aim changed on the event: ${r.trials.length - r.errors}/${r.trials.length}; worst aim error ${err.toExponential(2)} rad`);
   console.log(`pointerdown with no pointermove: aim unchanged ${r.control.unchanged}/${r.control.total}${r.control.unchanged === r.control.total ? ' (the move turns, the press does not)' : ''}`);
-  console.log('excludes  the render frame (no game-loop frame reads the input at HEAD), server RTT and network, the 50 ms');
-  console.log('          server tick, compositor and display scanout, the OS pointer stack (events are synthetic DOM events)');
+  if (live.started) {
+    const lt = live.trials,
+      lf = lt.map(t => t.frameMs),
+      lh = lt.map(t => t.handler),
+      consumed = lt.filter(t => t.consumed).length;
+    console.log('');
+    console.log(`live loop  frames ${live.frames}, playable in ${live.playableMs} ms, errors ${live.error ? live.error.split('\n')[0] : 'none'}`);
+    console.log(`live handler p50 ${f(pct(lh, 0.5))} ms  p95 ${f(pct(lh, 0.95))} ms  max ${f(Math.max(...lh))} ms`);
+    console.log(`live click -> frame consumed  p50 ${f(pct(lf, 0.5))} ms  p95 ${f(pct(lf, 0.95))} ms  max ${f(Math.max(...lf))} ms`);
+    console.log(`live clicks consumed by the loop: ${consumed}/${lt.length}`);
+  } else {
+    console.log(`live loop  not started: ${live.why}`);
+  }
+  console.log('excludes  server RTT and network, the 50 ms server tick, compositor and display scanout, the OS pointer');
+  console.log('          stack (events are synthetic DOM events)');
 } finally {
   if (browser) await browser.close();
   if (server) server.child.kill();

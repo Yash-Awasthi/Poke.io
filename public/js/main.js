@@ -25,6 +25,15 @@ const el = (tag, cls, text) => {
   if (text !== undefined) e.textContent = text;
   return e;
 };
+// HUD writes go through these so a missing node skips the update instead of stopping the frame loop.
+const setText = (sel, text) => {
+  const e = $(sel);
+  if (e) e.textContent = text;
+};
+const setStyle = (sel, prop, val) => {
+  const e = $(sel);
+  if (e) e.style[prop] = val;
+};
 const store = {
   get: k => {
     try {
@@ -376,19 +385,24 @@ let last = 0,
 // Time to playable: the first frame drawn with a live player in it. Read it in the browser console or as
 // window.__pokeio.playableMs; tools/load-report.mjs prints the page weight that goes with it.
 performance.mark('pokeio:boot');
-const stats = (window.__pokeio = { playableMs: null, frames: 0, sprites: 0 });
+const stats = (window.__pokeio = { playableMs: null, frames: 0, sprites: 0, aim: null, frameMs: 0 });
 
 function loop(now) {
+  const frameStart = performance.now();
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   const mine = snap.p.find(p => p.id === me?.id);
   const blocked = !mine || me?.dead || document.activeElement === $('#chatIn');
-  if (!spectating) src.input(blocked ? { ix: 0, iy: 0, aim: mine?.a || 0, use: -1 } : input.read(renderer, mine, snap.p));
+  const cmd = blocked ? { ix: 0, iy: 0, aim: mine?.a || 0, use: -1 } : input.read(renderer, mine, snap.p);
+  if (!spectating) {
+    src.input(cmd);
+    if (!blocked) stats.aim = cmd.aim;
+  }
   if (spectating) {
     const on = leader(snap.p);
     renderer.follow = on || null;
     setOnce('watch', on?.id, v => {
-      $('#spectateName').textContent = on ? `${on.n} · Lv${on.l}` : 'waiting for a leader…';
+      setText('#spectateName', on ? `${on.n} · Lv${on.l}` : 'waiting for a leader…');
     });
   }
   const f = src.frame(dt);
@@ -407,7 +421,8 @@ function loop(now) {
     stats.playableMs = Math.round(performance.getEntriesByName('pokeio:playable')[0].duration);
     console.info(`[pokeio] playable in ${stats.playableMs} ms with ${stats.sprites} sprites loaded`);
   }
-  if (!$('#worldMap').hidden) renderer.drawWorld($('#worldCanvas'), snap, me);
+  const worldMap = $('#worldMap');
+  if (worldMap && !worldMap.hidden) renderer.drawWorld($('#worldCanvas'), snap, me);
   hud(players, now);
   if (mine && !me.dead) {
     life.peak = Math.max(life.peak, mine.l);
@@ -423,6 +438,7 @@ function loop(now) {
     profile.best(mine.l);
     profile.save();
   }
+  stats.frameMs = performance.now() - frameStart;
   requestAnimationFrame(loop);
 }
 
@@ -645,18 +661,19 @@ function hud(players, now) {
   if (p) {
     const ratio = Math.max(0, p.hp / p.mh);
     setOnce('name', `${data.species[p.sp].n}${p.sh ? ' ✦' : ''}`, v => {
-      $('#meName').textContent = v;
+      setText('#meName', v);
     });
     setOnce('lv', p.l, v => {
-      $('#meLv').textContent = `Lv${v}`;
+      setText('#meLv', `Lv${v}`);
     });
     setOnce('hp', `${p.hp}/${p.mh}`, v => {
-      $('#hpText').textContent = v;
-      $('#hpFill').style.width = `${ratio * 100}%`;
-      $('#hpFill').style.background = ratio > 0.5 ? '#58d080' : ratio > 0.2 ? '#f8d030' : '#f85838';
+      setText('#hpText', v);
+      setStyle('#hpFill', 'width', `${ratio * 100}%`);
+      setStyle('#hpFill', 'background', ratio > 0.5 ? '#58d080' : ratio > 0.2 ? '#f8d030' : '#f85838');
     });
     setOnce('st', `${p.s}|${me.temp?.k}|${me.temp?.t}|${me.wx?.t}|${me.wx?.s}|${p.pt}|${me.streak}`, () => {
       const box = $('#meStatus');
+      if (!box) return;
       box.textContent = '';
       if (p.s && STATUS[p.s]) {
         const b = el('span', 'badge', STATUS[p.s][0]);
@@ -678,15 +695,18 @@ function hud(players, now) {
     });
     setOnce('ab', `${p.f}|${me.ab}`, () => {
       const a = data.abilities[me.ab];
-      $('#meAb').textContent = `${a?.n || me.ab}${ABIL[me.ab] ? '' : ' (no effect yet)'}`;
-      $('#meAb').title = a?.e || '';
-      if (!$('#info').hidden) showInfo($('#info'), p.f, me);
+      setText('#meAb', `${a?.n || me.ab}${ABIL[me.ab] ? '' : ' (no effect yet)'}`);
+      const ab = $('#meAb');
+      if (ab) ab.title = a?.e || '';
+      const info = $('#info');
+      if (info && !info.hidden) showInfo(info, p.f, me);
     });
-    $('#expFill').style.width = `${me.hi > me.lo ? ((me.exp - me.lo) / (me.hi - me.lo)) * 100 : 100}%`;
+    setStyle('#expFill', 'width', `${me.hi > me.lo ? ((me.exp - me.lo) / (me.hi - me.lo)) * 100 : 100}%`);
   }
   // Team mode: the shared score sits under the ability line, so it needs no extra widget.
   setOnce('team', `${me.team}|${JSON.stringify(me.th)}`, () => {
     const box = $('#teamScore');
+    if (!box) return;
     box.hidden = !me.team;
     if (!me.team) return;
     const t = me.th || {};
@@ -698,12 +718,14 @@ function hud(players, now) {
     const t = me.town && renderer.towns.find(x => x.n === me.town && x.region === me.region);
     if (t) visited.add(t.id);
     if (!me.dead) showSign(me.town || REGIONS[me.region]?.n, me.town ? `${REGIONS[me.region]?.n} · Pokémon Center` : BIOMES[me.biome]?.n);
-    $('#where').textContent = `${REGIONS[me.region]?.n} · ${me.town ? `${me.town} (Pokémon Center: healing)` : BIOMES[me.biome]?.n}`;
+    setText('#where', `${REGIONS[me.region]?.n} · ${me.town ? `${me.town} (Pokémon Center: healing)` : BIOMES[me.biome]?.n}`);
   });
   setOnce('bag', `${me.balls}|${me.item}`, () => {
     const it = HELD[me.item];
-    $('#ballBtn').querySelector('.n').textContent = `×${me.balls}`;
+    const n = $('#ballBtn')?.querySelector('.n');
+    if (n) n.textContent = `×${me.balls}`;
     const box = $('#held');
+    if (!box) return;
     box.textContent = '';
     if (it) {
       const img = el('img');
@@ -729,14 +751,19 @@ function hud(players, now) {
         ? `${m.n}: ${KIND_HELP[m.k]}. ${m.c} ${m.t}, power ${m.p || '-'}, PP ${m.pp}${m.ail !== 'none' ? `, may cause ${m.ail}` : ''}${m.mh[1] > 1 ? `, hits ${m.mh[0]}-${m.mh[1]}x` : ''}`
         : '';
     });
-    if (m) b.lastChild.style.height = `${Math.min(1, me.cd[i] / cooldown(m.pp, m.p)) * 100}%`;
+    const cd = b.querySelector('.cd');
+    if (m && cd) cd.style.height = `${Math.min(1, me.cd[i] / cooldown(m.pp, m.p)) * 100}%`;
   });
 
-  $('#dodgeBtn').lastChild.style.height = `${Math.min(1, me.dcd / me.dmax) * 100}%`;
+  const dcd = $('#dodgeCd');
+  if (dcd) dcd.style.height = `${Math.min(1, me.dcd / me.dmax) * 100}%`;
   setOnce('ups', `${me.pts}|${me.up.join()}`, () => {
-    $('#ups').classList.toggle('has', me.pts > 0);
-    $('#ups').hidden = !(me.pts > 0);
-    $('#upPts').textContent = me.pts > 0 ? `${me.pts} point${me.pts > 1 ? 's' : ''} to spend` : 'Level up to earn points';
+    const ups = $('#ups');
+    if (ups) {
+      ups.classList.toggle('has', me.pts > 0);
+      ups.hidden = !(me.pts > 0);
+    }
+    setText('#upPts', me.pts > 0 ? `${me.pts} point${me.pts > 1 ? 's' : ''} to spend` : 'Level up to earn points');
     upBtns.forEach((b, i) => {
       b.textContent = '';
       const pips = el('span', 'pips');
@@ -744,10 +771,12 @@ function hud(players, now) {
       b.append(el('span', 'kk', UP_KEYS[i]), el('span', 'nm', STAT_NAMES[i]), pips, el('span', 'plus', me.up[i] >= UPGRADE_MAX ? 'MAX' : '+'));
       b.disabled = !(me.pts > 0) || me.up[i] >= UPGRADE_MAX;
     });
-    if (!$('#info').hidden && p) showInfo($('#info'), p.f, me);
+    const info = $('#info');
+    if (info && !info.hidden && p) showInfo(info, p.f, me);
   });
   setOnce('pending', me.pending, mv => {
     const box = $('#learn');
+    if (!box) return;
     box.hidden = !mv;
     if (!mv) return;
     box.textContent = '';
@@ -767,60 +796,71 @@ function hud(players, now) {
   const near = p && snap.p.find(q => q.np && q.np[3] && Math.hypot(q.x - p.x, q.y - p.y) < 300);
   promptLeader = near || null;
   setOnce('prompt', near ? `${near.id}|${near.np[4]}` : '', () => {
-    $('#prompt').hidden = !near;
+    const prompt = $('#prompt');
+    if (!prompt) return;
+    prompt.hidden = !near;
     if (!near) return;
     const [kind, r, idx] = near.np,
       reg = REGIONS[r];
     if (near.np[4]) {
-      $('#prompt').textContent = `${near.n} is resting...`;
+      prompt.textContent = `${near.n} is resting...`;
       return;
     }
     if (kind === 1) {
       const [n, t, badge] = reg.gyms[idx],
         got = profile.badges(r).includes(idx);
-      $('#prompt').textContent = `G: challenge ${n} (${t.toUpperCase()}) for the ${badge}${got ? ' ✓' : ''}`;
+      prompt.textContent = `G: challenge ${n} (${t.toUpperCase()}) for the ${badge}${got ? ' ✓' : ''}`;
     } else {
       const need = Math.min(8, reg.gyms.length),
         have = profile.badges(r).length;
-      $('#prompt').textContent =
+      prompt.textContent =
         have >= need ? `G: challenge the ${reg.league.n} (${reg.league.members.length} battles in a row)` : `${reg.league.n}: collect ${need} ${reg.n} badges first (${have}/${need})`;
     }
   });
   const br = snap.br;
-  $('#brBox').hidden = !br;
-  if (br) {
-    setOnce('br', `${br.round}|${br.alive}|${br.wait}|${br.shrink}|${br.over}|${br.ph}`, () => {
-      $('#brBox').textContent = br.over ? `Next round in ${br.over}s` : `Round ${br.round} · ${br.alive} alive · ${br.shrink ? 'ZONE CLOSING!' : `zone shrinks in ${br.wait}s`}`;
-      $('#brBox').classList.toggle('hot', !!br.shrink);
-    });
+  const brBox = $('#brBox');
+  if (brBox) {
+    brBox.hidden = !br;
+    if (br) {
+      setOnce('br', `${br.round}|${br.alive}|${br.wait}|${br.shrink}|${br.over}|${br.ph}`, () => {
+        const b = $('#brBox');
+        if (!b) return;
+        b.textContent = br.over ? `Next round in ${br.over}s` : `Round ${br.round} · ${br.alive} alive · ${br.shrink ? 'ZONE CLOSING!' : `zone shrinks in ${br.wait}s`}`;
+        b.classList.toggle('hot', !!br.shrink);
+      });
+    }
   }
   setOnce('dead', `${me.dead}|${br?.over ? 1 : 0}`, () => {
-    $('#death').hidden = !me.dead;
+    const death = $('#death');
+    if (death) death.hidden = !me.dead;
     if (!me.dead) return;
     pickers.forEach(pk => pk.refresh());
     const sp = p ? data.species[p.sp].n : 'Your Pokémon';
     const place = me.mode === 'br' && me.place ? ` You placed #${me.place}.` : '';
-    $('#deathMsg').textContent = `${sp} fainted!${me.killer ? ` KO'd by ${me.killer}.` : ''}${place}`;
+    setText('#deathMsg', `${sp} fainted!${me.killer ? ` KO'd by ${me.killer}.` : ''}${place}`);
     const { run, secs } = saveRun();
-    $('#lifeStats').textContent =
-      `This run: ${Math.floor(secs / 60)}m ${Math.round(secs % 60)}s · peak Lv${life.peak} · ${life.kos} KOs · ${life.cats} caught · ${metres(run)} m · ${life.badges} badges`;
-    $('#deathSub').textContent = me.mode === 'br' && !br?.over ? 'Spectating until the round ends...' : 'Pick a partner and jump back in:';
+    setText('#lifeStats', `This run: ${Math.floor(secs / 60)}m ${Math.round(secs % 60)}s · peak Lv${life.peak} · ${life.kos} KOs · ${life.cats} caught · ${metres(run)} m · ${life.badges} badges`);
+    setText('#deathSub', me.mode === 'br' && !br?.over ? 'Spectating until the round ends...' : 'Pick a partner and jump back in:');
   });
-  $('#respawnBtn').disabled = !(me.deadT > 1.5) || (me.mode === 'br' && !br?.over);
+  const respawn = $('#respawnBtn');
+  if (respawn) respawn.disabled = !(me.deadT > 1.5) || (me.mode === 'br' && !br?.over);
 
   if (now - lbAt > 500) {
     lbAt = now;
     const ranked = [...players.values()].filter(q => !q.w && !q.np).sort((a, b) => b.e - a.e);
     const list = $('#lbList');
-    list.textContent = '';
-    ranked.slice(0, 10).forEach(q => list.append(el('li', `${q.id === me.id ? 'mine' : ''} ${q.d ? 'out' : ''}`, `${q.n} · ${data.species[q.sp].n} Lv${q.l}${q.ks >= 3 ? ` ×${q.ks}` : ''}`)));
+    if (list) {
+      list.textContent = '';
+      ranked.slice(0, 10).forEach(q => list.append(el('li', `${q.id === me.id ? 'mine' : ''} ${q.d ? 'out' : ''}`, `${q.n} · ${data.species[q.sp].n} Lv${q.l}${q.ks >= 3 ? ` ×${q.ks}` : ''}`)));
+    }
     const rank = ranked.findIndex(q => q.id === me.id);
-    $('#myRank').textContent = rank >= 10 ? `You: #${rank + 1}` : '';
+    setText('#myRank', rank >= 10 ? `You: #${rank + 1}` : '');
   }
 }
 
 function renderParty(p) {
   const box = $('#party');
+  if (!box) return;
   box.textContent = '';
   const slot = (form, lvl, hp, mh, sh, label, onClick, cls) => {
     const b = el('button', `slot ${cls}`),

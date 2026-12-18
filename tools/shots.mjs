@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const OUT = path.join(ROOT, 'docs/screenshots/before');
+const OUT = path.join(ROOT, 'docs/screenshots/after');
 const CHROME = process.env.CHROME_BIN || 'C:/Users/Yash/AppData/Local/ms-playwright/chromium-1255/chrome-win64/chrome.exe';
 const MIN_BYTES = 20 * 1024;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -242,7 +242,7 @@ async function main() {
     for (const line of seen) console.log(`server ${url} ${line}`);
     if (seen.some(l => /loop (\d+) -> \1 frames/.test(l))) console.log('note: the game loop did not advance past its first frame; see docs/SCREENSHOTS.md');
     if (page.errors.length) console.log(`page errors: ${page.errors.length}\n  ${page.errors.join('\n  ')}`);
-    console.log(`${rows.length}/${SHOTS.length} shots captured into docs/screenshots/before/`);
+    console.log(`${rows.length}/${SHOTS.length} shots captured into docs/screenshots/after/`);
   } finally {
     if (page) await page.close();
     server.stop();
