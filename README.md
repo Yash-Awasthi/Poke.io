@@ -173,6 +173,7 @@ npm test
 The suite is deterministic: the simulation draws every random choice from a seed (`shared/rng.js`), so a replay is just `{seed, players, input log, tick length}` and `test/determinism.test.mjs` proves that a JSON round trip replays to the same snapshot hash.
 
 Alongside it: `npm run typecheck` (`tsc` with `checkJs` over `shared/`), `npm run lint:syntax`, `npm run format:check`, and a longer message fuzz with `FUZZ_MS=10000 npm test`.
+- **Playtest harness**: `node tools/playtest.mjs --scenario all --seed 20261219 --json` runs deterministic scripted scenarios; see [`docs/PLAYTEST.md`](docs/PLAYTEST.md).
 
 ## Code layout
 
