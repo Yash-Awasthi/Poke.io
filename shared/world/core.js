@@ -62,7 +62,6 @@ export function WorldCore(Base = class {}) {
       this.zones = [];
       this.strikes = [];
       this.orbs = new Map();
-      this.pending = [];
       this.og = new Map();
       this.fx = [];
       this.added = [];
@@ -241,6 +240,8 @@ export function WorldCore(Base = class {}) {
       for (let i = 0; i < n; i++) this.spawnTiered(this.addPlayer(this.pick(BOT_NAMES), this.pick(this.starters), { bot: true }));
     }
     removePlayer(id) {
+      const p = this.players.get(id);
+      if (p?.duel) this.endDuel(p, 'gone');
       this.players.delete(id);
     }
     setInput(p, i) {
@@ -256,19 +257,13 @@ export function WorldCore(Base = class {}) {
       p.ad = n(i.ad, 0, 2000) || 250;
       p.use = Number.isInteger(i.use) && i.use >= 0 && i.use < 4 ? i.use : -1;
       p.wantDodge = !!i.dodge;
-      p.wantThrow = !!i.throw;
+      p.wantCatch = !!(i.throw || i.catch);
     }
     tick(dt) {
       this.time += dt;
       for (const p of this.players.values()) this.step(p, dt);
       this.stepProj(dt);
       this.stepAreas(dt);
-      this.pending = this.pending.filter(c => {
-        if ((c.t -= dt) > 0) return true;
-        const q = this.players.get(c.q);
-        if (q) this.resolveCatch(q, this.players.get(c.a), c.p);
-        return false;
-      });
       if (this.zone) this.stepZone(dt);
       this.stepSky(dt);
       const want = Math.min(ORBS, 1000 * Math.max(1, this.anchors().length));
@@ -288,7 +283,7 @@ export function WorldCore(Base = class {}) {
         }
         if (n.value.a && !this.nearAnchor(n.value.x, n.value.y, FAR)) this.removeOrb(n.value);
       }
-      if (this.rand() < 0.2) for (const p of this.players.values()) if (p.wild && !p.boss && !p.aggro && !this.nearAnchor(p.x, p.y, FAR)) this.players.delete(p.id);
+      if (this.rand() < 0.2) for (const p of this.players.values()) if (p.wild && !p.boss && !p.duel && !p.aggro && !this.nearAnchor(p.x, p.y, FAR)) this.players.delete(p.id);
     }
     daylight() {
       return 0.5 - 0.5 * Math.cos((this.time / DAY) * Math.PI * 2 + Math.PI * 0.6);

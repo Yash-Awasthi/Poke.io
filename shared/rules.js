@@ -138,6 +138,10 @@ export function prep(d) {
   return d;
 }
 
+// Catch duel (user_requirement.md item 10 / BR-CATCH): C + attack starts a 1v1 duel; winning it catches the wild Pokémon.
+export const DUEL = Object.freeze({ range: 260, leash: 360, time: 60, aimCone: 0.9 });
+export const DUEL_RULE = 'Catch: hold C + attack a wild Pokémon to start a 1v1 duel; win = catch.';
+
 // Team mode, the rule set in one place.
 // - Two sides, RED and BLUE. A trainer joins the side with fewer members; a tie goes to RED. Bots and wilds are
 //   never on a side (a wild is everyone's enemy), so a lone player is not shot by their own bots' team.

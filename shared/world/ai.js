@@ -87,6 +87,7 @@ export function WorldAi(Base) {
       return p;
     }
     ambush(p, types, how, x, y) {
+      if (p.duel) return;
       if ([...this.players.values()].filter(q => q.wild).length > this.wildTarget + 20) return;
       const region = this.regionOf(p.x, p.y),
         L = clamp(p.lvl - 2 - ((this.rand() * 4) | 0), 2, 100);
@@ -140,6 +141,7 @@ export function WorldAi(Base) {
       const tier = BOT_TIERS[p.tier] || BOT_TIERS.normal;
       p.think = tier.react[0] + this.rand() * tier.react[1];
       if (p.npc) return this.thinkLeader(p);
+      if (p.duel && !p.wild && !p.npc) return;
       if (p.wander > 0) return;
       const moved = Math.hypot(p.x - (p.lx ?? 0), p.y - (p.ly ?? 0));
       p.lx = p.x;
@@ -156,7 +158,7 @@ export function WorldAi(Base) {
       let foe = null,
         fd = 480;
       for (const q of this.players.values()) {
-        if (q === p || q.dead || q.prot > 0 || q.catching > 0) continue;
+        if (q === p || q.dead || q.prot > 0 || q.duel) continue;
         const provoked = p.lastHit === q.id || q.aggro === p.id;
         // Bots leave much weaker trainers alone unless provoked, so fresh spawns get room to grow.
         if (!provoked && (q.lvl < p.lvl - 8 || (q.wild && q.lvl > p.lvl + 3))) continue;
@@ -183,13 +185,19 @@ export function WorldAi(Base) {
       if (best) this.steer(p, best.x - p.x, best.y - p.y);
     }
     thinkWild(p) {
+      if (p.duel) {
+        const d = this.players.get(p.duel.id);
+        if (d && !d.dead) this.fight(p, d, Math.hypot(d.x - p.x, d.y - p.y));
+        return;
+      }
       const f = p.aggro && this.players.get(p.aggro);
+      const foe = f && !f.dead && !(f.duel && f.duel.id !== p.id) ? f : null;
       // In quiet mode a wild only fights back: it never picks a trainer as a target on its own.
-      if (f && !f.dead && p.aggroT > 0 && !(this.quiet && !f.wild)) return this.fight(p, f, Math.hypot(f.x - p.x, f.y - p.y));
+      if (foe && p.aggroT > 0 && !(this.quiet && !foe.wild)) return this.fight(p, foe, Math.hypot(foe.x - p.x, foe.y - p.y));
       p.aggro = 0;
       if (p.boss && !this.quiet) {
         for (const q of this.players.values()) {
-          if (!q.wild && !q.dead && q.prot <= 0 && Math.hypot(q.x - p.x, q.y - p.y) < 380) {
+          if (!q.wild && !q.dead && q.prot <= 0 && !q.duel && Math.hypot(q.x - p.x, q.y - p.y) < 380) {
             p.aggro = q.id;
             p.aggroT = 8;
             return;
@@ -293,7 +301,7 @@ export function WorldAi(Base) {
     }
     challenge(p, id, badges) {
       const L = this.players.get(id);
-      if (!L?.npc || !L.dormant || L.cool > 0 || p.dead || p.wild || Math.hypot(L.x - p.x, L.y - p.y) > 340) return;
+      if (!L?.npc || !L.dormant || L.cool > 0 || p.dead || p.wild || p.duel || Math.hypot(L.x - p.x, L.y - p.y) > 340) return;
       const need = Math.min(8, REGIONS[L.npc.region].gyms.length);
       if (L.npc.kind === 'league' && (badges | 0) < need) return this.fx.push({ k: 'txt', id: L.id, s: `Come back with ${need} ${REGIONS[L.npc.region].n} badges!` });
       L.npc.stage = 0;
@@ -341,6 +349,7 @@ export function WorldAi(Base) {
       const ch = this.players.get(L.challenger);
       if (!ch) return;
       if (Math.hypot(L.x - L.home[0], L.y - L.home[1]) > 600) return this.steer(L, L.home[0] - L.x, L.home[1] - L.y);
+      if (ch.duel) return;
       if (L.party.length && L.hp < L.mh * 0.25 && L.swapCd <= 0) {
         const i = L.party.findIndex(m => !m.fainted);
         if (i >= 0) return this.swapTo(L, i);

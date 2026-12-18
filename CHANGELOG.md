@@ -19,6 +19,8 @@ data manifest.
 - Pokémon body sizes now follow each species/form's real PokeAPI height on a log-like normalized scale (10.95–56): level no longer changes size, bigger species still render bigger without extreme sizes, and bosses/Gigantamax no longer inflate a Pokémon beyond its actual form height.
 - Type-matched movesets (binding requirement 4): every Pokemon's move slots now come only from moves whose type is one of its current form's types. Sets are built from the form's own-type learnset, an authored 18-type tutor table and a deterministic fallback ladder, filling sets from the own-type learnset plus tutor while staying valid on sparse fixture data; level-up learning, evolution and Mega/Dynamax/Gigantamax forms enforce the rule, and temporary forms restore their previous moveset when they expire.
 - Balance and dominance tables refreshed after the moveset change (`docs/BALANCE.md`, `docs/DOMINANCE.md`): 1000 matches, 861 decided / 139 draws, digest f34ec0ef..., Position A 0.496 [0.463, 0.529] (2 dominant moves: water-pulse 0.824, confusion 0.742); 600 games / 141 draws, Position A 0.495 [0.449, 0.540], orb-farm 0.693 [0.636, 0.745], ranged-kite 0.620 [0.563, 0.674], melee-chase 0.246 [0.204, 0.294] (verdict unchanged);
+- Catch duels replace ball throwing (binding requirement item 10): hold C (or gamepad LB / touch CATCH) and attack a wild Pokemon to start a 1v1 duel; no other Pokemon can damage, status, push or assist into either duelist, and defeating the wild catches it into your party or PC (PC_MAX 30). Ball throw, catch chance rolls, 5% refusal and trainer copy-catches are removed; timeout, leash, loss, Fly and disconnect release the wild; ball rewards/quests now grant bonus EXP.
+- Balance and dominance tables remain the iteration-10 measurements; catch-duel change is behavior-neutral for bot tournaments (bots carry no catch intent) and will be re-measured with the next balance iteration.
 
 ### Added
 
@@ -28,6 +30,7 @@ data manifest.
 - Binding-requirements gap audit: `docs/REQUIREMENTS_AUDIT.md` maps all 15 `user_requirement.md` items to existing evidence and open BR gap items.
 - Body-size normalization design note: `docs/loop/designs/body-size-normalization.md`.
 - Type-matched moveset docs: `docs/loop/designs/type-matched-movesets.md` (design spec: rule, tutor table, fallback ladder, enforcement, tests) and `docs/TYPE_MATCHED_MOVESETS.md` (player and developer reference).
+- Catch duel docs: `docs/loop/designs/catch-duel.md` (design spec: trigger, isolation matrix, lifecycle, PC storage) and `docs/CATCH_DUEL.md` (player and developer reference).
 
 ## 1.0.0 - 2026-11-26
 

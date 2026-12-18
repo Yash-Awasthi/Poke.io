@@ -1,6 +1,6 @@
 ﻿// WorldProgression: progression methods, mixed into World by sim.js.
 import { isOwnType, tutorAtLevel, tutorEntries } from '../typedMoves.js';
-import { ABIL, BALLS_MAX, HELD, HELD_NAMES, MON_KEYS, SPAWN_PROT, UPGRADE_MAX, UPGRADE_STEP, WEATHER, bodySize, calcStat, clamp, cooldown, natureMul, pickAbility } from './util.js';
+import { ABIL, HELD, HELD_NAMES, MON_KEYS, PARTY_MAX, PC_MAX, SPAWN_PROT, UPGRADE_MAX, UPGRADE_STEP, WEATHER, bodySize, calcStat, clamp, cooldown, natureMul, pickAbility } from './util.js';
 
 const LEARNSET_SRC = 0,
   TUTOR_SRC = 1;
@@ -94,8 +94,11 @@ export function WorldProgression(Base) {
         pts: 0,
         rf: null,
         item: null,
-        balls: p.bot ? 0 : 3,
+        // Ball-throw fields are zeroed compatibility placeholders; catching no longer consumes balls.
+        balls: 0,
         party: [],
+        pc: p.pc || [],
+        duel: null,
         swapCd: 0,
         streak: 0,
         wet: 0,
@@ -122,7 +125,73 @@ export function WorldProgression(Base) {
       p.hx = p.x;
       p.hy = p.y;
     }
-    // How useful a move is for this PokÃ©mon in real-time play: damage per second shaped by STAB, its attacking stat and quirks.
+    /**
+     * Build a plain Pokémon snapshot (MON_KEYS keys in order plus fainted) without touching world state,
+     * mutating the extra arrays, or emitting fx.
+     * RNG draws: 6 for iv only when extra.iv is not a 6-element array; 1 for nat only when extra.nat is not an integer in [0,24]; 0 otherwise (shiny is never rolled; startMoves is deterministic).
+     * @param {string} sp Species id; unknown ids fall back to the first starter.
+     * @param {number} [lvl=5] Level, rounded and clamped to [1, 100].
+     * @param {any} [extra] Optional overrides: rf, form, iv (6 numbers), nat (0..24), shiny, up (6 numbers), moves, hp.
+     * @returns {object|null} Plain mon snapshot, or null when neither the form nor the base form has Pokémon data.
+     */
+    makeMon(sp, lvl = 5, extra = {}) {
+      if (!this.d.species[sp]) sp = this.starters[0];
+      lvl = clamp(Math.round(Number.isFinite(lvl) ? lvl : 5), 1, 100);
+      extra = extra || {};
+      const rf = extra.rf || null;
+      const form = extra.form && this.d.pokemon[extra.form] ? extra.form : this.formFor(sp, rf);
+      const iv = Array.isArray(extra.iv) && extra.iv.length === 6 ? extra.iv.map(v => clamp(Math.floor(Number(v)) || 0, 0, 31)) : Array.from({ length: 6 }, () => (this.rand() * 32) | 0);
+      const nat = Number.isInteger(extra.nat) && extra.nat >= 0 && extra.nat < 25 ? extra.nat : (this.rand() * 25) | 0;
+      const up = Array.isArray(extra.up) && extra.up.length === 6 ? extra.up.map(v => clamp(Math.floor(Number(v)) || 0, 0, UPGRADE_MAX)) : [0, 0, 0, 0, 0, 0];
+      const given = Array.isArray(extra.moves) ? extra.moves.filter(mv => this.d.moves[mv]).slice(0, 4) : [];
+      const moves = given.length ? given : this.startMoves(form, lvl);
+      const pk = this.d.pokemon[form] || this.d.pokemon[this.d.species[sp]?.base];
+      if (!pk) return null;
+      const mh = Math.round(calcStat(pk.s[0], lvl, true, iv[0]) * (1 + up[0] * UPGRADE_STEP));
+      const hp = extra.hp !== undefined && Number.isFinite(extra.hp) ? clamp(Math.round(extra.hp), 1, mh) : mh;
+      return {
+        rf,
+        sp,
+        form,
+        lvl,
+        exp: this.expAt(sp, lvl),
+        hp,
+        mh,
+        moves,
+        cd: [0, 0, 0, 0],
+        iv,
+        nat,
+        up,
+        pts: 0,
+        status: null,
+        statusT: 0,
+        st: [0, 0, 0, 0, 0],
+        shiny: !!extra.shiny,
+        item: null,
+        pending: null,
+        fainted: false,
+      };
+    }
+    /**
+     * Store a plain mon snapshot in the party, or in PC storage when the party is full.
+     * PC storage keeps the newest PC_MAX (30) entries and drops the oldest. No fx, text, RNG or mutation of mon.
+     * @param {any} p Player object.
+     * @param {any} mon Plain mon snapshot.
+     * @returns {{ to: 'party' | 'pc', box: number | null } | null} Where the mon landed; box is the 0-based index in p.pc for 'pc'.
+     */
+    giveMon(p, mon) {
+      if (!p || !mon) return null;
+      if (!Array.isArray(p.party)) p.party = [];
+      if (!Array.isArray(p.pc)) p.pc = [];
+      if (p.party.length < PARTY_MAX) {
+        p.party.push(mon);
+        return { to: 'party', box: null };
+      }
+      p.pc.push(mon);
+      while (p.pc.length > PC_MAX) p.pc.shift();
+      return { to: 'pc', box: p.pc.length - 1 };
+    }
+    // How useful a move is for this Pokémon in real-time play: damage per second shaped by STAB, its attacking stat and quirks.
     moveScore(pk, mv) {
       const m = this.d.moves[mv];
       if (!m) return 0;
@@ -259,7 +328,8 @@ export function WorldProgression(Base) {
     }
     reward(p, kind) {
       if (p.dead || p.wild) return;
-      if (kind === 'balls') p.balls = Math.min(BALLS_MAX, p.balls + 4);
+      // Ball rewards were converted to bonus EXP because catching no longer consumes balls.
+      if (kind === 'balls') this.gain(p, this.lvlChunk(p) * 6);
       else if (kind === 'candy') this.spawnOrb('rare-candy', p.x + 30, p.y);
       else if (kind === 'item') this.spawnOrb(this.pick(HELD_NAMES), p.x - 30, p.y);
       else if (kind === 'exp') this.gain(p, this.lvlChunk(p) * 12);
@@ -305,7 +375,7 @@ export function WorldProgression(Base) {
     }
     swapTo(p, i) {
       const m = p.party[i];
-      if (p.dead || p.swapCd > 0 || !m || m.fainted || p.catching > 0) return false;
+      if (p.dead || p.swapCd > 0 || !m || m.fainted || p.catching > 0 || p.duel) return false;
       const cur = this.pack(p);
       this.load(p, m);
       p.party[i] = cur;
@@ -324,10 +394,8 @@ export function WorldProgression(Base) {
       const boost = (p.A.pickup ? 1.2 : 1) * (I.exp || 1) * (1 + 0.1 * Math.min(p.streak, 10));
       if (k === 'e') return this.gain(p, chunk * o.v * boost);
       if (k === 'x') return this.gain(p, o.v * (I.exp || 1) * (1 + 0.1 * Math.min(p.streak, 10)));
-      if (k === 'poke-ball') {
-        p.balls = Math.min(BALLS_MAX, p.balls + 2);
-        return;
-      }
+      // Ball orbs now count as minor food; catching no longer consumes balls.
+      if (k === 'poke-ball') return this.gain(p, chunk * 0.5 * (o.v || 1) * boost);
       if (HELD[k]) {
         if (p.item) {
           const a = p.face + Math.PI;
@@ -530,7 +598,7 @@ export function WorldProgression(Base) {
         if (p.moves.length < 4) {
           if (this.setScore(pk, [...p.moves, mv]) > this.setScore(pk, p.moves)) {
             p.moves.push(mv);
-            p.cd.push(0);
+            if (Array.isArray(p.cd)) p.cd[p.moves.length - 1] = 0;
             this.learned(p, mv, null);
           }
           continue;

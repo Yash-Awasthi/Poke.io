@@ -1,4 +1,6 @@
-// Mouse steering, WASD, gamepad and touch joystick, all reduced to analog {ix, iy, aim, ad, use}.
+// Mouse steering, WASD, gamepad and touch joystick, all reduced to analog {ix, iy, aim, ad, use, dodge, throw}.
+// `use` is the attack slot (move 1-4) and `throw` means a catch is armed: hold C, pad LB or the touch CATCH button.
+// An intent that carries catch armed and an attack together starts a 1v1 duel instead of throwing a ball; winning it is the catch.
 // The DOM only forwards events into the touchStart/touchMove/touchEnd methods below; the math lives in touch.js.
 import { stickVector, pickTarget, TAP_SLOP, TAP_MS } from './touch.js';
 import { padIntent, activePad } from './gamepad.js';
@@ -59,6 +61,8 @@ export class Input {
       this.keys.clear();
       this.mouse.l = this.mouse.r = false;
       this.held = -1;
+      // Losing focus must not leave catch armed.
+      this.throwHeld = false;
     });
     canvas.addEventListener('mousemove', e => {
       Object.assign(this.mouse, { x: e.clientX, y: e.clientY, seen: true });
@@ -135,7 +139,10 @@ export class Input {
       b.addEventListener(ev, fn, { passive: false });
   }
 
-  bindThrow(b) {
+  // CATCH button (touch or mouse): holding it arms a catch, released on lift, cancel or leave.
+  // The button is optional, so a missing element is a no-op rather than a crash on load.
+  bindCatch(b) {
+    if (!b) return;
     const down = e => {
       e.preventDefault();
       this.throwHeld = true;
@@ -147,10 +154,17 @@ export class Input {
       ['touchstart', down],
       ['mousedown', down],
       ['touchend', up],
+      ['touchcancel', up],
+      ['pointercancel', up],
       ['mouseup', up],
       ['mouseleave', up],
     ])
       b.addEventListener(ev, fn, { passive: false });
+  }
+
+  // Old name for the same binding, kept so existing callers keep working.
+  bindThrow(b) {
+    this.bindCatch(b);
   }
 
   pad() {
@@ -207,7 +221,8 @@ export class Input {
     }
 
     // A pad is the third way in, mapped by the same pure function the gamepad test drives: left stick is WASD,
-    // right stick is aim, and the shoulder buttons sit on the same dodge/throw flags the Q and C keys set.
+    // right stick is aim, and the shoulder buttons sit on the same dodge/catch flags the Q and C keys set
+    // (RB dodges, LB arms a catch; face buttons and triggers feed the attack slot `use`).
     const pi = padIntent(this.pad());
     let dodge = k('KeyQ') || this.dodgeHeld || !!pi?.dodge;
     const thrPad = !!pi?.throw;
@@ -265,6 +280,8 @@ export class Input {
     if (use < 0 && this.mouse.r) use = 1;
     if (use < 0 && k('Space')) use = 2;
     if (use < 0 && k('KeyE')) use = 3;
+    // `throw` is the wire flag for catch armed, from any of the three sources (keyboard C, touch CATCH, pad LB).
+    // Combined with an attack in the same intent (`use >= 0`, computed above), the server starts a 1v1 duel.
     const thr = k('KeyC') || this.throwHeld || thrPad;
     return { ix, iy, aim, ad, use, dodge, throw: thr };
   }

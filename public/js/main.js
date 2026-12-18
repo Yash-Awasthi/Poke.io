@@ -132,7 +132,7 @@ const renderer = new Renderer($('#game'), $('#mini'), data);
 const moveBtns = [...document.querySelectorAll('#moves .move')];
 const input = new Input($('#game'), moveBtns);
 input.bindDodge($('#dodgeBtn'));
-input.bindThrow($('#ballBtn'));
+input.bindCatch($('#catchBtn'));
 const UP_KEYS = ['5', '6', '7', '8', '9', '0'];
 const upBtns = STAT_NAMES.map((n, i) => {
   const b = el('button', 'up');
@@ -452,7 +452,7 @@ function loop(now) {
   last = now;
   const mine = snap.p.find(p => p.id === me?.id);
   const blocked = !mine || me?.dead || document.activeElement === $('#chatIn');
-  const cmd = blocked ? { ix: 0, iy: 0, aim: mine?.a || 0, use: -1 } : input.read(renderer, mine, snap.p);
+  const cmd = blocked ? { ix: 0, iy: 0, aim: mine?.a || 0, use: -1, dodge: false, throw: false } : input.read(renderer, mine, snap.p);
   if (!spectating) {
     src.input(cmd);
     if (!blocked) stats.aim = cmd.aim;
@@ -573,6 +573,18 @@ function near(e, players, dist = 900) {
   return m && p && Math.hypot(p.x - m.x, p.y - m.y) < dist;
 }
 
+// Display name for one side of a duel fx: precomputed name fields first, then player ids looked up in the snapshot map.
+function duelWho(e, players, nameKeys, idKeys) {
+  for (const k of nameKeys) if (typeof e[k] === 'string' && e[k]) return e[k];
+  for (const k of idKeys) {
+    const v = e[k];
+    if (v === undefined || v === null) continue;
+    const p = players?.get(v) ?? (typeof v === 'string' ? players?.get(Number(v)) : null);
+    if (p?.n) return p.n;
+  }
+  return '';
+}
+
 function onFx(e, players) {
   stats.fxEvents = (stats.fxEvents || 0) + 1;
   const mine = e.id === me?.id;
@@ -610,13 +622,36 @@ function onFx(e, players) {
     toast(e.s);
     const p = snap.p.find(q => q.id === me.id);
     if (p) audio.cry(dex(p.sp), evolutionStage(p.sp, data.species));
+  } else if (e.k === 'duel' || e.k === 'duelEnd') {
+    // Duel fx carry a short message and/or ids on the challenger (by/a/id) and target (to/tgt/b/w) sides.
+    // Narrate our own duel (or a nearby one) once; far-away duels stay quiet so the dialog queue is not flooded.
+    const mate = duelMate,
+      sides = [e.by, e.a, e.id, e.to, e.tgt, e.b, e.w],
+      who = sides.some(v => v !== undefined && v !== null && (v === me?.id || (mate && v === mate))),
+      located = sides.some(v => v !== undefined && v !== null) || Number.isFinite(e.x);
+    if (who || !located || near(e, players, 1200)) {
+      if (e.k === 'duel') {
+        const a = duelWho(e, players, ['an', 'aN'], ['by', 'a', 'id']),
+          b = duelWho(e, players, ['bn', 'bN'], ['to', 'tgt', 'b', 'w']);
+        say(typeof e.s === 'string' && e.s ? e.s : a && b ? `${a} challenges ${b}!` : a || b ? `${a || b} starts a duel!` : 'Duel started!');
+        audio.play('lvl');
+      } else {
+        say(typeof e.s === 'string' && e.s ? e.s : 'The duel ended.');
+        audio.play('ko');
+      }
+    }
+    if (e.k === 'duelEnd' && who) duelMate = 0;
   } else if (e.k === 'catch' && mine) {
     audio.play('caught');
     say(e.s);
-    for (const m of profile.caught(e.sp, snap.p.find(p => p.id === e.id)?.sh)) say(m);
-    audio.cry(dex(e.sp), evolutionStage(e.sp, data.species));
-    life.cats++;
-    questDone(quests.on({ k: 'catch', types: data.pokemon[data.species[e.sp].base].t }, {}));
+    const sp = e.sp && data.species[e.sp] ? e.sp : null,
+      sh = e.sh ?? snap.p.find(p => p.id === e.id)?.sh ?? 0;
+    if (sp) {
+      for (const m of profile.caught(sp, sh)) say(m);
+      audio.cry(dex(sp), evolutionStage(sp, data.species));
+      life.cats++;
+      questDone(quests.on({ k: 'catch', types: data.pokemon[data.species[sp].base]?.t }, {}));
+    }
     pickers.forEach(p => p.refresh());
     profile.save();
   } else if (e.k === 'raid' && mine) {
@@ -694,15 +729,25 @@ function addChat(m) {
 }
 
 let shown = {},
-  promptLeader = null;
+  promptLeader = null,
+  duelMate = 0; // partner id of the local player's catch duel, so the matching duelEnd fx is recognised after the snapshot clears it
 const setOnce = (key, val, fn) => {
   if (!(key in shown) || shown[key] !== val) {
     shown[key] = val;
     fn(val);
   }
 };
+// PC summary from the snapshot can be a plain count, an array of stored mons, or an object carrying n/count.
+function pcCount(pc) {
+  if (Array.isArray(pc)) return pc.length;
+  if (typeof pc === 'number') return Number.isFinite(pc) ? Math.max(0, Math.floor(pc)) : 0;
+  if (typeof pc?.n === 'number') return pc.n;
+  if (typeof pc?.count === 'number') return pc.count;
+  return 0;
+}
 function hud(players, now) {
   if (!me) return;
+  if (me.duel?.id) duelMate = me.duel.id;
   const p = players.get(me.id);
   if (p) {
     const ratio = Math.max(0, p.hp / p.mh);
@@ -718,10 +763,15 @@ function hud(players, now) {
       const fill = $('#hpFill');
       if (fill) fill.className = ratio > 0.5 ? 'ok' : ratio > 0.2 ? 'warn' : 'low';
     });
-    setOnce('st', `${p.s}|${me.temp?.k}|${me.temp?.t}|${me.wx?.t}|${me.wx?.s}|${p.pt}|${me.streak}`, () => {
+    setOnce('st', `${p.s}|${me.temp?.k}|${me.temp?.t}|${me.wx?.t}|${me.wx?.s}|${p.pt}|${me.streak}|${me.duel ? 1 : 0}|${p.dl ? 1 : 0}`, () => {
       const box = $('#meStatus');
       if (!box) return;
       box.textContent = '';
+      if (me.duel || p.dl) {
+        const b = el('span', 'badge', 'DUEL');
+        b.title = '1v1 catch duel: defeat your opponent to catch it';
+        box.append(b, ' ');
+      }
       if (p.s && STATUS_UI[p.s]) {
         const u = statusUi(p.s);
         const b = el('span', 'badge', u.label);
@@ -770,10 +820,12 @@ function hud(players, now) {
     if (!me.dead) showSign(me.town || REGIONS[me.region]?.n, me.town ? `${REGIONS[me.region]?.n} · Pokémon Center` : BIOMES[me.biome]?.n);
     setText('#where', `${REGIONS[me.region]?.n} · ${me.town ? `${me.town} (Pokémon Center: healing)` : BIOMES[me.biome]?.n}`);
   });
-  setOnce('bag', `${me.balls}|${me.item}`, () => {
+  setOnce('bag', `${me.item}|${pcCount(me.pc)}`, () => {
     const it = HELD[me.item];
-    const n = $('#ballBtn')?.querySelector('.n');
-    if (n) n.textContent = `×${me.balls}`;
+    const pc = pcCount(me.pc);
+    setText('#pcHud', `PC ${pc}`);
+    const pcEl = $('#pcHud');
+    if (pcEl) pcEl.title = `Pokémon stored in your PC: ${pc}`;
     const box = $('#held');
     if (!box) return;
     box.textContent = '';
@@ -943,7 +995,11 @@ function renderParty(p) {
   };
   if (p) slot(p.f, p.l, p.hp, p.mh, p.sh, 'ACTIVE', null, 'active');
   me.party.forEach((m, i) => slot(m.form, m.lvl, m.hp, m.mh, m.sh, m.fainted ? 'FAINTED' : me.swapCd > 0 ? '...' : i ? 'R×2' : 'R', () => src.swap(i), m.fainted ? 'fainted' : ''));
-  for (let i = me.party.length; i < 2; i++) box.append(el('div', 'slot empty', 'Catch with C'));
+  for (let i = me.party.length; i < 2; i++) {
+    const empty = el('div', 'slot empty', 'C + attack');
+    empty.title = 'Hold C + attack a wild Pokémon to start a 1v1 duel; win to catch it';
+    box.append(empty);
+  }
 }
 
 function openJourney() {

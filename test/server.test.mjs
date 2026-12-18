@@ -285,7 +285,7 @@ test('per-type schemas drop out-of-range and unknown messages without throwing',
   join(a, 'Ash', 'charmander');
   const init = await ma.waitFor(m => m.t === 'init', 'init', 5000);
   const first = await ma.waitFor(m => m.t === 's', 'snapshot');
-  const balls = first.me.balls;
+  const exp = first.me.exp;
 
   // The first three rejections are logged verbatim, then only every 100th: keep the three probes first.
   const junk = [
@@ -310,11 +310,13 @@ test('per-type schemas drop out-of-range and unknown messages without throwing',
 
   const after = ma.msgs.filter(m => m.t === 's');
   assert.ok(after.length > 1, 'the tick keeps running after junk messages');
-  assert.equal(after.at(-1).me.balls, balls, 'no junk message changed the player');
+  assert.equal(after.at(-1).me.exp, exp, 'no junk message changed the player');
 
+  // A ball reward now grants bonus EXP instead of adding Poké Balls.
   a.send(JSON.stringify({ t: 'reward', kind: 'balls' }));
-  const bumped = await ma.waitFor(m => m.t === 's' && m.me.balls > balls, 'a valid reward', 2000);
-  assert.ok(bumped.me.balls > balls, 'a valid message of the same type still works');
+  const bumped = await ma.waitFor(m => m.t === 's' && m.me.exp > exp, 'a valid reward', 2000);
+  assert.ok(bumped.me.exp > exp, 'a valid message of the same type still works');
+  assert.equal(bumped.me.balls ?? 0, 0, 'the ball reward no longer adds balls');
 });
 
 test('a message flood closes the socket with 1008 and normal traffic survives', async t => {

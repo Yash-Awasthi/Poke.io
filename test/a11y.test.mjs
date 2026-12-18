@@ -1474,7 +1474,7 @@ test('phone and coarse-pointer rules give every touch control a 44px minimum hei
   const targets = [
     { label: '#moves .move', classes: ['.move'] },
     { label: '#dodgeBtn', classes: ['.move'] },
-    { label: '#ballBtn', classes: ['.btn', '.btn.small'] },
+    { label: '#catchBtn', classes: ['.btn', '.btn.small'] },
     { label: '#touchBar .btn', classes: ['.btn', '.btn.small'] },
     { label: '#tools button', classes: ['.btn', '.btn.small'] },
   ];

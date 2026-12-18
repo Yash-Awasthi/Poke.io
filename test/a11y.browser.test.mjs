@@ -909,10 +909,10 @@ test('H4b phone 360x640 touch targets >= 44 px and no persistent HUD overlaps', 
         });
         return { sel, label, count: els.length, visibleCount };
       };
-      const summary = [add('#moves .move', '#moves .move'), add('#dodgeBtn', '#dodgeBtn'), add('#ballBtn', '#ballBtn'), add('#touchBar .btn', '#touchBar .btn'), add('#tools button', '#tools button')];
+      const summary = [add('#moves .move', '#moves .move'), add('#dodgeBtn', '#dodgeBtn'), add('#catchBtn', '#catchBtn'), add('#touchBar .btn', '#touchBar .btn'), add('#tools button', '#tools button')];
       return { rows, summary };
     })()`);
-    const expected = { '#moves .move': 4, '#dodgeBtn': 1, '#ballBtn': 1, '#touchBar .btn': 2, '#tools button': 6 };
+    const expected = { '#moves .move': 4, '#dodgeBtn': 1, '#catchBtn': 1, '#touchBar .btn': 2, '#tools button': 6 };
     for (const s of targets.summary) {
       if (s.count !== expected[s.sel]) fails.push(`phone 360: expected ${expected[s.sel]} ${s.sel} elements, found ${s.count}`);
       if (s.visibleCount !== expected[s.sel]) fails.push(`phone 360: expected ${expected[s.sel]} visible ${s.sel} elements at 360x640, found ${s.visibleCount}`);

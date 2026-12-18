@@ -2,7 +2,7 @@
 import { REGIONS } from '/shared/sim.js';
 
 const TYPES = ['normal', 'fire', 'water', 'electric', 'grass', 'ice', 'fighting', 'poison', 'ground', 'flying', 'psychic', 'bug', 'rock', 'ghost', 'dragon', 'dark', 'steel', 'fairy'];
-const REWARDS = { balls: '4 Poké Balls', candy: 'Rare Candy', item: 'a held item', exp: 'bonus EXP' };
+const REWARDS = { exp: 'bonus EXP', candy: 'Rare Candy', item: 'a held item' };
 const pick = a => a[(Math.random() * a.length) | 0];
 const cap = s => s[0].toUpperCase() + s.slice(1);
 
@@ -32,7 +32,17 @@ export class Quests {
     this.profile = profile;
   }
   get list() {
-    return (this.profile.p.quests ??= []);
+    const list = (this.profile.p.quests ??= []);
+    let stale = false;
+    // Quests saved before the catch duel still carry the removed Poké Ball reward; bonus EXP replaces it.
+    for (const q of list) {
+      if (q.reward === 'balls') {
+        q.reward = 'exp';
+        stale = true;
+      }
+    }
+    if (stale) this.profile.dirty = true;
+    return list;
   }
 
   fill(ctx) {
@@ -41,7 +51,7 @@ export class Quests {
   }
 
   label(q) {
-    return q.text.replace('$N', q.need) + ` · reward: ${REWARDS[q.reward]}`;
+    return q.text.replace('$N', q.need) + ` · reward: ${REWARDS[q.reward] ?? REWARDS.exp}`;
   }
 
   // Feed game events in; returns finished quests (already removed and replaced).

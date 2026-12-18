@@ -225,7 +225,7 @@ test('phone layout block stays flat, last, exact-prelude, literal-px and 44px-ta
   assert.ok(dodge.left !== undefined, 'phone #dodgeBtn must be left-anchored (missing left declaration)');
   assert.equal('right' in dodge, false, `phone #dodgeBtn must not declare right (got ${JSON.stringify(dodge.right)})`);
 
-  for (const sel of ['#moves .move', '#dodgeBtn', '#ballBtn', '#touchBar .btn']) {
+  for (const sel of ['#moves .move', '#dodgeBtn', '#catchBtn', '#touchBar .btn']) {
     const mh = rule(sel)['min-height'];
     assert.equal(mh, '44px', `phone ${sel} must declare min-height: 44px (got ${JSON.stringify(mh)})`);
   }
