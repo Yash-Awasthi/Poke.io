@@ -618,7 +618,8 @@ function duelWho(e, players, nameKeys, idKeys) {
 const HEAL_SAY_MS = 1500;
 let healFxAt = 0;
 // BR-SIGNATURE: own signature-move casts can arrive in bursts (multi-hit or AOE), so the sting and dialog line are coalesced like BR-HOT.
-const SIG_SAY_MS = 1200;
+// The gate is at least the 2200 ms dialog cadence, so even a fast signature move (cooldown ~1.7 s) cannot grow the dialog queue.
+const SIG_SAY_MS = 2400;
 let sigFxAt = 0;
 function onFx(e, players) {
   stats.fxEvents = (stats.fxEvents || 0) + 1;
