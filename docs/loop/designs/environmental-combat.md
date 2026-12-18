@@ -25,7 +25,7 @@ Status: landed in the working tree on branch `loop/iter-15-br-envcombat` (`share
 
 `surfaceOf({ tile, biome })` (line 33) returns the first match: `water` for `tile === 3` (`T.WATER`) or a biome in `WATER_BIOMES`; `grass` for `tile === 0` (`T.GRASS`) or `tile === 1` (`T.TALL`) or a biome in `GRASS_BIOMES`; `snow` for `tile === 10` (`T.SNOW`) or biome `Snowfield`; else `none`.
 
-`terrainReaction({ tile, biome, type, damaging })` (line 47) returns `null` unless `damaging` is true and `type` is a string; then `electric` + `water` -> `{ kind: 'conduct', ...ENV.conduct }`, `fire` + (`grass` or `biome === 'Volcano'`) -> `{ kind: 'firePatch', ...ENV.firePatch }`, `ice` + (`water` or `snow`) -> `{ kind: 'icePatch', ...ENV.icePatch }`.
+`terrainReaction({ tile, biome, type, damaging })` (line 52) returns `null` unless `damaging` is true and `type` is a string; then `electric` + `water` -> `{ kind: 'conduct', ...ENV.conduct }`, `fire` + (`grass` or `biome === 'Volcano'`) -> `{ kind: 'firePatch', ...ENV.firePatch }`, `ice` + (`water` or `snow`) -> `{ kind: 'icePatch', ...ENV.icePatch }`.
 
 Sim side: `combat.js` `envReaction(type, x, y, damaging)` (line 218) passes `this.tile(x, y)` and `BIOMES[this.biomeAt(x, y)]?.n`. `useMove` resolves `react` once for damaging moves (`m.c !== 'status'`, line 262); status moves never react.
 
@@ -34,7 +34,7 @@ Sim side: `combat.js` `envReaction(type, x, y, damaging)` (line 218) passes `thi
 ### Electric: water conduction
 
 - **Boost and wet:** in `hit()`, a non-chain Electric hit on a target standing on `T.WATER` sets `conduct` (line 682), multiplies damage by `ENV.conduct.bonus` (1.25x, line 707), and when `dmg > 0` sets `q.wet = ENV.conduct.wet` (4 s, line 735) with a `Conducted!` text fx unless `combo()` already announced it for a target that was wet before the hit. Chain hits (`o.conduct`) get neither the boost nor the wet refresh.
-- **Chain:** after the cast resolves (line 362), if the move is damaging Electric and either the caster's tile reacts as `conduct` or a synchronously hit target stood on `T.WATER` (`wetHit`), the caster emits `The water conducts!`. Candidates are living players other than the caster and the first synchronous hit (`primary`), passing `duelOkay(p, q)`, within `170 px` of `primary` (or of the caster when nothing was hit synchronously), sorted by distance then id and sliced to 2. Each is re-validated (alive, still in `players`, still `duelOkay`) before `hit(p, q, m, { pw: (m.p || 40) * 0.5, cap: 0.12, conduct: 1 })` (line 375). `primary`/`wetHit` are recorded in the existing `hitIn` (melee/AOE/quake) and beam loops.
+- **Chain:** after the cast resolves (line 362), if the move is damaging Electric and either the caster's tile reacts as `conduct` or a synchronously hit target stood on `T.WATER` (`wetHit`), the caster emits `The water conducts!`. Candidates are living players other than the caster and the first synchronous hit (`primary`), passing `duelOkay(p, q)`, within `170 px` of `primary` (or of the caster when nothing was hit synchronously), sorted by distance then id and sliced to 2. Each is re-validated (alive, still in `players`, still `duelOkay`) before `hit(p, q, m, { pw: (m.p || 40) * 0.5, cap: 0.12, conduct: 1 })` (line 374). `primary`/`wetHit` are recorded in the existing `hitIn` (melee/AOE/quake) and beam loops.
 - **No extra RNG:** selection is distance/id only; no `rand()` call is added.
 
 ### Fire: burning patch
