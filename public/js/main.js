@@ -1,5 +1,5 @@
 import { starterList, REGIONS, BIOMES, FLY_COST } from '/shared/sim.js';
-import { TYPE_COLORS, cooldown, prep, KIND, NATURES, natureMul, UPGRADE_MAX } from '/shared/rules.js';
+import { cooldown, prep, KIND, NATURES, natureMul, UPGRADE_MAX } from '/shared/rules.js';
 import { ABIL, pickAbility } from '/shared/abilities.js';
 import { HELD } from '/shared/items.js';
 import { Renderer } from './render.js';
@@ -17,7 +17,8 @@ import { moveRows } from './movelist.js';
 import { regionRows } from './worldmap.js';
 import { stampRows, composeShot } from './share.js';
 import { joinLink, copyText } from './join.js';
-import { prefersReducedMotion } from './feedback.js';
+import { prefersReducedMotion, motionMode, nextMotion } from './feedback.js';
+import { THEME, MOTION, TYPE_UI, STATUS_UI, typeUi, statusUi, paintType, clearType } from './tokens.js';
 
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => {
@@ -49,10 +50,38 @@ const store = {
     } catch {}
   },
 };
+// Minimal dialog focus: remember the opener, move focus to the first control on open, restore the opener on close.
+const dialogOpeners = new Map();
+function focusDialog(box) {
+  if (!box) return;
+  dialogOpeners.set(box, document.activeElement instanceof HTMLElement ? document.activeElement : null);
+  const controls = box.querySelectorAll('button, input, select, textarea, a[href], [tabindex]');
+  const first = [...controls].find(c => !c.disabled && c.tabIndex !== -1 && !c.closest('[hidden]'));
+  if (first) first.focus({ preventScroll: true });
+  else {
+    box.setAttribute('tabindex', '-1');
+    box.focus({ preventScroll: true });
+  }
+}
+function blurDialog(box) {
+  if (!box) return;
+  const opener = dialogOpeners.get(box);
+  dialogOpeners.delete(box);
+  if (opener && opener.isConnected && !opener.closest('[hidden]') && typeof opener.focus === 'function') opener.focus({ preventScroll: true });
+  else if (document.activeElement === box) box.blur();
+}
 
 const data = prep(await (await fetch('/data/game.json')).json());
 const profile = new Profile(data);
 const quests = new Quests(profile);
+const saved = (() => {
+  try {
+    const v = JSON.parse(store.get('settings') || '{}');
+    return v && typeof v === 'object' ? v : {};
+  } catch {
+    return {};
+  }
+})();
 const settings = {
   music: 1,
   sfx: 1,
@@ -61,8 +90,13 @@ const settings = {
   names: true,
   quiet: false,
   motion: prefersReducedMotion(typeof matchMedia === 'function' ? matchMedia : null),
-  ...JSON.parse(store.get('settings') || '{}'),
+  motionUser: false,
+  ...saved,
 };
+// A stored motion choice without motionUser is a legacy user override; only an explicit toggle sets motionUser.
+if (Object.prototype.hasOwnProperty.call(saved, 'motion') && !('motionUser' in saved)) settings.motionUser = true;
+document.documentElement.dataset.motion = motionMode(settings);
+$('#setMotion').checked = !!settings.motion;
 const STAT_NAMES = ['HP', 'Atk', 'Def', 'SpA', 'SpD', 'Spe'];
 const KIND_HELP = {
   self: 'Buffs or heals yourself',
@@ -76,16 +110,6 @@ const KIND_HELP = {
   multi: 'Fires a spread volley',
   beam: 'Instant line that pierces every target',
   melee: 'Dashes forward and strikes up close',
-};
-const STATUS = {
-  burn: ['BRN', '#f08030'],
-  poison: ['PSN', '#a040a0'],
-  paralysis: ['PAR', '#d8b800'],
-  sleep: ['SLP', '#8898a8'],
-  freeze: ['FRZ', '#68c8e8'],
-  confusion: ['CNF', '#f85888'],
-  trap: ['TRP', '#a8a878'],
-  'leech-seed': ['SED', '#78c850'],
 };
 const spriteId = form => {
   const p = data.pokemon[form];
@@ -134,8 +158,8 @@ function card(form, live) {
   title.append(el('b', '', `#${String(p.id).padStart(4, '0')} ${s.n}${s.leg ? ' ★' : ''}`));
   const types = el('div', 'types');
   for (const t of p.t) {
-    const b = el('span', 'badge', t.toUpperCase());
-    b.style.background = TYPE_COLORS[t];
+    const b = el('span', 'badge', TYPE_UI[t] ? typeUi(t).code : String(t).slice(0, 3).toUpperCase());
+    if (TYPE_UI[t]) paintType(b, t);
     types.append(b);
   }
   const home = REGIONS.find(r => r.gen.some(([lo, hi]) => p.id >= lo && p.id <= hi));
@@ -148,7 +172,7 @@ function card(form, live) {
     const row = el('div', 'stat'),
       bar = el('i');
     bar.style.width = `${Math.min(100, v / 2)}%`;
-    bar.style.background = v >= 100 ? '#58d080' : v >= 70 ? '#f8d030' : '#f88050';
+    bar.className = v >= 100 ? 'hi' : v >= 70 ? 'mid' : 'lo';
     row.append(el('span', '', STAT_NAMES[i]), el('span', 'bar2', ''), el('span', 'num', live && i ? `${v} (${live.stat[i - 1]})` : `${v}`));
     row.children[1].append(bar);
     stats.append(row);
@@ -189,13 +213,14 @@ function moveList(form, live) {
   box.append(el('div', 'mvHead', `Moves (${rows.length}) — level · type · kind · power · cooldown`));
   const table = el('div', 'mvRows');
   for (const r of rows) {
-    const row = el('div', 'mvRow' + (now.has(r.name) ? ' known' : ''));
-    const badge = el('span', 'badge', r.type.toUpperCase());
-    badge.style.background = TYPE_COLORS[r.type] || '#888';
+    const known = now.has(r.name);
+    const row = el('div', 'mvRow' + (known ? ' known' : ''));
+    const badge = el('span', 'badge', TYPE_UI[r.type] ? typeUi(r.type).code : String(r.type).slice(0, 3).toUpperCase());
+    if (TYPE_UI[r.type]) paintType(badge, r.type);
     row.append(
       el('span', 'mvLvl', `Lv${r.lvl}`),
       badge,
-      el('span', 'mvName', r.title),
+      el('span', 'mvName', `${known ? '✓ ' : ''}${r.title}`),
       el('span', 'mvKind', r.kind),
       el('span', 'mvPow', r.power ? String(r.power) : '—'),
       el('span', 'mvCd', `${r.cd}s`),
@@ -218,6 +243,7 @@ function picker(root, label) {
     grid = el('div', 'grid'),
     count = el('span', 'dim');
   search.placeholder = 'Search Pokémon...';
+  search.setAttribute('aria-label', 'Search Pokémon');
   head.append(search, count);
   root.append(head, grid);
   const buttons = pickable.map(sp => {
@@ -249,7 +275,10 @@ function picker(root, label) {
     for (const p of pickers) p.mark(sp);
   };
   const mark = sp => {
-    for (const [s, b] of buttons) b.classList.toggle('sel', s === sp);
+    for (const [s, b] of buttons) {
+      b.classList.toggle('sel', s === sp);
+      b.setAttribute('aria-pressed', s === sp ? 'true' : 'false');
+    }
     document.querySelectorAll('.chosen').forEach(c => {
       c.textContent = sp ? data.species[sp].n : 'Random';
     });
@@ -395,7 +424,7 @@ let last = 0,
 // Time to playable: the first frame drawn with a live player in it. Read it in the browser console or as
 // window.__pokeio.playableMs; tools/load-report.mjs prints the page weight that goes with it.
 performance.mark('pokeio:boot');
-const stats = (window.__pokeio = { playableMs: null, frames: 0, sprites: 0, aim: null, frameMs: 0 });
+const stats = (window.__pokeio = { playableMs: null, frames: 0, sprites: 0, aim: null, frameMs: 0, renderer, motion: !!settings.motion, fxEvents: 0, shakePeak: 0, flashFrames: 0 });
 
 function loop(now) {
   const frameStart = performance.now();
@@ -477,7 +506,7 @@ function renderBest() {
     box.textContent = 'No finished runs yet.';
     return;
   }
-  best.forEach((r, i) => box.append(el('li', i === 0 ? 'mine' : '', `${label(r, r.secs || 0)}`)));
+  best.forEach((r, i) => box.append(el('li', i === 0 ? 'mine' : '', `${i === 0 ? '▸ ' : ''}${label(r, r.secs || 0)}`)));
 }
 const dex = sp => data.pokemon[data.species[sp]?.base]?.id;
 function questDone(list) {
@@ -515,7 +544,7 @@ function showSign(big, small) {
   void s.offsetWidth;
   s.classList.add('show');
   clearTimeout(signT);
-  signT = setTimeout(() => s.classList.remove('show'), 2800);
+  signT = setTimeout(() => s.classList.remove('show'), MOTION.signHoldMs ?? 2800);
 }
 
 function near(e, players, dist = 900) {
@@ -525,6 +554,7 @@ function near(e, players, dist = 900) {
 }
 
 function onFx(e, players) {
+  stats.fxEvents = (stats.fxEvents || 0) + 1;
   const mine = e.id === me?.id;
   const sound = {
     roll: 'roll',
@@ -644,8 +674,8 @@ function feed(s, hot) {
   while ($('#feed').children.length > 5) $('#feed').lastChild.remove();
   setTimeout(() => {
     d.style.opacity = 0;
-    setTimeout(() => d.remove(), 500);
-  }, 6000);
+    setTimeout(() => d.remove(), MOTION.feedFadeMs ?? 500);
+  }, MOTION.feedMs ?? 6000);
 }
 
 function addChat(m) {
@@ -679,25 +709,28 @@ function hud(players, now) {
     setOnce('hp', `${p.hp}/${p.mh}`, v => {
       setText('#hpText', v);
       setStyle('#hpFill', 'width', `${ratio * 100}%`);
-      setStyle('#hpFill', 'background', ratio > 0.5 ? '#58d080' : ratio > 0.2 ? '#f8d030' : '#f85838');
+      const fill = $('#hpFill');
+      if (fill) fill.className = ratio > 0.5 ? 'ok' : ratio > 0.2 ? 'warn' : 'low';
     });
     setOnce('st', `${p.s}|${me.temp?.k}|${me.temp?.t}|${me.wx?.t}|${me.wx?.s}|${p.pt}|${me.streak}`, () => {
       const box = $('#meStatus');
       if (!box) return;
       box.textContent = '';
-      if (p.s && STATUS[p.s]) {
-        const b = el('span', 'badge', STATUS[p.s][0]);
-        b.style.background = STATUS[p.s][1];
+      if (p.s && STATUS_UI[p.s]) {
+        const u = statusUi(p.s);
+        const b = el('span', 'badge', u.label);
+        b.style.setProperty('--pk-type-bg', u.bg);
+        b.style.setProperty('--pk-type-fg', u.fg);
         box.append(b, ' ');
       }
       if (me.wx) {
-        const b = el('span', 'badge', `${me.wx.t.toUpperCase()}${me.wx.s ? ' ' + me.wx.s + 's' : ''}`);
-        b.style.background = TYPE_COLORS[me.wx.t];
+        const code = TYPE_UI[me.wx.t] ? typeUi(me.wx.t).code : String(me.wx.t).slice(0, 3).toUpperCase();
+        const b = el('span', 'badge', `${code}${me.wx.s ? ' ' + me.wx.s + 's' : ''}`);
+        if (TYPE_UI[me.wx.t]) paintType(b, me.wx.t);
         box.append(b, ' ');
       }
       if (me.streak >= 2) {
-        const b = el('span', 'badge', `STREAK ×${me.streak} +${Math.min(me.streak, 10) * 10}% EXP`);
-        b.style.background = '#f88030';
+        const b = el('span', 'badge amber', `STREAK ×${me.streak} +${Math.min(me.streak, 10) * 10}% EXP`);
         box.append(b, ' ');
       }
       if (me.temp) box.append(`${me.temp.k === 'mega' ? 'MEGA' : 'DMAX'} ${me.temp.t}s `);
@@ -722,7 +755,8 @@ function hud(players, now) {
     const t = me.th || {};
     const side = x => `${x === 'red' ? 'Red' : 'Blue'} ${t[x]?.l || 0} Lv · ${t[x]?.kos || 0} KO · ${t[x]?.alive || 0} up`;
     box.textContent = `You are ${me.team === 'red' ? 'Red' : 'Blue'} — ${side('red')} | ${side('blue')}`;
-    box.style.color = me.team === 'red' ? '#f08080' : '#8fb8ff';
+    box.classList.toggle('team-red', me.team === 'red');
+    box.classList.toggle('team-blue', me.team !== 'red');
   });
   setOnce('where', `${me.region}|${me.biome}|${me.town}`, () => {
     const t = me.town && renderer.towns.find(x => x.n === me.town && x.region === me.region);
@@ -740,6 +774,7 @@ function hud(players, now) {
     if (it) {
       const img = el('img');
       img.src = `/items/${me.item}.png`;
+      img.alt = it.n;
       box.append(img, it.n);
       box.title = it.e;
     } else {
@@ -755,7 +790,8 @@ function hud(players, now) {
     setOnce('mv' + i, mv, () => {
       b.textContent = '';
       b.classList.toggle('empty', !m);
-      b.style.background = m ? TYPE_COLORS[m.t] : '';
+      if (m && TYPE_UI[m.t]) paintType(b, m.t);
+      else clearType(b);
       b.append(el('span', 'k', `${i + 1}`), m ? m.n : '—', el('span', 'ty', m ? `${KIND[m.k].label} · ${m.t}${m.p ? ' ' + m.p : ''}` : ''), el('div', 'cd'));
       b.title = m
         ? `${m.n}: ${KIND_HELP[m.k]}. ${m.c} ${m.t}, power ${m.p || '-'}, PP ${m.pp}${m.ail !== 'none' ? `, may cause ${m.ail}` : ''}${m.mh[1] > 1 ? `, hits ${m.mh[0]}-${m.mh[1]}x` : ''}`
@@ -787,10 +823,16 @@ function hud(players, now) {
   setOnce('pending', me.pending, mv => {
     const box = $('#learn');
     if (!box) return;
-    box.hidden = !mv;
-    if (!mv) return;
+    const wasHidden = box.hidden;
+    if (!mv) {
+      box.hidden = true;
+      if (!wasHidden) blurDialog(box);
+      return;
+    }
     box.textContent = '';
-    box.append(el('div', '', `${data.species[p?.sp]?.n || 'Your Pokémon'} wants to learn ${data.moves[mv].n}! Forget which move? (Shift+1-4, X to skip)`));
+    const title = el('h3', 'sr-only', 'Learn a move');
+    title.id = 'learnTitle';
+    box.append(title, el('div', '', `${data.species[p?.sp]?.n || 'Your Pokémon'} wants to learn ${data.moves[mv].n}! Forget which move? (Shift+1-4, X to skip)`));
     const opts = el('div', 'opts');
     me.moves.forEach((old, i) => {
       const b = el('button', 'btn', `${i + 1}. ${data.moves[old].n}`);
@@ -801,6 +843,8 @@ function hud(players, now) {
     skip.onclick = () => src.learn(-1);
     opts.append(skip);
     box.append(opts);
+    box.hidden = false;
+    if (wasHidden) focusDialog(box);
   });
 
   const near = p && snap.p.find(q => q.np && q.np[3] && Math.hypot(q.x - p.x, q.y - p.y) < 300);
@@ -842,7 +886,10 @@ function hud(players, now) {
   }
   setOnce('dead', `${me.dead}|${br?.over ? 1 : 0}`, () => {
     const death = $('#death');
+    const wasHidden = !death || death.hidden;
     if (death) death.hidden = !me.dead;
+    if (me.dead && wasHidden) focusDialog(death);
+    else if (!me.dead && !wasHidden) blurDialog(death);
     if (!me.dead) return;
     pickers.forEach(pk => pk.refresh());
     const sp = p ? data.species[p.sp].n : 'Your Pokémon';
@@ -861,7 +908,10 @@ function hud(players, now) {
     const list = $('#lbList');
     if (list) {
       list.textContent = '';
-      ranked.slice(0, 10).forEach(q => list.append(el('li', `${q.id === me.id ? 'mine' : ''} ${q.d ? 'out' : ''}`, `${q.n} · ${data.species[q.sp].n} Lv${q.l}${q.ks >= 3 ? ` ×${q.ks}` : ''}`)));
+      ranked.slice(0, 10).forEach(q => {
+        const mineRow = q.id === me.id;
+        list.append(el('li', `${mineRow ? 'mine' : ''} ${q.d ? 'out' : ''}`, `${mineRow ? '▸ ' : ''}${q.n} · ${data.species[q.sp].n} Lv${q.l}${q.ks >= 3 ? ` ×${q.ks}` : ''}`));
+      });
     }
     const rank = ranked.findIndex(q => q.id === me.id);
     setText('#myRank', rank >= 10 ? `You: #${rank + 1}` : '');
@@ -905,7 +955,7 @@ function openJourney() {
     const badges = el('div', 'jBadges');
     r.gyms.forEach(([n, t, badge, town], gi) => {
       const c = el('span', `jBadge ${b.includes(gi) ? 'got' : ''}`, b.includes(gi) ? '●' : '○');
-      c.style.color = TYPE_COLORS[t];
+      if (b.includes(gi) && TYPE_UI[t]) c.style.color = typeUi(t).deep;
       c.title = `${badge} · ${n} (${t}) at ${town}`;
       badges.append(c);
     });
@@ -915,7 +965,10 @@ function openJourney() {
     box.append(row);
   });
   $('#journeyHead').textContent = `Journey · ${got}/${total} badges · ${REGIONS.filter((_, i) => profile.champs(i)).length}/${REGIONS.length} leagues conquered`;
-  $('#journey').hidden = false;
+  const panel = $('#journey');
+  const wasHidden = panel.hidden;
+  panel.hidden = false;
+  if (wasHidden) focusDialog(panel);
 }
 
 function swapNext() {
@@ -963,7 +1016,7 @@ function renderMapPanel() {
   for (const r of rows) {
     const row = el('div', `mapRow${r.here ? ' here' : ''}`);
     row.append(
-      el('b', '', r.name),
+      el('b', '', r.here ? `${r.name} · HERE` : r.name),
       el('div', 'mapStat', `${r.seen}/${r.towns} towns · ${r.badges}/${r.badgeTotal} badges${r.champs ? ` · ${r.champs}★` : ''} · ${r.natives.count} natives`),
       el('div', 'mapList', r.natives.names.join(', ') + (r.natives.more ? ` +${r.natives.more}` : '')),
     );
@@ -974,20 +1027,26 @@ function renderMapPanel() {
 
 function toggleMap() {
   const m = $('#worldMap');
-  m.hidden = !m.hidden;
-  if (!m.hidden) {
+  if (m.hidden) {
+    m.hidden = false;
+    focusDialog(m);
     const s = (Math.min(innerWidth, innerHeight) * 0.86) | 0;
     setupCanvas($('#worldCanvas'), { width: s, height: s });
     renderMapPanel();
+  } else {
+    m.hidden = true;
+    blurDialog(m);
   }
 }
 
 function openDex(region = 0) {
+  const wasHidden = $('#dex').hidden;
   const box = $('#dexGrid'),
     tabs = $('#dexTabs');
   tabs.textContent = '';
   DEX_TABS.forEach(([n], i) => {
     const b = el('button', `btn ${i === region ? 'sel' : ''}`, n);
+    b.setAttribute('aria-current', i === region ? 'true' : 'false');
     b.onclick = () => openDex(i);
     tabs.append(b);
   });
@@ -1019,6 +1078,11 @@ function openDex(region = 0) {
   }
   $('#dexHead').textContent = `${DEX_TABS[region][0]} Pokédex: ${seen}/${list.length} seen · ${caught} caught`;
   $('#dex').hidden = false;
+  if (wasHidden) focusDialog($('#dex'));
+  else {
+    const sel = $('#dexTabs .sel');
+    if (sel) sel.focus({ preventScroll: true });
+  }
 }
 
 $('#infoBtn').onclick = toggleInfo;
@@ -1030,9 +1094,11 @@ $('#journeyBtn').onclick = openJourney;
 $('#journeyBtn2').onclick = openJourney;
 $('#journeyClose').onclick = () => {
   $('#journey').hidden = true;
+  blurDialog($('#journey'));
 };
 $('#dexClose').onclick = () => {
   $('#dex').hidden = true;
+  blurDialog($('#dex'));
   profileSummary();
 };
 $('#respawnBtn').onclick = () => {
@@ -1072,17 +1138,25 @@ function toast(s) {
   clearTimeout(toastT);
   toastT = setTimeout(() => {
     $('#toast').hidden = true;
-  }, 1500);
+  }, MOTION.toastMs ?? 1500);
 }
 
 // Settings / pause overlay (Esc). Offline play pauses underneath it.
 function applySettings() {
   renderer.opts = settings;
   audio.setVolumes(settings.music, settings.sfx);
+  document.documentElement.dataset.motion = motionMode(settings);
+  if (window.__pokeio) window.__pokeio.motion = !!settings.motion;
+  const setMotion = $('#setMotion');
+  if (setMotion) setMotion.checked = !!settings.motion;
   store.set('settings', JSON.stringify(settings));
 }
 function toggleSettings(open = $('#settings').hidden) {
-  $('#settings').hidden = !open;
+  const box = $('#settings');
+  const wasHidden = box.hidden;
+  box.hidden = !open;
+  if (open && wasHidden) focusDialog(box);
+  else if (!open && !wasHidden) blurDialog(box);
   if (src && !src.lan) src.paused = open;
   $('#setMusic').value = settings.music;
   $('#setSfx').value = settings.sfx;
@@ -1110,6 +1184,7 @@ $('#setShake').onchange = e => {
 };
 $('#setMotion').onchange = e => {
   settings.motion = e.target.checked;
+  settings.motionUser = true;
   applySettings();
 };
 $('#setNames').onchange = e => {
@@ -1120,6 +1195,16 @@ $('#setQuiet').onchange = e => {
   settings.quiet = e.target.checked;
   applySettings();
 };
+// One matchMedia listener follows the OS preference unless the user has toggled motion themselves.
+const motionQuery = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+const onMotionPref = e => {
+  if (settings.motionUser) return;
+  settings.motion = nextMotion({ stored: settings, osReduce: e.matches });
+  applySettings();
+  if (!$('#settings').hidden) $('#setMotion').checked = !!settings.motion;
+};
+if (motionQuery && typeof motionQuery.addEventListener === 'function') motionQuery.addEventListener?.('change', onMotionPref);
+else if (motionQuery && typeof motionQuery.addListener === 'function') motionQuery.addListener(onMotionPref);
 $('#resumeBtn').onclick = () => toggleSettings(false);
 $('#quitBtn').onclick = () => {
   profile.save();
@@ -1133,59 +1218,79 @@ $('#gBtn').onclick = () => {
 };
 
 addEventListener('keydown', e => {
-  if (e.code === 'Escape' && !e.target.closest?.('input')) {
+  const chat = $('#chatIn');
+  if (e.code === 'Escape') {
+    if (e.target === chat) {
+      chat.blur();
+      return;
+    }
     if (!$('#dex').hidden) {
       $('#dex').hidden = true;
+      blurDialog($('#dex'));
       return;
     }
     if (!$('#journey').hidden) {
       $('#journey').hidden = true;
+      blurDialog($('#journey'));
       return;
     }
     if (!$('#worldMap').hidden) {
       toggleMap();
       return;
     }
-    if (!me?.pending) {
-      toggleSettings();
+    if (me?.pending) {
+      src?.learn(-1);
       return;
     }
+    toggleSettings();
+    return;
   }
-  if (!src) return;
-  const chat = $('#chatIn');
   if (e.target === chat) {
     if (e.key === 'Enter') {
-      if (chat.value.trim()) src.chat(chat.value);
+      if (chat.value.trim()) src?.chat(chat.value);
       chat.value = '';
       chat.blur();
     }
-    if (e.key === 'Escape') chat.blur();
     return;
   }
-  if (e.target.tagName === 'INPUT') return;
-  if (e.key === 'Enter' && src.lan) {
+  const t = e.target instanceof Element ? e.target : null;
+  if (me?.pending && src) {
+    if (e.shiftKey && /^Digit[1-4]$/.test(e.code)) {
+      src.learn(+e.code.at(-1) - 1);
+      return;
+    }
+    if (e.code === 'KeyX') {
+      src.learn(-1);
+      return;
+    }
+  }
+  if (me?.dead && e.code === 'Space' && !t?.closest('input, select, textarea')) {
+    e.preventDefault();
+    $('#respawnBtn').click();
+    return;
+  }
+  if (!src) return;
+  if (t?.closest?.('input, select, textarea, button, a, [role="dialog"]')) return;
+  if ($('#settings') && !$('#settings').hidden) return;
+  if (e.key === 'Enter' && src.lan && (t === document.body || t === $('#game'))) {
     e.preventDefault();
     chat.focus();
   } else if (e.code === 'KeyM') $('#muteBtn').click();
   else if (!e.shiftKey && /^Digit[5-90]$/.test(e.code) && me && !me.dead) src.upgrade(UP_KEYS.indexOf(e.code.at(-1)));
-  else if (e.code === 'KeyI' || e.code === 'Tab') {
-    e.preventDefault();
-    toggleInfo();
-  } else if (e.code === 'KeyO') toggleMap();
+  else if (e.code === 'KeyI') toggleInfo();
+  else if (e.code === 'KeyO') toggleMap();
   else if (e.code === 'KeyP') saveShot();
   else if (e.code === 'KeyJ') {
     if ($('#journey').hidden) openJourney();
-    else $('#journey').hidden = true;
+    else {
+      $('#journey').hidden = true;
+      blurDialog($('#journey'));
+    }
   } else if (e.code === 'KeyG' && promptLeader && !promptLeader.np[4]) src.challenge(promptLeader.id, profile.badges(promptLeader.np[1]).length);
   else if (e.code === 'KeyR' && !e.repeat) swapNext();
   else if (e.code === 'KeyF') {
     input.follow = !input.follow;
     toast(input.follow ? 'Mouse steering ON' : 'WASD movement');
-  } else if (me?.pending && e.shiftKey && /^Digit[1-4]$/.test(e.code)) src.learn(+e.code.at(-1) - 1);
-  else if (me?.pending && (e.code === 'KeyX' || e.code === 'Escape')) src.learn(-1);
-  else if (me?.dead && e.code === 'Space') {
-    e.preventDefault();
-    $('#respawnBtn').click();
   }
 });
 

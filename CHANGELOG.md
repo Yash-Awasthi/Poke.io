@@ -12,9 +12,14 @@ data manifest.
 
 - The game loop no longer stops after its first in-game frame: HUD cooldown bars use dedicated nodes and all HUD writes tolerate a missing element.
 
+### Changed
+
+- V1 art direction pass: one "Daylight Field Guide" look across terrain, pickups, buildings, mons, effects and HUD. Adds 81 `--pk-*` design tokens, type/status cards with accessible ink and letter codes, a restyled paper-and-ink HUD with fixed 360 px/landscape layouts and 44 px phone targets, muted authored biome terrain with cached 16×16 chunks and water/path rims, 64×64 building and village art, ink-ringed disc/rhombus pickups, cached sprite ink contours with top-left rim light and down-right shadows, stamped-ink effect labels/caps/reduced-motion fallbacks, and deterministic 9-shot before/after evidence with contrast and frame-budget gates.
+
 ### Added
 
 - Reduced motion option: defaults from the system preference, persists per player, and turns off screen shake, hurt wobble and the white hit flash while damage numbers stay readable.
+- Browser visual evidence tooling: deterministic `tools/shots.mjs` capture (seed, starter, virtual clock), zero-dependency `tools/visual-check.mjs` PNG diff/contrast/manifest verifier, `tools/ui-audit.mjs` layout/focus/reduced-motion audit, `tools/contrast-audit.mjs`, and expanded `tools/frame-budget.mjs` compare/JSON/save modes.
 
 ## 1.0.0 - 2026-11-26
 

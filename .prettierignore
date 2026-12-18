@@ -1,5 +1,6 @@
 # Working documents and generated data are not formatted.
 plan.md
+FINAL_GOAL.md
 docs/BALANCE.md
 README.md
 CHANGELOG.md
@@ -9,5 +10,6 @@ data/
 public/sprites/
 public/items/
 public/cries/
+docs/screenshots/
 
 test/fixtures/
