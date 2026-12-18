@@ -841,6 +841,8 @@ function partyActive(w, starters, data) {
 function runSingle(data, { seed, dt, ticks, scenario, setup, stopWhen }) {
   const w = new World(data, { seed, wilds: 0 });
   const prepared = setup(w) || {};
+  // Setup fx (challenge/feed/boss spawn lines) belong to world construction, not to tick 1 of the scenario.
+  w.flush();
   const me = prepared.me;
   const policy = prepared.policy || beatNearest;
   let snap = w.snapshot();
@@ -1075,6 +1077,12 @@ function runLeader(data, opts) {
       w.place(me, sp, sp, 20, px, py);
       w.challenge(me, L.id, 0);
       return { me, ctx: { leader: L.id } };
+    },
+    stopWhen({ snap, me, row, ctx }) {
+      if (!row || row.hp <= 0) return true;
+      if (!ctx.leader) return true;
+      const L = snap.p.find(r => r.id === ctx.leader);
+      return !L || L.d === 1 || (L.hp <= 0 && !(L.pf || []).some(p => !p[2]));
     },
   });
 }

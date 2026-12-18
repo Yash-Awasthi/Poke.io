@@ -2,7 +2,7 @@
 
 Question: where do the current battle mechanics feel flat in actual play, which metric would show it, and what would a redesign change? This register is the baseline for redesign cards; `tools/playtest.mjs` measures it deterministically and `docs/PLAYTEST.md` holds the measured numbers.
 
-Status: design tick + harness landed in iteration 20. Harness run: seed 20261219, `dt` 0.05, digest `949d7afefb6eed848c51646c825d3f8b96006ca4e01a7e5038b0d908f822b059` (see `docs/PLAYTEST.md`; a second run is byte-identical). Proposed targets are proposals only; no target binds another BR card until its owner signs off.
+Status: design tick + harness landed in iteration 20. Harness run: seed 20261219, `dt` 0.05, digest `86bb67ccaa38de7bb8f0b0ec3c08a45e5158c99ec103662e3db00253656f03c1` (see `docs/PLAYTEST.md`; a second run is byte-identical). Proposed targets are proposals only; no target binds another BR card until its owner signs off.
 
 ## Scenarios and policies
 
@@ -37,7 +37,7 @@ Status: design tick + harness landed in iteration 20. Harness run: seed 20261219
 
 ## Baseline and measured register
 
-Baseline source column cites docs from before iteration 20 (`docs/BALANCE.md` digest `e4e33109`, 1000 matches, 861 decided / 139 draws, Position A 0.491; `docs/DOMINANCE.md` 600 games / 113 draws, Position A 0.466, orb-farm 0.751, ranged-kite 0.624, melee-chase 0.185, no dominant move, strongest tested bubble-beam 0.695). Harness column cites `docs/PLAYTEST.md` at seed 20261219, dt 0.05, digest `949d7afe...`. Sign-off: `[ ]` until the owner accepts a redesign.
+Baseline source column cites docs from before iteration 20 (`docs/BALANCE.md` digest `e4e33109`, 1000 matches, 861 decided / 139 draws, Position A 0.491; `docs/DOMINANCE.md` 600 games / 113 draws, Position A 0.466, orb-farm 0.751, ranged-kite 0.624, melee-chase 0.185, no dominant move, strongest tested bubble-beam 0.695). Harness column cites `docs/PLAYTEST.md` at seed 20261219, dt 0.05, digest `86bb67cc...`. Sign-off: `[ ]` until the owner accepts a redesign.
 
 | id    | flat spot                                                             | scenario.metric (falsifier)                                      | baseline observed                                          | harness observed (seed 20261219, dt 0.05)                                                                 | proposed target                                                                      | owner BR       | status    | sign-off |
 | ----- | --------------------------------------------------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | -------------- | --------- | -------- |
