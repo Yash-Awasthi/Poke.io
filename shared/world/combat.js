@@ -190,7 +190,7 @@ export function WorldCombat(Base) {
         exp: this.expAt(q.sp, q.lvl),
         hp: mh,
         mh,
-        moves: [...q.moves],
+        moves: q.temp ? this.startMoves(this.formFor(q.sp, q.rf), q.lvl) : [...q.moves],
         cd: [0, 0, 0, 0],
         iv: [...q.iv],
         nat: q.nat,

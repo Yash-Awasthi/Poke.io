@@ -152,9 +152,17 @@ export function WorldMovement(Base) {
         if (p.dead) return;
       }
       if (p.temp && (p.temp.t -= dt) <= 0) {
+        const t = p.temp;
+        const snap = Array.isArray(t.moves);
+        const cur = Array.isArray(p.moves) ? p.moves.slice() : [];
+        p.moves = snap ? t.moves.slice() : p.moves;
+        p.cd = Array.isArray(t.cd) ? t.cd.slice() : Array.isArray(p.cd) ? p.cd.map(() => 0) : [0, 0, 0, 0];
         p.temp = null;
         p.form = this.formFor(p.sp, p.rf);
         this.recalc(p);
+        // Snapshotted sets are already own-type and must restore exactly; only legacy temp forms need sanitising.
+        if (snap) this.mergeLearned(p, t.moves, Array.isArray(t.learned) ? t.learned : []);
+        else this.enforceTypes(p);
       }
       if (p.bot) this.think(p, dt);
 

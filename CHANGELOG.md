@@ -17,6 +17,8 @@ data manifest.
 - V1 art direction pass: one "Daylight Field Guide" look across terrain, pickups, buildings, mons, effects and HUD. Adds 81 `--pk-*` design tokens, type/status cards with accessible ink and letter codes, a restyled paper-and-ink HUD with fixed 360 px/landscape layouts and 44 px phone targets, muted authored biome terrain with cached 16×16 chunks and water/path rims, 64×64 building and village art, ink-ringed disc/rhombus pickups, cached sprite ink contours with top-left rim light and down-right shadows, stamped-ink effect labels/caps/reduced-motion fallbacks, and deterministic 9-shot before/after evidence with contrast and frame-budget gates.
 - T2 G2 sound design pass ("Field Guide Sound"): cries now shift pitch by evolution stage (base 0.9×, middle 1.0×, final 1.12×), hit/super/resist, ball throw/shake/caught/breakout and level-up/evolution cues are distinct, and Options gains persisted Music/Sound effects/Cries mix sliders alongside the existing master volume and mute.
 - Pokémon body sizes now follow each species/form's real PokeAPI height on a log-like normalized scale (10.95–56): level no longer changes size, bigger species still render bigger without extreme sizes, and bosses/Gigantamax no longer inflate a Pokémon beyond its actual form height.
+- Type-matched movesets (binding requirement 4): every Pokemon's move slots now come only from moves whose type is one of its current form's types. Sets are built from the form's own-type learnset, an authored 18-type tutor table and a deterministic fallback ladder, filling sets from the own-type learnset plus tutor while staying valid on sparse fixture data; level-up learning, evolution and Mega/Dynamax/Gigantamax forms enforce the rule, and temporary forms restore their previous moveset when they expire.
+- Balance and dominance tables refreshed after the moveset change (`docs/BALANCE.md`, `docs/DOMINANCE.md`): 1000 matches, 861 decided / 139 draws, digest f34ec0ef..., Position A 0.496 [0.463, 0.529] (2 dominant moves: water-pulse 0.824, confusion 0.742); 600 games / 141 draws, Position A 0.495 [0.449, 0.540], orb-farm 0.693 [0.636, 0.745], ranged-kite 0.620 [0.563, 0.674], melee-chase 0.246 [0.204, 0.294] (verdict unchanged);
 
 ### Added
 
@@ -25,6 +27,7 @@ data manifest.
 - G2 audio reference docs: `docs/loop/designs/g2-sound-design.md` (cue/pitch/mix spec) and `docs/AUDIO.md` (controls, cue table, cry pitch, mix math, persistence keys and testing).
 - Binding-requirements gap audit: `docs/REQUIREMENTS_AUDIT.md` maps all 15 `user_requirement.md` items to existing evidence and open BR gap items.
 - Body-size normalization design note: `docs/loop/designs/body-size-normalization.md`.
+- Type-matched moveset docs: `docs/loop/designs/type-matched-movesets.md` (design spec: rule, tutor table, fallback ladder, enforcement, tests) and `docs/TYPE_MATCHED_MOVESETS.md` (player and developer reference).
 
 ## 1.0.0 - 2026-11-26
 

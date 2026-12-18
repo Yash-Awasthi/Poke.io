@@ -10,6 +10,7 @@ export { ABIL, pickAbility } from '../abilities.js';
 export { HELD, HELD_NAMES } from '../items.js';
 export { TILE, MAP, WORLD, RS, T, SOLID, TREES, BIOMES, REGIONS, genMap } from '../map.js';
 export { rng, randomSeed } from '../rng.js';
+export { TYPE_TUTOR, isOwnType, tutorEntries, tutorAtLevel } from '../typedMoves.js';
 export const ORBS = 6000,
   WILDS = 200,
   NEAR = 3200,
