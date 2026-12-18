@@ -506,7 +506,7 @@ export class Renderer {
     const tailR = (p, i) => {
       const form = p.pf?.[i]?.[0];
       const pk = this.d.pokemon[form];
-      return pk ? bodySize(pk.h, 20) * 0.8 : p.r * 0.8;
+      return pk ? bodySize(pk.h) * 0.8 : p.r * 0.8;
     };
     const feet = depthItems(list, { tails: this.tails, tailR });
     const meId = me?.id;

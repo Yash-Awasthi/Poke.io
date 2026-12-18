@@ -57,6 +57,9 @@ Goal: make the game look and feel state of the art, not only correct. Every item
 - [ ] M3 Biome and weather events: at least two seeded events per region with measurable impact and tests.
 - [ ] M4 Progression: quest/champion loop on top of gyms; world map shows completion; persistence in localStorage.
 - [ ] M5 Mode variety: team mode extensions, sudden-death timers, daily modifiers; each mode has a documented rule set and a test.
+- [x] T3/R-1-3 Species-accurate, level-independent normalized body sizes (binding user requirements 1-3; iteration 9).
+  - verified-here: `node --test test/body-size.test.mjs test/body-size-world.test.mjs test/body-size-render.test.mjs` -> 40 pass / 0 fail / 0 skipped; full `npm test` -> 438 pass / 0 fail / 0 skipped; `npm run typecheck` exit 0; `npm run lint:syntax` -> 139 files parse; `npm run format:check` clean. `shared/world/util.js` `bodySize(h, _lvl)` ignores level and maps clamped PokeAPI height (dm, [1,1000]) through `10 + 46*log1p(x/10)/log1p(100)` (`BODY_SIZE_RANGE` 10.949979..56, logCap 1000; 1351 forms, 0 inversions); `shared/world/progression.js` `recalc` uses current form `pokemon[form].h` (form-specific gmax/mega heights; fallback base form) with no level factor, no boss x1.3, no gmax x1.8/x1.2/130 inflation; `public/js/render.js` tail uses `bodySize(pk.h)*0.8`. Independent QA harness `.loop/swarm/9/qa/verify-size.mjs` -> 269 pass / 1 fail (only the stale brief anchor 36.63 vs formula 43.56 at h=280; formula/doc/test agree on 43.56). Balance/dominance re-run on final sizes: `node tools/tournament.mjs --matches 1000 --md docs/BALANCE.md` -> 858 decided/142 draws, digest 81cc3cd8..., position A 0.512; `node tools/dominance.mjs` -> position A 0.484, orb-farm 0.700, ranged-kite 0.669, melee-chase 0.232 (verdict unchanged). After screenshots recaptured 9/9 `DETERMINISM identical=9/9 verdict=PASS`; `VISUAL-CHECK pairs=9 pass=9 fail=0 contrast_pass=254 contrast_fail=0 verdict=PASS`; `VERIFY sets=2 shots=18 ok=18 fail=0 verdict=PASS`; `ui-audit` PASS; `contrast-audit` 357 pairs fail 0 min 4.68. No shared/server unrelated changes; no tracked assets.
+  - design/docs: `docs/loop/designs/body-size-normalization.md`, `docs/REQUIREMENTS_AUDIT.md` (all 15 binding requirement gaps mapped to BR items).
 
 ### T4 — Netcode and performance
 
@@ -112,6 +115,40 @@ Adapt mechanics, data structures and techniques in pokeio's own code; never past
 - [ ] R6 Tuxemon progression: quest chains, NPC/monster-partner structure, content pipeline; design a quest/achievement layer for pokeio.
 - [ ] R7 pokerogue run structure: roguelike biome progression, node map, starter unlocks, daily runs, scaling curve; adopt a run-mode design that fits the slither arena.
 - [ ] R8 Cross-repo synthesis: one page in `docs/` comparing the seven engines with pokeio and ranking the adopted mechanics by measured impact (doc only, no code changes needed beyond the doc).
+
+## Binding requirements (user_requirement.md) - added 2026-12-18 (iteration 9)
+
+`user_requirement.md` is binding: where a default or plan item conflicts, it wins. These rows track binding-requirement coverage; completed evidence stays in the owning rows above and in `plan.md` (not duplicated). Items 1-3 were delivered by iteration 9 (`T3/R-1-3`); items 4-15 stay open and map to existing rows plus the gap queue below. Gap ids `BR-*` do not reuse T1-T7 `R1-R8` or `M1-M5`; full evidence is in `docs/REQUIREMENTS_AUDIT.md`.
+
+- [x] **BR-1** Pokémon size must not change with level. Covered by `T3/R-1-3`: `bodySize(h, _lvl)` ignores level, `recalc()` level-free, tail level-free.
+- [x] **BR-2** Size = the Pokémon's actual size (species size from PokeAPI data), not per-level growth. Covered by `T3/R-1-3`: current form height `pokemon[form].h` (form-specific gmax/mega heights), sanitised fallback, no boss/gmax inflation.
+- [x] **BR-3** Relative normalized size only: log-like/compressed scale preserving sorted order without absurd huge/tiny. Covered by `T3/R-1-3`: strictly increasing 10.95..56, 1351 forms ordered.
+- [ ] **BR-4** Improve Pokémon movesets. - partial: dynamic scoring/learning exists (`M4.2`); gap `BR-TYPEMOVES` (type-matched sets, measurable improvement, balance rerun).
+- [ ] **BR-5** Make mechanics fun to actually play; evaluate current battle mechanics (starter fights, multi-fights, everything) and redesign flat parts. - partial/measurement only (`M5.2`, `M5.3`, T2 G1/G3, T3 M1/M2/M5); gap `BR-FUN`.
+- [ ] **BR-6** Add weathers with real gameplay effect. - core exists (regional sky, weather moves/abilities, boosts, `wSpeed`) but no direct weather tests, personal aura not field, unconditional rain-dish/ice-body regen; map to T3 M3 + T1 V4 + `BR-CLIMATE`.
+- [ ] **BR-7** Vast randomized map generator like Minecraft: block-by-block/chunk-by-chunk deterministic seeded logic, not one pre-baked chunk. - partial: lazy 64×64 tile cache + seeded biomes; gap `BR-MAP` (precomputed noise/1849 seeds/733 towns/~0.54M overlays; fixed world).
+- [ ] **BR-8** Climates/biomes and the Pokémon related to each environment. - partial: 12 biomes + native types + biome-filtered spawns; gap `BR-CLIMATE` (no climate layer, fallback can be off-type, regional-form typing missed).
+- [ ] **BR-9** Catch = trigger a 1v1 duel only with no other Pokémon interrupting; trigger with C+attack; defeating it causes the catch. - contradicted: current C throws a ball (`combat.js:157-168`), RNG catch chance, bystanders can hit during `catching`; gap `BR-CATCH` (P0) + prerequisite `BR-PARTY`.
+- [ ] **BR-10** Helper/partner Pokémon can assist in attacks randomly when they can supplement the player. - partial: deterministic 2.5 s `followers()` auto-fire (`movement.js:26-53`); gap `BR-ASSIST`.
+- [ ] **BR-11** AOE attacks affect all our own Pokémon together; healing Pokémon can cast healing over time; many more such mechanics welcome. - absent: AOE excludes caster/team FF off/partner not entity; ally heals `heal-pulse`/`floral-healing`/`purify` inert; only instant/passive heals; gaps `BR-AOE`, `BR-HOT` (owner must disambiguate AOE wording).
+- [ ] **BR-12** Movesets must match the Pokémon's type. - contradicted: STAB only weighted 1.5x; 820/1025 base forms Lv50 sets contain off-type moves, 19 zero own-type, 20/1351 forms have zero own-type damaging anywhere; gap `BR-TYPEMOVES`.
+- [ ] **BR-13** Study all 7 reference repos and bring good parts in. - T7 R1-R8 open, no synthesis doc; licence boundary in `docs/loop/CONTRACT.md`; keep T7 as owner; T7 R4 ball control conflicts with BR-9.
+- [ ] **BR-14** More creativity/varied systems: eggs, Pokémon-GO-like features, others. - partial: daily/team/BR zone/gyms/leagues/items/abilities/mega/dmax/bosses/quests/mastery/share; absent eggs/incubator/hatching, GO-like stops/nearby; gaps `BR-EGGS-a`, `BR-EGGS-b`.
+- [ ] **BR-15** Innovate more. - standing: track through `BR-FUN`, `BR-EGGS-a/b`, T7 R8, T3 M1-M5 and new frontier rows.
+
+Gap queue (detail, files and acceptance in `plan.md` § Binding requirements and `docs/REQUIREMENTS_AUDIT.md`):
+
+- [ ] `BR-FUN` - P0 - req 5 play-feel audit: deterministic harness (`tools/playtest.mjs`), flat-spot census, redesign verdicts (design tick; baseline for later items). Depends on: none.
+- [ ] `BR-TYPEMOVES` - P0 - req 4,12 type-matched movesets with type tutor/fallback ladder + balance rerun. Depends on: none hard; BR-FUN soft.
+- [ ] `BR-CATCH` - P0 - req 9 C+attack 1v1 catch duel, no third-party interrupts, win=catch. Depends on: BR-PARTY; BR-FUN soft.
+- [ ] `BR-PARTY` - P1 - party + real PC storage + shared `makeMon` factory (prerequisite; fold into BR-CATCH build if desired). Depends on: none.
+- [ ] `BR-ASSIST` - P1 - req 10 seeded random partner assists when they can supplement, own identity. Depends on: BR-CATCH duel suppression, BR-FUN soft.
+- [ ] `BR-AOE` - P1 - req 11a AOE affects all our own Pokémon (owner decision A/B/C first; proposed own active+bench). Depends on: owner rule, BR-PARTY soft, BR-ASSIST soft, BR-CATCH lock.
+- [ ] `BR-HOT` - P1 - req 11b healing-over-time moves, new `heal` kind, grassy-terrain heal zone. Depends on: BR-AOE ally rule, BR-1/2/3 soft.
+- [ ] `BR-MAP` - P1 - req 7 pure chunk-local deterministic generator, lazy overlay/towns, LRU, fast overview. Depends on: none; blocks BR-CLIMATE/BR-EGGS-b stops.
+- [ ] `BR-CLIMATE` - P1 - req 8 climate fields + spawn ladder + sky weights + boost. Depends on: BR-MAP, T3 M3.
+- [ ] `BR-EGGS-a` - P1 - req 14 eggs + incubator, walk distance, climate/biome hatch pool, party/PC. Depends on: BR-PARTY, BR-TYPEMOVES, BR-CLIMATE soft.
+- [ ] `BR-EGGS-b` - P1/P2 - req 14/15 GO-like layer: deterministic daily research, species candy; optional research stops after BR-MAP. Depends on: BR-EGGS-a, BR-CATCH, BR-MAP/BR-CLIMATE optional.
 
 ## Done
 

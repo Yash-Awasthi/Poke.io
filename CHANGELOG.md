@@ -16,12 +16,15 @@ data manifest.
 
 - V1 art direction pass: one "Daylight Field Guide" look across terrain, pickups, buildings, mons, effects and HUD. Adds 81 `--pk-*` design tokens, type/status cards with accessible ink and letter codes, a restyled paper-and-ink HUD with fixed 360 px/landscape layouts and 44 px phone targets, muted authored biome terrain with cached 16×16 chunks and water/path rims, 64×64 building and village art, ink-ringed disc/rhombus pickups, cached sprite ink contours with top-left rim light and down-right shadows, stamped-ink effect labels/caps/reduced-motion fallbacks, and deterministic 9-shot before/after evidence with contrast and frame-budget gates.
 - T2 G2 sound design pass ("Field Guide Sound"): cries now shift pitch by evolution stage (base 0.9×, middle 1.0×, final 1.12×), hit/super/resist, ball throw/shake/caught/breakout and level-up/evolution cues are distinct, and Options gains persisted Music/Sound effects/Cries mix sliders alongside the existing master volume and mute.
+- Pokémon body sizes now follow each species/form's real PokeAPI height on a log-like normalized scale (10.95–56): level no longer changes size, bigger species still render bigger without extreme sizes, and bosses/Gigantamax no longer inflate a Pokémon beyond its actual form height.
 
 ### Added
 
 - Reduced motion option: defaults from the system preference, persists per player, and turns off screen shake, hurt wobble and the white hit flash while damage numbers stay readable.
 - Browser visual evidence tooling: deterministic `tools/shots.mjs` capture (seed, starter, virtual clock), zero-dependency `tools/visual-check.mjs` PNG diff/contrast/manifest verifier, `tools/ui-audit.mjs` layout/focus/reduced-motion audit, `tools/contrast-audit.mjs`, and expanded `tools/frame-budget.mjs` compare/JSON/save modes.
 - G2 audio reference docs: `docs/loop/designs/g2-sound-design.md` (cue/pitch/mix spec) and `docs/AUDIO.md` (controls, cue table, cry pitch, mix math, persistence keys and testing).
+- Binding-requirements gap audit: `docs/REQUIREMENTS_AUDIT.md` maps all 15 `user_requirement.md` items to existing evidence and open BR gap items.
+- Body-size normalization design note: `docs/loop/designs/body-size-normalization.md`.
 
 ## 1.0.0 - 2026-11-26
 

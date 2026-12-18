@@ -159,7 +159,7 @@ export function WorldProgression(Base) {
       return ms;
     }
     recalc(p) {
-      const pk = this.d.pokemon[p.form],
+      const pk = this.d.pokemon[p.form] || this.d.pokemon[this.d.species[p.sp]?.base],
         s = pk.s,
         old = p.mh,
         gmax = p.temp?.k === 'gmax';
@@ -173,9 +173,12 @@ export function WorldProgression(Base) {
       p.mh = Math.round(calcStat(s[0], p.lvl, true, p.iv[0]) * upMul(0) * (p.npc ? 1.6 : 1)) * (gmax ? 2 : 1) * (p.boss ? 3 : 1);
       p.stat = [1, 2, 3, 4, 5].map(i => Math.round(calcStat(s[i], p.lvl, false, p.iv[i]) * natureMul(p.nat, i - 1) * upMul(i)));
       p.hp = old ? clamp(p.hp + p.mh - old, 1, p.mh) : p.mh;
-      let r = bodySize(pk.h, p.lvl);
-      if (gmax) r = Math.min(Math.max(r, bodySize(this.d.pokemon[this.d.species[p.sp].base].h, p.lvl) * 1.8) * 1.2, 130);
-      p.r = r * (p.boss ? 1.3 : 1);
+      // Size follows the current form's actual PokeAPI height only (user_requirement.md items 1-3):
+      // independent of level, normalized log-like bodySize scale, no gmax/boss size inflation.
+      const bh = Number.isFinite(pk.h) && pk.h > 0 ? pk.h : this.d.pokemon[this.d.species[p.sp]?.base]?.h;
+      const h = Number.isFinite(bh) && bh > 0 ? bh : 10;
+      const r = bodySize(h);
+      p.r = Number.isFinite(r) && r > 0 ? r : bodySize(10);
       p.swim = gmax || !!p.A.hover || p.types.includes('water') || p.types.includes('flying');
       if (p.A.weather) p.wx = { t: p.A.weather, time: Infinity };
       else if (p.wx?.time === Infinity) p.wx = null;

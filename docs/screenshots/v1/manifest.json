@@ -1,6 +1,6 @@
 {
   "schema": "pokeio-screenshots/1",
-  "generatedAt": "2026-12-18T15:46:17.062Z",
+  "generatedAt": "2026-12-18T17:10:30.968Z",
   "generator": "tools/visual-check.mjs",
   "tool": "tools/shots.mjs",
   "protocol": {
@@ -3660,7 +3660,7 @@
           "loaded": true,
           "fallback": false
         },
-        "capturedAt": "2026-12-18T15:39:11.331Z",
+        "capturedAt": "2026-12-18T17:08:51.289Z",
         "shotCount": 9,
         "pngCount": 9,
         "errors": [],
@@ -3680,23 +3680,23 @@
           "dpr": 1,
           "colorType": 2,
           "bitDepth": 8,
-          "bytes": 220692,
-          "sha256": "c10b6cd1fa75cffe811e2a79bfa01e7aaf18e2f03560283e7e38f28d8e47d131",
-          "dhash": "646474d8b1a9a946",
-          "ahash": "00012c00fe00003ffe00003ffe00003ffe002e3ffe002e3ffe00663ffe00641effe0043f0ffffe3ffffffe3f7fff9ebf7fff803f7fff01bf7fff78187ffe7f387ffe7e787fff1e707ffe0ff07fe003f05fe003f047c003f0c7c001f0c6c001f0c7c001f0c7c001e0c7c001e0c7c001e08ec00020ff0fff00ff0fff00ff000000",
+          "bytes": 168313,
+          "sha256": "43143a6f732cdf1dbafeee8fcd6a014c5475e2d8e3ba2193d665e105eeb60de4",
+          "dhash": "6454f0b7b3a9a946",
+          "ahash": "00210400fe00003ffe00003ffe00003ffe00003ffe00003ffe00003ffe10001efe8007ff0ce6603ffcffff3f7fffffbf7fffffbf7ffe7fff7ffffff87ffe7ffc7ffe7ff87fff1ff07ffe0ff07fe003f07fe003f047c003f0c7c003f0c6c001f0c7c001f0c7c001e0c7c001e0c7c001e08e400120fe0fff00ff0fff00ff000000",
           "metrics": {
-            "paletteCoverage": 0.8368,
-            "exactPaletteShare": 0.5996,
-            "quantColours": 44,
-            "wholeQuantColours": 2431,
-            "darkSharePct": 10.229,
-            "darkEdgeSharePct": 2.207,
-            "outlineShare": 0.0599,
-            "actorShare": 0.1634,
-            "hpGreenShare": 0.0128,
-            "outsidePaletteShare": 0.1632,
-            "whiteShare": 0.0009,
-            "meanLuma": 162.47
+            "paletteCoverage": 0.8774,
+            "exactPaletteShare": 0.7105,
+            "quantColours": 33,
+            "wholeQuantColours": 1979,
+            "darkSharePct": 10.164,
+            "darkEdgeSharePct": 2.103,
+            "outlineShare": 0.0594,
+            "actorShare": 0.1226,
+            "hpGreenShare": 0.0155,
+            "outsidePaletteShare": 0.1226,
+            "whiteShare": 0.0007,
+            "meanLuma": 161.72
           }
         },
         {
@@ -3707,23 +3707,23 @@
           "dpr": 1,
           "colorType": 2,
           "bitDepth": 8,
-          "bytes": 230263,
-          "sha256": "014589c4dade13f80bf44d0fd3d622a2c2f21c23ec0a54153d0bbcb993ed8b47",
-          "dhash": "6464606064727616",
-          "ahash": "fdffec3fffeb7c3ffe0011fffe000c7ffe002c7ffe00203ffe00183ffe00083ffe00003f0e00003f1800003f0000003f1800003f0000003f0001803f00000000000000001000000000000000010000001b000000018000001e0000000700000007e018061b00180201301802112000010100000003ffff0013ffff0003200000",
+          "bytes": 169264,
+          "sha256": "fec3227621c222d6cd68f7f0aaf7bc131aec32b1cff50a01315276b168a4ff33",
+          "dhash": "6464686046713616",
+          "ahash": "fdffec3fffab7c3ffe0011fffe000c7ffe006c7ffe00203ffe00183ffe00083ffe00003f1e00003f1800003f0000003f1800003f0000003f0001803f1800000000000000180000000000000000000000180000000000000018000000002000400060180618001802003018021830000103c0000000ffff0018ffff0000200000",
           "metrics": {
-            "paletteCoverage": 0.8139,
-            "exactPaletteShare": 0.5823,
-            "quantColours": 29,
-            "wholeQuantColours": 2038,
-            "darkSharePct": 11.71,
-            "darkEdgeSharePct": 1.965,
-            "outlineShare": 0.0909,
-            "actorShare": 0.1862,
-            "hpGreenShare": 0.0009,
-            "outsidePaletteShare": 0.1861,
-            "whiteShare": 0.0011,
-            "meanLuma": 138.98
+            "paletteCoverage": 0.8411,
+            "exactPaletteShare": 0.5477,
+            "quantColours": 18,
+            "wholeQuantColours": 1345,
+            "darkSharePct": 13.5,
+            "darkEdgeSharePct": 2.018,
+            "outlineShare": 0.0893,
+            "actorShare": 0.1589,
+            "hpGreenShare": 0.001,
+            "outsidePaletteShare": 0.1589,
+            "whiteShare": 0.0002,
+            "meanLuma": 137.1
           }
         },
         {
@@ -3734,23 +3734,23 @@
           "dpr": 1,
           "colorType": 2,
           "bitDepth": 8,
-          "bytes": 69152,
-          "sha256": "24ac92c6174f15a6b5797b688ebf157f7b549e5911b89706218f326cce96b4d7",
-          "dhash": "31591bbeb0aaa585",
-          "ahash": "000000007fff9ffe7fff9ffe7fff9ffe7fff9ffe7fff80007fff80007fff80007fff80007fbf800e7fbf848080000c007dfb80007dfbc8000003f0007dfa3f8100043fff7dfa00ff7df800afa0000007c00000078000000000000000c0000001e0000000e003f9fe73f7fdfe77f3f9fe000000000007fdfe0007fdfe00000000",
+          "bytes": 56579,
+          "sha256": "7b2cbafc7156300ef45bc3c7c090880e992d97adce600a71c8debd286ce87876",
+          "dhash": "315f1fb3b0aea585",
+          "ahash": "000000007fff9ffe7fff9ffe7fff9ffe7fff9ffe7fff80007fff80007fff80007fff80007fbfbc047fbf900080003e807dfbffe37dfbff810003ffff7dfa3ff500003fff7dfa00ff7cf8008780000007c0000001000000000000000080800000c0000000e003f9fe73f7f9fe77f179fe000000000007fdfe0007fdfe00000000",
           "metrics": {
-            "paletteCoverage": 0.8359,
-            "exactPaletteShare": 0.5808,
-            "quantColours": 58,
-            "wholeQuantColours": 1515,
-            "darkSharePct": 19.519,
-            "darkEdgeSharePct": 3.921,
-            "outlineShare": 0.1409,
-            "actorShare": 0.1649,
-            "hpGreenShare": 0.0075,
-            "outsidePaletteShare": 0.1641,
-            "whiteShare": 0.0007,
-            "meanLuma": 157.17
+            "paletteCoverage": 0.8782,
+            "exactPaletteShare": 0.6763,
+            "quantColours": 42,
+            "wholeQuantColours": 1254,
+            "darkSharePct": 17.732,
+            "darkEdgeSharePct": 3.973,
+            "outlineShare": 0.1295,
+            "actorShare": 0.122,
+            "hpGreenShare": 0.0115,
+            "outsidePaletteShare": 0.1218,
+            "whiteShare": 0.0018,
+            "meanLuma": 161.88
           }
         },
         {
@@ -3761,23 +3761,23 @@
           "dpr": 1,
           "colorType": 2,
           "bitDepth": 8,
-          "bytes": 206537,
-          "sha256": "f201e6ee126a147a5600ff6216e2193a3004789efac68f0bc7543e335f27bd4b",
-          "dhash": "6c787898b1a9a926",
-          "ahash": "7ca90c1efe21043ffe00003ffe00003ffe00003ffe00003ffe00003ffffe003effe0003f8fff203fffff203f7fff01ff7fffc1bf7fffc1bf7fffe1987ffe7f3c7ffe7f387fff1f307ffe0f707fe003e05fe003f047c003f0c7c003f0c7c001f0c7c001f0c7c001e0c7c001e0cfc001e08fc00120ffffff00ffffff00ff000000",
+          "bytes": 166453,
+          "sha256": "9345f7378e8f99214178665c01c6afed30b44e2a1e2e2953d203b66dd337f256",
+          "dhash": "644cd0b7b3a9a926",
+          "ahash": "00000400fe00003ffe00003ffe00003ffe00003ffe00003ffe00003ffe12001cfe8007ff0ce6603ffcfffb3f7dffffbf7fffff3f7fffffff7ffffff87ffe7ffc7ffe7ff87fff1ff07ffe0ff07fe003f04fe003f047c003f0c7c001f0c6c001f0c7c001f0c7c001e0c7c001e0c7c001e08e400120feffff00ffffff00ff000000",
           "metrics": {
-            "paletteCoverage": 0.8336,
-            "exactPaletteShare": 0.5926,
-            "quantColours": 44,
-            "wholeQuantColours": 2256,
-            "darkSharePct": 11.125,
-            "darkEdgeSharePct": 2.111,
-            "outlineShare": 0.0589,
-            "actorShare": 0.1665,
-            "hpGreenShare": 0.0126,
-            "outsidePaletteShare": 0.1664,
-            "whiteShare": 0.0012,
-            "meanLuma": 159.21
+            "paletteCoverage": 0.8885,
+            "exactPaletteShare": 0.7232,
+            "quantColours": 33,
+            "wholeQuantColours": 1774,
+            "darkSharePct": 10.02,
+            "darkEdgeSharePct": 2.115,
+            "outlineShare": 0.0585,
+            "actorShare": 0.1117,
+            "hpGreenShare": 0.0161,
+            "outsidePaletteShare": 0.1115,
+            "whiteShare": 0.0008,
+            "meanLuma": 162.71
           }
         },
         {
@@ -3788,23 +3788,23 @@
           "dpr": 1,
           "colorType": 2,
           "bitDepth": 8,
-          "bytes": 102235,
-          "sha256": "e14085eb01f095ab122feb450a399a86936a64ec1a5b53522233f2bcd9a3653f",
-          "dhash": "78797939953b3349",
-          "ahash": "000000007f8000ffff8000ff3f8002ffff8000ff807f00ffffff00ffffff20ffffff207eff8000007f8000f07f8001807ffc01f007ffc000003e5fb07ffe7f707ffe7f307ffe7e387fff0f307ffe0f707fe003c07fe003e047c003f059ee77e0dffff7f0ffeffff003eff7f007eff7b00400003007fffff007fffff08f0000f0",
+          "bytes": 85965,
+          "sha256": "b137e7530a960cfbbd3ee612727a0db9bd823c067a0e9275907dbbc3bfd96067",
+          "dhash": "60756937933b3349",
+          "ahash": "000000007f8000ff7f8000ff3f8000ffff9980ff801e7dffffe660ffffe670fffffe717eff8000007f8001f07f8001907ffc3ff007ffffd0003e7ff07ffe7ff07ffe7ff07ffe7ff07bfe0fe073fe0fe07fe003f05ae003e043c003f058ce77a0d9eff7f0fdeff7e003eff7f005eff7b00400003003fffff007ffffe0870000f0",
           "metrics": {
-            "paletteCoverage": 0.8066,
-            "exactPaletteShare": 0.5616,
-            "quantColours": 61,
-            "wholeQuantColours": 1849,
-            "darkSharePct": 15.214,
-            "darkEdgeSharePct": 3.515,
-            "outlineShare": 0.065,
-            "actorShare": 0.1942,
-            "hpGreenShare": 0.0139,
-            "outsidePaletteShare": 0.1934,
-            "whiteShare": 0.0002,
-            "meanLuma": 159.52
+            "paletteCoverage": 0.8139,
+            "exactPaletteShare": 0.6543,
+            "quantColours": 43,
+            "wholeQuantColours": 1536,
+            "darkSharePct": 14.376,
+            "darkEdgeSharePct": 3.664,
+            "outlineShare": 0.0591,
+            "actorShare": 0.1861,
+            "hpGreenShare": 0.0158,
+            "outsidePaletteShare": 0.1861,
+            "whiteShare": 0.0007,
+            "meanLuma": 163.88
           }
         },
         {
@@ -3815,23 +3815,23 @@
           "dpr": 1,
           "colorType": 2,
           "bitDepth": 8,
-          "bytes": 208195,
-          "sha256": "929a6b1e493471c54ace032f1b9e9071255a5ea1045f1203493a5ecf9da0139a",
-          "dhash": "6c787898b1a9a926",
-          "ahash": "7ca90c1efe21043ffe00003ffe00003ffe00003ffe00003ffe00003ffffe003effe0003f8fff203fffff203f7fff81ff7fffc1bf7fffc1bf7fffe1987ffe7f3c7ffe7f387fff1f307ffe0f707fe003e05fe003f047c003f0c7c003f0c7c001f0c7c001f0c7c001e0c7c001e0cfc001e08fc00120ffffff00ffffff00ff000000",
+          "bytes": 166779,
+          "sha256": "bcdcbd269c4a4676f8e97cdee3b09ed6b295b2c56fffd5f4e1a6bec213dabc78",
+          "dhash": "644cd0b7b3a9a926",
+          "ahash": "00000400fe00003ffe00003ffe00003ffe00003ffe00003ffe00003ffe12001cfe8007ff0ce6603ffcfffb3f7cffffbf7fffff3f7fffffff7ffffff87ffe7ffc7ffe7ff87fff1ff07ffe0ff07fe003f04fe003f047c003f0c7c001f0c6c001f0c7c001f0c7c001e0c7c001e0c7c001e08e400120feffff00ffffff00ff000000",
           "metrics": {
-            "paletteCoverage": 0.8336,
-            "exactPaletteShare": 0.5925,
-            "quantColours": 46,
-            "wholeQuantColours": 2273,
-            "darkSharePct": 11.12,
+            "paletteCoverage": 0.8885,
+            "exactPaletteShare": 0.7233,
+            "quantColours": 33,
+            "wholeQuantColours": 1769,
+            "darkSharePct": 10.011,
             "darkEdgeSharePct": 2.116,
-            "outlineShare": 0.0589,
-            "actorShare": 0.1664,
-            "hpGreenShare": 0.0126,
-            "outsidePaletteShare": 0.1664,
-            "whiteShare": 0.0013,
-            "meanLuma": 159.19
+            "outlineShare": 0.0584,
+            "actorShare": 0.1116,
+            "hpGreenShare": 0.0161,
+            "outsidePaletteShare": 0.1115,
+            "whiteShare": 0.0008,
+            "meanLuma": 162.72
           }
         },
         {
@@ -3842,23 +3842,23 @@
           "dpr": 1,
           "colorType": 2,
           "bitDepth": 8,
-          "bytes": 148284,
-          "sha256": "a89970abee7dc88d2fa288913fff5b88327da0af047711e91102a6c38cb2abd1",
-          "dhash": "6c5c5c9e87878d26",
+          "bytes": 124206,
+          "sha256": "0931714aa7a84951cd616f2fa265fff2b2468d6cdc60d94c30ed2f0c792f4e3d",
+          "dhash": "644cdc9e87878d26",
           "ahash": "00000000000000000000000000000000000000000000000000000000001ff800003ffc00003ffc00003ffc00003ffc00003ffc00003ffc00003ffc00003ffc00003ffc00003ffc00003ffc00003ffc00003ffc00003ffc00003ffc000020fc00001ff80000000000000000000000000000000000000000000000000000000000",
           "metrics": {
-            "paletteCoverage": 0.7165,
+            "paletteCoverage": 0.6962,
             "exactPaletteShare": 0.6563,
-            "quantColours": 29,
-            "wholeQuantColours": 372,
-            "darkSharePct": 36.184,
+            "quantColours": 25,
+            "wholeQuantColours": 309,
+            "darkSharePct": 35.147,
             "darkEdgeSharePct": 0.856,
             "outlineShare": 0.0547,
-            "actorShare": 0.2835,
+            "actorShare": 0.3038,
             "hpGreenShare": 0,
-            "outsidePaletteShare": 0.2835,
+            "outsidePaletteShare": 0.3038,
             "whiteShare": 0.0039,
-            "meanLuma": 91.52
+            "meanLuma": 91.96
           }
         },
         {
@@ -3869,23 +3869,23 @@
           "dpr": 1,
           "colorType": 2,
           "bitDepth": 8,
-          "bytes": 61427,
-          "sha256": "370a0f0103e42965cb1725623d0bf4717d71da47e40c33af78fd2870a680aba6",
+          "bytes": 61620,
+          "sha256": "793bd599056d480d56c70fa90d5c84a005b0c64e3c7c997eb4ab61315ab9d81b",
           "dhash": "0707135527553125",
           "ahash": "00000000000000000000000000000000000000003d9ffffc3ffffffc3ffffffc3ffffffc3ffffffc3ffffffc3ffffffc3deffffc3f9f3f7c3fbfbf7c2000007c3ffffef83ffffef83fffbffc3ffffffc3ffffffc3ffffffc3e7eff7c3ffffffc3ffffffc3ffffffc3ffffffc3ffffffc3ffffffc3ffffffc3fc8504c3dfffffc",
           "metrics": {
             "paletteCoverage": 0.9469,
             "exactPaletteShare": 0.9194,
             "quantColours": 16,
-            "wholeQuantColours": 267,
-            "darkSharePct": 19.528,
+            "wholeQuantColours": 262,
+            "darkSharePct": 19.634,
             "darkEdgeSharePct": 3.631,
             "outlineShare": 0.0788,
             "actorShare": 0.0531,
             "hpGreenShare": 0.001,
             "outsidePaletteShare": 0.0531,
             "whiteShare": 0.0002,
-            "meanLuma": 189.09
+            "meanLuma": 189.02
           }
         },
         {
@@ -3896,16 +3896,16 @@
           "dpr": 1,
           "colorType": 2,
           "bitDepth": 8,
-          "bytes": 392172,
-          "sha256": "04f2f93d9e5acdea9a31e16275680a8903cce2496d299cbec601997f60ea6bb6",
+          "bytes": 392431,
+          "sha256": "c865ac77964376523ae23549d09866a178ca90b1c1a4ba072ca9b1bc0569c3ee",
           "dhash": "0e1b0f2b1b230f07",
           "ahash": "00000000000ab0000002b000000000000000000001ffff8001ffff8001ffff8001ffff8001ffff8001ffff8001ffff8001ffff8001ffff8001ffff8001ffff8001ffff8001ffff8001ffff8001ffff800107ff8000001f8000001f8001ffff8001ffff8001ffff8001ffff8001ffff8001ffff8001ffff8001ffff8000000000",
           "metrics": {
             "paletteCoverage": 0.8811,
             "exactPaletteShare": 0.8401,
             "quantColours": 23,
-            "wholeQuantColours": 325,
-            "darkSharePct": 35.585,
+            "wholeQuantColours": 322,
+            "darkSharePct": 35.553,
             "darkEdgeSharePct": 2.26,
             "outlineShare": 0.056,
             "actorShare": 0.1189,
@@ -4415,7 +4415,7 @@
           {
             "shot": "game.png",
             "selector": "#lb li",
-            "text": "Cooltrainer Mary · Seviper Lv23",
+            "text": "Cooltrainer Mary · Seviper Lv22",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -4441,19 +4441,6 @@
           {
             "shot": "game.png",
             "selector": "#lb li",
-            "text": "Super Nerd Jovan · Magikarp Lv9",
-            "fg": "rgb(43, 35, 56)",
-            "bg": "rgba(251, 246, 228, 1)",
-            "fontSizePx": 8,
-            "fontWeight": 400,
-            "large": false,
-            "ratio": 13.86,
-            "required": 4.5,
-            "verdict": "PASS"
-          },
-          {
-            "shot": "game.png",
-            "selector": "#lb li",
             "text": "Tamer Phil · Scraggy Lv9",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
@@ -4467,7 +4454,7 @@
           {
             "shot": "game.png",
             "selector": "#lb li",
-            "text": "Bird Keeper Sebastian · Phantump Lv8",
+            "text": "Engineer Baily · Magikarp Lv7",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -4480,7 +4467,7 @@
           {
             "shot": "game.png",
             "selector": "#lb li",
-            "text": "Engineer Baily · Magikarp Lv7",
+            "text": "Bird Keeper Sebastian · Phantump Lv7",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -4532,7 +4519,20 @@
           {
             "shot": "game.png",
             "selector": "#lb li",
-            "text": "Sailor Edmond · Piplup Lv7",
+            "text": "Super Nerd Jovan · Magikarp Lv6",
+            "fg": "rgb(106, 96, 120)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400,
+            "large": false,
+            "ratio": 5.45,
+            "required": 4.5,
+            "verdict": "PASS"
+          },
+          {
+            "shot": "game.png",
+            "selector": "#lb li",
+            "text": "Sailor Edmond · Piplup Lv6",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -4545,7 +4545,7 @@
           {
             "shot": "game.png",
             "selector": "#myRank",
-            "text": "You: #15",
+            "text": "You: #13",
             "fg": "rgb(74, 65, 89)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -4831,7 +4831,7 @@
           {
             "shot": "game-360.png",
             "selector": "#lb li",
-            "text": "Cooltrainer Mary · Seviper Lv23",
+            "text": "Cooltrainer Mary · Seviper Lv22",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -4857,19 +4857,6 @@
           {
             "shot": "game-360.png",
             "selector": "#lb li",
-            "text": "Super Nerd Jovan · Magikarp Lv9",
-            "fg": "rgb(43, 35, 56)",
-            "bg": "rgba(251, 246, 228, 1)",
-            "fontSizePx": 8,
-            "fontWeight": 400,
-            "large": false,
-            "ratio": 13.86,
-            "required": 4.5,
-            "verdict": "PASS"
-          },
-          {
-            "shot": "game-360.png",
-            "selector": "#lb li",
             "text": "Tamer Phil · Scraggy Lv9",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
@@ -4883,7 +4870,20 @@
           {
             "shot": "game-360.png",
             "selector": "#lb li",
-            "text": "Bird Keeper Sebastian · Phantump Lv8",
+            "text": "Engineer Baily · Magikarp Lv7",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400,
+            "large": false,
+            "ratio": 13.86,
+            "required": 4.5,
+            "verdict": "PASS"
+          },
+          {
+            "shot": "game-360.png",
+            "selector": "#lb li",
+            "text": "Bird Keeper Sebastian · Phantump Lv7",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -4896,7 +4896,7 @@
           {
             "shot": "game-360.png",
             "selector": "#myRank",
-            "text": "You: #15",
+            "text": "You: #13",
             "fg": "rgb(74, 65, 89)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -5182,7 +5182,7 @@
           {
             "shot": "battle.png",
             "selector": "#lb li",
-            "text": "Cooltrainer Mary · Seviper Lv23",
+            "text": "Cooltrainer Mary · Seviper Lv22",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -5208,19 +5208,6 @@
           {
             "shot": "battle.png",
             "selector": "#lb li",
-            "text": "Super Nerd Jovan · Magikarp Lv9",
-            "fg": "rgb(43, 35, 56)",
-            "bg": "rgba(251, 246, 228, 1)",
-            "fontSizePx": 8,
-            "fontWeight": 400,
-            "large": false,
-            "ratio": 13.86,
-            "required": 4.5,
-            "verdict": "PASS"
-          },
-          {
-            "shot": "battle.png",
-            "selector": "#lb li",
             "text": "Tamer Phil · Scraggy Lv9",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
@@ -5234,7 +5221,7 @@
           {
             "shot": "battle.png",
             "selector": "#lb li",
-            "text": "Bird Keeper Sebastian · Phantump Lv8",
+            "text": "Engineer Baily · Magikarp Lv7",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -5247,7 +5234,7 @@
           {
             "shot": "battle.png",
             "selector": "#lb li",
-            "text": "Engineer Baily · Magikarp Lv7",
+            "text": "Bird Keeper Sebastian · Phantump Lv7",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -5299,7 +5286,20 @@
           {
             "shot": "battle.png",
             "selector": "#lb li",
-            "text": "Sailor Edmond · Piplup Lv7",
+            "text": "Super Nerd Jovan · Magikarp Lv6",
+            "fg": "rgb(106, 96, 120)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400,
+            "large": false,
+            "ratio": 5.45,
+            "required": 4.5,
+            "verdict": "PASS"
+          },
+          {
+            "shot": "battle.png",
+            "selector": "#lb li",
+            "text": "Sailor Edmond · Piplup Lv6",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -5312,7 +5312,7 @@
           {
             "shot": "battle.png",
             "selector": "#myRank",
-            "text": "You: #15",
+            "text": "You: #13",
             "fg": "rgb(74, 65, 89)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -5598,7 +5598,7 @@
           {
             "shot": "biome.png",
             "selector": "#lb li",
-            "text": "Engineer Baily · Mantyke Lv14",
+            "text": "Engineer Baily · Mantyke Lv13",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -5611,7 +5611,7 @@
           {
             "shot": "biome.png",
             "selector": "#lb li",
-            "text": "Cooltrainer Mary · Bombirdier Lv13",
+            "text": "Bug Catcher Rick · Pidgey Lv15",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -5624,7 +5624,7 @@
           {
             "shot": "biome.png",
             "selector": "#lb li",
-            "text": "Bug Catcher Rick · Pidgey Lv12",
+            "text": "Cooltrainer Mary · Bombirdier Lv12",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -5637,7 +5637,7 @@
           {
             "shot": "biome.png",
             "selector": "#lb li",
-            "text": "Rocket Grunt · Ferroseed Lv10",
+            "text": "Rocket Grunt · Ferroseed Lv12",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -5650,7 +5650,7 @@
           {
             "shot": "biome.png",
             "selector": "#lb li",
-            "text": "Biker Jaren · Roaring Moon Lv8",
+            "text": "Hiker Marcos · Happiny Lv12",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -5663,7 +5663,20 @@
           {
             "shot": "biome.png",
             "selector": "#lb li",
-            "text": "Hiker Marcos · Happiny Lv9",
+            "text": "Biker Jaren · Roaring Moon Lv7",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400,
+            "large": false,
+            "ratio": 13.86,
+            "required": 4.5,
+            "verdict": "PASS"
+          },
+          {
+            "shot": "biome.png",
+            "selector": "#lb li",
+            "text": "Lass Janice · Cramorant Lv7",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -5714,21 +5727,8 @@
           },
           {
             "shot": "biome.png",
-            "selector": "#lb li",
-            "text": "Black Belt Koichi · Passimian Lv6",
-            "fg": "rgb(106, 96, 120)",
-            "bg": "rgba(251, 246, 228, 1)",
-            "fontSizePx": 8,
-            "fontWeight": 400,
-            "large": false,
-            "ratio": 5.45,
-            "required": 4.5,
-            "verdict": "PASS"
-          },
-          {
-            "shot": "biome.png",
             "selector": "#myRank",
-            "text": "You: #17",
+            "text": "You: #16",
             "fg": "rgb(74, 65, 89)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -6014,7 +6014,7 @@
           {
             "shot": "settings.png",
             "selector": "#lb li",
-            "text": "Cooltrainer Mary · Seviper Lv23",
+            "text": "Cooltrainer Mary · Seviper Lv22",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -6040,19 +6040,6 @@
           {
             "shot": "settings.png",
             "selector": "#lb li",
-            "text": "Super Nerd Jovan · Magikarp Lv9",
-            "fg": "rgb(43, 35, 56)",
-            "bg": "rgba(251, 246, 228, 1)",
-            "fontSizePx": 8,
-            "fontWeight": 400,
-            "large": false,
-            "ratio": 13.86,
-            "required": 4.5,
-            "verdict": "PASS"
-          },
-          {
-            "shot": "settings.png",
-            "selector": "#lb li",
             "text": "Tamer Phil · Scraggy Lv9",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
@@ -6066,7 +6053,7 @@
           {
             "shot": "settings.png",
             "selector": "#lb li",
-            "text": "Bird Keeper Sebastian · Phantump Lv8",
+            "text": "Engineer Baily · Magikarp Lv7",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -6079,7 +6066,7 @@
           {
             "shot": "settings.png",
             "selector": "#lb li",
-            "text": "Engineer Baily · Magikarp Lv7",
+            "text": "Bird Keeper Sebastian · Phantump Lv7",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -6131,7 +6118,20 @@
           {
             "shot": "settings.png",
             "selector": "#lb li",
-            "text": "Sailor Edmond · Piplup Lv7",
+            "text": "Super Nerd Jovan · Magikarp Lv6",
+            "fg": "rgb(106, 96, 120)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400,
+            "large": false,
+            "ratio": 5.45,
+            "required": 4.5,
+            "verdict": "PASS"
+          },
+          {
+            "shot": "settings.png",
+            "selector": "#lb li",
+            "text": "Sailor Edmond · Piplup Lv6",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -6144,7 +6144,7 @@
           {
             "shot": "settings.png",
             "selector": "#myRank",
-            "text": "You: #15",
+            "text": "You: #13",
             "fg": "rgb(74, 65, 89)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -6573,7 +6573,7 @@
           {
             "shot": "motion.png",
             "selector": "#lb li",
-            "text": "Cooltrainer Mary · Seviper Lv23",
+            "text": "Cooltrainer Mary · Seviper Lv22",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -6599,19 +6599,6 @@
           {
             "shot": "motion.png",
             "selector": "#lb li",
-            "text": "Super Nerd Jovan · Magikarp Lv9",
-            "fg": "rgb(43, 35, 56)",
-            "bg": "rgba(251, 246, 228, 1)",
-            "fontSizePx": 8,
-            "fontWeight": 400,
-            "large": false,
-            "ratio": 13.86,
-            "required": 4.5,
-            "verdict": "PASS"
-          },
-          {
-            "shot": "motion.png",
-            "selector": "#lb li",
             "text": "Tamer Phil · Scraggy Lv9",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
@@ -6625,7 +6612,7 @@
           {
             "shot": "motion.png",
             "selector": "#lb li",
-            "text": "Bird Keeper Sebastian · Phantump Lv8",
+            "text": "Engineer Baily · Magikarp Lv7",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -6638,7 +6625,7 @@
           {
             "shot": "motion.png",
             "selector": "#lb li",
-            "text": "Engineer Baily · Magikarp Lv7",
+            "text": "Bird Keeper Sebastian · Phantump Lv7",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -6690,7 +6677,20 @@
           {
             "shot": "motion.png",
             "selector": "#lb li",
-            "text": "Sailor Edmond · Piplup Lv7",
+            "text": "Super Nerd Jovan · Magikarp Lv6",
+            "fg": "rgb(106, 96, 120)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400,
+            "large": false,
+            "ratio": 5.45,
+            "required": 4.5,
+            "verdict": "PASS"
+          },
+          {
+            "shot": "motion.png",
+            "selector": "#lb li",
+            "text": "Sailor Edmond · Piplup Lv6",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -6703,7 +6703,7 @@
           {
             "shot": "motion.png",
             "selector": "#myRank",
-            "text": "You: #15",
+            "text": "You: #13",
             "fg": "rgb(74, 65, 89)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -6989,7 +6989,7 @@
           {
             "shot": "mobile-landscape.png",
             "selector": "#lb li",
-            "text": "Cooltrainer Mary · Seviper Lv23",
+            "text": "Cooltrainer Mary · Seviper Lv22",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -7015,19 +7015,6 @@
           {
             "shot": "mobile-landscape.png",
             "selector": "#lb li",
-            "text": "Super Nerd Jovan · Magikarp Lv9",
-            "fg": "rgb(43, 35, 56)",
-            "bg": "rgba(251, 246, 228, 1)",
-            "fontSizePx": 8,
-            "fontWeight": 400,
-            "large": false,
-            "ratio": 13.86,
-            "required": 4.5,
-            "verdict": "PASS"
-          },
-          {
-            "shot": "mobile-landscape.png",
-            "selector": "#lb li",
             "text": "Tamer Phil · Scraggy Lv9",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
@@ -7041,7 +7028,7 @@
           {
             "shot": "mobile-landscape.png",
             "selector": "#lb li",
-            "text": "Bird Keeper Sebastian · Phantump Lv8",
+            "text": "Engineer Baily · Magikarp Lv7",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -7054,7 +7041,7 @@
           {
             "shot": "mobile-landscape.png",
             "selector": "#lb li",
-            "text": "Engineer Baily · Magikarp Lv7",
+            "text": "Bird Keeper Sebastian · Phantump Lv7",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -7106,7 +7093,20 @@
           {
             "shot": "mobile-landscape.png",
             "selector": "#lb li",
-            "text": "Sailor Edmond · Piplup Lv7",
+            "text": "Super Nerd Jovan · Magikarp Lv6",
+            "fg": "rgb(106, 96, 120)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400,
+            "large": false,
+            "ratio": 5.45,
+            "required": 4.5,
+            "verdict": "PASS"
+          },
+          {
+            "shot": "mobile-landscape.png",
+            "selector": "#lb li",
+            "text": "Sailor Edmond · Piplup Lv6",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -7119,7 +7119,7 @@
           {
             "shot": "mobile-landscape.png",
             "selector": "#myRank",
-            "text": "You: #15",
+            "text": "You: #13",
             "fg": "rgb(74, 65, 89)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -7232,65 +7232,65 @@
       "file": "battle.png",
       "size": "1280x800",
       "compare": {
-        "changedPct": 95.14,
-        "meanAbs": 39.929,
-        "changedPixels": 974237,
+        "changedPct": 95.939,
+        "meanAbs": 41.754,
+        "changedPixels": 982413,
         "totalPixels": 1024000,
         "threshold": 16,
         "grid": 3,
         "zones": [
           {
-            "changedPct": 94.549,
-            "meanAbs": 38.363,
-            "changedPixels": 107794,
+            "changedPct": 95.309,
+            "meanAbs": 40.681,
+            "changedPixels": 108661,
             "totalPixels": 114009
           },
           {
-            "changedPct": 97.511,
-            "meanAbs": 48.689,
-            "changedPixels": 111171,
+            "changedPct": 99.794,
+            "meanAbs": 58.476,
+            "changedPixels": 113774,
             "totalPixels": 114009
           },
           {
-            "changedPct": 96.707,
-            "meanAbs": 50.01,
-            "changedPixels": 109996,
+            "changedPct": 97.512,
+            "meanAbs": 53.278,
+            "changedPixels": 110912,
             "totalPixels": 113742
           },
           {
-            "changedPct": 88.806,
-            "meanAbs": 33.664,
-            "changedPixels": 101247,
+            "changedPct": 88.78,
+            "meanAbs": 32.846,
+            "changedPixels": 101217,
             "totalPixels": 114009
           },
           {
-            "changedPct": 97.854,
-            "meanAbs": 29.159,
-            "changedPixels": 111562,
+            "changedPct": 99.617,
+            "meanAbs": 31.872,
+            "changedPixels": 113572,
             "totalPixels": 114009
           },
           {
-            "changedPct": 95.612,
-            "meanAbs": 38.992,
-            "changedPixels": 108751,
+            "changedPct": 97.088,
+            "meanAbs": 38.069,
+            "changedPixels": 110430,
             "totalPixels": 113742
           },
           {
-            "changedPct": 90.085,
-            "meanAbs": 38.503,
-            "changedPixels": 102320,
+            "changedPct": 90.143,
+            "meanAbs": 38.572,
+            "changedPixels": 102386,
             "totalPixels": 113582
           },
           {
             "changedPct": 99.722,
-            "meanAbs": 46.859,
+            "meanAbs": 46.834,
             "changedPixels": 113266,
             "totalPixels": 113582
           },
           {
-            "changedPct": 95.423,
-            "meanAbs": 35.135,
-            "changedPixels": 108130,
+            "changedPct": 95.481,
+            "meanAbs": 35.147,
+            "changedPixels": 108195,
             "totalPixels": 113316
           }
         ]
@@ -7299,9 +7299,9 @@
         "tolerance": 24,
         "source": "cli",
         "shareBefore": 17.507,
-        "shareAfter": 86.1,
+        "shareAfter": 87.698,
         "exactBefore": 0.024,
-        "exactAfter": 63.938
+        "exactAfter": 68.499
       },
       "actor": {
         "box": {
@@ -7317,9 +7317,9 @@
           "outsidePaletteShare": 0.9468
         },
         "after": {
-          "actorShare": 0.1634,
-          "hpGreenShare": 0.0128,
-          "outsidePaletteShare": 0.1632
+          "actorShare": 0.1226,
+          "hpGreenShare": 0.0155,
+          "outsidePaletteShare": 0.1226
         }
       },
       "verdict": "PASS"
@@ -7328,65 +7328,65 @@
       "file": "biome.png",
       "size": "1280x800",
       "compare": {
-        "changedPct": 93.031,
-        "meanAbs": 47.879,
-        "changedPixels": 952636,
+        "changedPct": 94.098,
+        "meanAbs": 48.25,
+        "changedPixels": 963568,
         "totalPixels": 1024000,
         "threshold": 16,
         "grid": 3,
         "zones": [
           {
-            "changedPct": 91.199,
-            "meanAbs": 37.683,
-            "changedPixels": 103975,
+            "changedPct": 91.116,
+            "meanAbs": 37.545,
+            "changedPixels": 103880,
             "totalPixels": 114009
           },
           {
-            "changedPct": 90.967,
-            "meanAbs": 50.311,
-            "changedPixels": 103711,
+            "changedPct": 91.183,
+            "meanAbs": 49.669,
+            "changedPixels": 103957,
             "totalPixels": 114009
           },
           {
-            "changedPct": 97.992,
-            "meanAbs": 55.013,
-            "changedPixels": 111458,
+            "changedPct": 97.969,
+            "meanAbs": 54.977,
+            "changedPixels": 111432,
             "totalPixels": 113742
           },
           {
-            "changedPct": 92.834,
-            "meanAbs": 39.109,
-            "changedPixels": 105839,
+            "changedPct": 93.745,
+            "meanAbs": 37.672,
+            "changedPixels": 106878,
             "totalPixels": 114009
           },
           {
-            "changedPct": 91.124,
-            "meanAbs": 45.753,
-            "changedPixels": 103889,
+            "changedPct": 91.852,
+            "meanAbs": 45.971,
+            "changedPixels": 104719,
             "totalPixels": 114009
           },
           {
-            "changedPct": 99.492,
-            "meanAbs": 58.675,
-            "changedPixels": 113164,
+            "changedPct": 99.457,
+            "meanAbs": 58.787,
+            "changedPixels": 113124,
             "totalPixels": 113742
           },
           {
-            "changedPct": 91.541,
-            "meanAbs": 45.086,
-            "changedPixels": 103974,
+            "changedPct": 99.407,
+            "meanAbs": 49.807,
+            "changedPixels": 112909,
             "totalPixels": 113582
           },
           {
-            "changedPct": 89.976,
-            "meanAbs": 51.84,
-            "changedPixels": 102197,
+            "changedPct": 90.004,
+            "meanAbs": 51.875,
+            "changedPixels": 102228,
             "totalPixels": 113582
           },
           {
-            "changedPct": 92.157,
-            "meanAbs": 47.486,
-            "changedPixels": 104429,
+            "changedPct": 92.168,
+            "meanAbs": 48.006,
+            "changedPixels": 104441,
             "totalPixels": 113316
           }
         ]
@@ -7395,9 +7395,9 @@
         "tolerance": 24,
         "source": "cli",
         "shareBefore": 17.814,
-        "shareAfter": 82.146,
+        "shareAfter": 84.615,
         "exactBefore": 0.02,
-        "exactAfter": 62.072
+        "exactAfter": 64.039
       },
       "actor": {
         "box": {
@@ -7413,9 +7413,9 @@
           "outsidePaletteShare": 0.9801
         },
         "after": {
-          "actorShare": 0.1862,
-          "hpGreenShare": 0.0009,
-          "outsidePaletteShare": 0.1861
+          "actorShare": 0.1589,
+          "hpGreenShare": 0.001,
+          "outsidePaletteShare": 0.1589
         }
       },
       "verdict": "PASS"
@@ -7424,64 +7424,64 @@
       "file": "game-360.png",
       "size": "360x640",
       "compare": {
-        "changedPct": 96.227,
-        "meanAbs": 61.509,
-        "changedPixels": 221706,
+        "changedPct": 98.315,
+        "meanAbs": 62.722,
+        "changedPixels": 226517,
         "totalPixels": 230400,
         "threshold": 16,
         "grid": 3,
         "zones": [
           {
-            "changedPct": 94.354,
-            "meanAbs": 57.822,
-            "changedPixels": 24230,
+            "changedPct": 94.361,
+            "meanAbs": 57.791,
+            "changedPixels": 24232,
             "totalPixels": 25680
           },
           {
-            "changedPct": 92.484,
-            "meanAbs": 56.861,
-            "changedPixels": 23750,
+            "changedPct": 99.443,
+            "meanAbs": 62.571,
+            "changedPixels": 25537,
             "totalPixels": 25680
           },
           {
-            "changedPct": 96.441,
-            "meanAbs": 55.945,
-            "changedPixels": 24766,
+            "changedPct": 99.159,
+            "meanAbs": 58.182,
+            "changedPixels": 25464,
             "totalPixels": 25680
           },
           {
-            "changedPct": 99.777,
-            "meanAbs": 77.807,
-            "changedPixels": 25503,
+            "changedPct": 99.867,
+            "meanAbs": 77.378,
+            "changedPixels": 25526,
             "totalPixels": 25560
           },
           {
-            "changedPct": 94.257,
-            "meanAbs": 48.606,
-            "changedPixels": 24092,
+            "changedPct": 98.732,
+            "meanAbs": 52.11,
+            "changedPixels": 25236,
             "totalPixels": 25560
           },
           {
-            "changedPct": 94.941,
-            "meanAbs": 47.099,
-            "changedPixels": 24267,
+            "changedPct": 99.476,
+            "meanAbs": 43.989,
+            "changedPixels": 25426,
             "totalPixels": 25560
           },
           {
-            "changedPct": 95.477,
-            "meanAbs": 73.349,
-            "changedPixels": 24404,
+            "changedPct": 95.473,
+            "meanAbs": 75.757,
+            "changedPixels": 24403,
             "totalPixels": 25560
           },
           {
-            "changedPct": 99.128,
-            "meanAbs": 66.542,
-            "changedPixels": 25337,
+            "changedPct": 99.124,
+            "meanAbs": 67.056,
+            "changedPixels": 25336,
             "totalPixels": 25560
           },
           {
             "changedPct": 99.206,
-            "meanAbs": 69.616,
+            "meanAbs": 69.712,
             "changedPixels": 25357,
             "totalPixels": 25560
           }
@@ -7491,9 +7491,9 @@
         "tolerance": 24,
         "source": "cli",
         "shareBefore": 30.546,
-        "shareAfter": 81.979,
+        "shareAfter": 84.412,
         "exactBefore": 0.078,
-        "exactAfter": 60.809
+        "exactAfter": 65.882
       },
       "actor": {
         "box": {
@@ -7509,9 +7509,9 @@
           "outsidePaletteShare": 0.8561
         },
         "after": {
-          "actorShare": 0.1649,
-          "hpGreenShare": 0.0075,
-          "outsidePaletteShare": 0.1641
+          "actorShare": 0.122,
+          "hpGreenShare": 0.0115,
+          "outsidePaletteShare": 0.1218
         }
       },
       "verdict": "PASS"
@@ -7520,65 +7520,65 @@
       "file": "game.png",
       "size": "1280x800",
       "compare": {
-        "changedPct": 92.946,
-        "meanAbs": 38.471,
-        "changedPixels": 951766,
+        "changedPct": 95.778,
+        "meanAbs": 41.033,
+        "changedPixels": 980768,
         "totalPixels": 1024000,
         "threshold": 16,
         "grid": 3,
         "zones": [
           {
-            "changedPct": 94.442,
-            "meanAbs": 38.11,
-            "changedPixels": 107672,
+            "changedPct": 95.097,
+            "meanAbs": 40.78,
+            "changedPixels": 108419,
             "totalPixels": 114009
           },
           {
-            "changedPct": 86.404,
-            "meanAbs": 41.864,
-            "changedPixels": 98508,
+            "changedPct": 99.435,
+            "meanAbs": 53.927,
+            "changedPixels": 113365,
             "totalPixels": 114009
           },
           {
-            "changedPct": 92.285,
-            "meanAbs": 47.132,
-            "changedPixels": 104967,
+            "changedPct": 97.013,
+            "meanAbs": 50.031,
+            "changedPixels": 110344,
             "totalPixels": 113742
           },
           {
-            "changedPct": 88.878,
-            "meanAbs": 33.531,
-            "changedPixels": 101329,
+            "changedPct": 88.852,
+            "meanAbs": 32.907,
+            "changedPixels": 101299,
             "totalPixels": 114009
           },
           {
-            "changedPct": 95.206,
-            "meanAbs": 26.886,
-            "changedPixels": 108543,
+            "changedPct": 99.507,
+            "meanAbs": 31.765,
+            "changedPixels": 113447,
             "totalPixels": 114009
           },
           {
-            "changedPct": 94.208,
-            "meanAbs": 37.317,
-            "changedPixels": 107154,
+            "changedPct": 96.855,
+            "meanAbs": 38.181,
+            "changedPixels": 110165,
             "totalPixels": 113742
           },
           {
-            "changedPct": 90.078,
-            "meanAbs": 39.41,
-            "changedPixels": 102312,
+            "changedPct": 90.147,
+            "meanAbs": 39.688,
+            "changedPixels": 102391,
             "totalPixels": 113582
           },
           {
             "changedPct": 99.739,
-            "meanAbs": 47.17,
+            "meanAbs": 47.123,
             "changedPixels": 113285,
             "totalPixels": 113582
           },
           {
-            "changedPct": 95.305,
-            "meanAbs": 34.852,
-            "changedPixels": 107996,
+            "changedPct": 95.355,
+            "meanAbs": 34.894,
+            "changedPixels": 108053,
             "totalPixels": 113316
           }
         ]
@@ -7587,9 +7587,9 @@
         "tolerance": 24,
         "source": "cli",
         "shareBefore": 17.039,
-        "shareAfter": 84.885,
+        "shareAfter": 87.87,
         "exactBefore": 0.023,
-        "exactAfter": 63.669
+        "exactAfter": 68.796
       },
       "actor": {
         "box": {
@@ -7605,9 +7605,9 @@
           "outsidePaletteShare": 0.9355
         },
         "after": {
-          "actorShare": 0.1665,
-          "hpGreenShare": 0.0126,
-          "outsidePaletteShare": 0.1664
+          "actorShare": 0.1117,
+          "hpGreenShare": 0.0161,
+          "outsidePaletteShare": 0.1115
         }
       },
       "verdict": "PASS"
@@ -7616,64 +7616,64 @@
       "file": "mobile-landscape.png",
       "size": "844x390",
       "compare": {
-        "changedPct": 94.539,
-        "meanAbs": 62.942,
-        "changedPixels": 311186,
+        "changedPct": 97.489,
+        "meanAbs": 65.842,
+        "changedPixels": 320895,
         "totalPixels": 329160,
         "threshold": 16,
         "grid": 3,
         "zones": [
           {
-            "changedPct": 95.944,
-            "meanAbs": 64.687,
-            "changedPixels": 35173,
+            "changedPct": 95.957,
+            "meanAbs": 65.636,
+            "changedPixels": 35178,
             "totalPixels": 36660
           },
           {
-            "changedPct": 80.545,
-            "meanAbs": 47.063,
-            "changedPixels": 29423,
+            "changedPct": 98.007,
+            "meanAbs": 66.184,
+            "changedPixels": 35802,
             "totalPixels": 36530
           },
           {
-            "changedPct": 85.565,
-            "meanAbs": 57.023,
-            "changedPixels": 31257,
+            "changedPct": 91.883,
+            "meanAbs": 62.275,
+            "changedPixels": 33565,
             "totalPixels": 36530
           },
           {
-            "changedPct": 98.702,
-            "meanAbs": 72.036,
-            "changedPixels": 36184,
+            "changedPct": 98.682,
+            "meanAbs": 72.125,
+            "changedPixels": 36177,
             "totalPixels": 36660
           },
           {
-            "changedPct": 97.81,
-            "meanAbs": 45.207,
-            "changedPixels": 35730,
+            "changedPct": 98.995,
+            "meanAbs": 45.603,
+            "changedPixels": 36163,
             "totalPixels": 36530
           },
           {
-            "changedPct": 96.291,
-            "meanAbs": 51.061,
-            "changedPixels": 35175,
+            "changedPct": 97.868,
+            "meanAbs": 51.308,
+            "changedPixels": 35751,
             "totalPixels": 36530
           },
           {
-            "changedPct": 97.051,
-            "meanAbs": 77.631,
-            "changedPixels": 35579,
+            "changedPct": 97.174,
+            "meanAbs": 77.719,
+            "changedPixels": 35624,
             "totalPixels": 36660
           },
           {
-            "changedPct": 99.77,
-            "meanAbs": 96.086,
-            "changedPixels": 36446,
+            "changedPct": 99.688,
+            "meanAbs": 96.057,
+            "changedPixels": 36416,
             "totalPixels": 36530
           },
           {
             "changedPct": 99.149,
-            "meanAbs": 55.595,
+            "meanAbs": 55.604,
             "changedPixels": 36219,
             "totalPixels": 36530
           }
@@ -7683,9 +7683,9 @@
         "tolerance": 24,
         "source": "cli",
         "shareBefore": 27.688,
-        "shareAfter": 80.561,
+        "shareAfter": 83.229,
         "exactBefore": 0.056,
-        "exactAfter": 59.364
+        "exactAfter": 63.912
       },
       "actor": {
         "box": {
@@ -7701,9 +7701,9 @@
           "outsidePaletteShare": 0.8392
         },
         "after": {
-          "actorShare": 0.1942,
-          "hpGreenShare": 0.0139,
-          "outsidePaletteShare": 0.1934
+          "actorShare": 0.1861,
+          "hpGreenShare": 0.0158,
+          "outsidePaletteShare": 0.1861
         }
       },
       "verdict": "PASS"
@@ -7712,65 +7712,65 @@
       "file": "motion.png",
       "size": "1280x800",
       "compare": {
-        "changedPct": 92.239,
-        "meanAbs": 37.999,
-        "changedPixels": 944527,
+        "changedPct": 95.783,
+        "meanAbs": 41.031,
+        "changedPixels": 980820,
         "totalPixels": 1024000,
         "threshold": 16,
         "grid": 3,
         "zones": [
           {
-            "changedPct": 94.442,
-            "meanAbs": 38.11,
-            "changedPixels": 107672,
+            "changedPct": 95.122,
+            "meanAbs": 40.73,
+            "changedPixels": 108448,
             "totalPixels": 114009
           },
           {
-            "changedPct": 83.757,
-            "meanAbs": 40.11,
-            "changedPixels": 95490,
+            "changedPct": 99.435,
+            "meanAbs": 53.922,
+            "changedPixels": 113365,
             "totalPixels": 114009
           },
           {
-            "changedPct": 89.561,
-            "meanAbs": 45.411,
-            "changedPixels": 101869,
+            "changedPct": 97.02,
+            "meanAbs": 50.053,
+            "changedPixels": 110353,
             "totalPixels": 113742
           },
           {
-            "changedPct": 88.878,
-            "meanAbs": 33.531,
-            "changedPixels": 101329,
+            "changedPct": 88.852,
+            "meanAbs": 32.906,
+            "changedPixels": 101299,
             "totalPixels": 114009
           },
           {
-            "changedPct": 94.897,
-            "meanAbs": 26.662,
-            "changedPixels": 108191,
+            "changedPct": 99.519,
+            "meanAbs": 31.777,
+            "changedPixels": 113461,
             "totalPixels": 114009
           },
           {
-            "changedPct": 93.53,
-            "meanAbs": 36.767,
-            "changedPixels": 106383,
+            "changedPct": 96.855,
+            "meanAbs": 38.181,
+            "changedPixels": 110165,
             "totalPixels": 113742
           },
           {
-            "changedPct": 90.078,
-            "meanAbs": 39.41,
-            "changedPixels": 102312,
+            "changedPct": 90.147,
+            "meanAbs": 39.688,
+            "changedPixels": 102391,
             "totalPixels": 113582
           },
           {
             "changedPct": 99.739,
-            "meanAbs": 47.17,
+            "meanAbs": 47.123,
             "changedPixels": 113285,
             "totalPixels": 113582
           },
           {
-            "changedPct": 95.305,
-            "meanAbs": 34.852,
-            "changedPixels": 107996,
+            "changedPct": 95.355,
+            "meanAbs": 34.894,
+            "changedPixels": 108053,
             "totalPixels": 113316
           }
         ]
@@ -7779,9 +7779,9 @@
         "tolerance": 24,
         "source": "cli",
         "shareBefore": 17.039,
-        "shareAfter": 84.899,
+        "shareAfter": 87.862,
         "exactBefore": 0.023,
-        "exactAfter": 63.669
+        "exactAfter": 68.797
       },
       "actor": {
         "box": {
@@ -7797,9 +7797,9 @@
           "outsidePaletteShare": 0.9355
         },
         "after": {
-          "actorShare": 0.1664,
-          "hpGreenShare": 0.0126,
-          "outsidePaletteShare": 0.1664
+          "actorShare": 0.1116,
+          "hpGreenShare": 0.0161,
+          "outsidePaletteShare": 0.1115
         }
       },
       "verdict": "PASS"
@@ -7808,35 +7808,35 @@
       "file": "settings.png",
       "size": "1280x800",
       "compare": {
-        "changedPct": 97.745,
-        "meanAbs": 29.476,
-        "changedPixels": 1000913,
+        "changedPct": 97.673,
+        "meanAbs": 29.798,
+        "changedPixels": 1000175,
         "totalPixels": 1024000,
         "threshold": 16,
         "grid": 3,
         "zones": [
           {
-            "changedPct": 98.065,
-            "meanAbs": 24.802,
-            "changedPixels": 111803,
+            "changedPct": 98.022,
+            "meanAbs": 25.575,
+            "changedPixels": 111754,
             "totalPixels": 114009
           },
           {
-            "changedPct": 98.249,
-            "meanAbs": 47.158,
-            "changedPixels": 112013,
+            "changedPct": 97.725,
+            "meanAbs": 48.386,
+            "changedPixels": 111415,
             "totalPixels": 114009
           },
           {
-            "changedPct": 96.744,
-            "meanAbs": 27.187,
-            "changedPixels": 110038,
+            "changedPct": 96.649,
+            "meanAbs": 27.906,
+            "changedPixels": 109931,
             "totalPixels": 113742
           },
           {
-            "changedPct": 99.895,
-            "meanAbs": 20.748,
-            "changedPixels": 113889,
+            "changedPct": 99.817,
+            "meanAbs": 20.586,
+            "changedPixels": 113800,
             "totalPixels": 114009
           },
           {
@@ -7846,27 +7846,27 @@
             "totalPixels": 114009
           },
           {
-            "changedPct": 97.301,
-            "meanAbs": 22.186,
-            "changedPixels": 110672,
+            "changedPct": 97.398,
+            "meanAbs": 22.439,
+            "changedPixels": 110783,
             "totalPixels": 113742
           },
           {
             "changedPct": 99.606,
-            "meanAbs": 21.535,
-            "changedPixels": 113134,
+            "meanAbs": 21.598,
+            "changedPixels": 113135,
             "totalPixels": 113582
           },
           {
             "changedPct": 99.595,
-            "meanAbs": 46.189,
+            "meanAbs": 46.177,
             "changedPixels": 113122,
             "totalPixels": 113582
           },
           {
-            "changedPct": 96.129,
-            "meanAbs": 19.618,
-            "changedPixels": 108929,
+            "changedPct": 96.122,
+            "meanAbs": 19.647,
+            "changedPixels": 108922,
             "totalPixels": 113316
           }
         ]
@@ -7875,7 +7875,7 @@
         "tolerance": 24,
         "source": "cli",
         "shareBefore": 14.387,
-        "shareAfter": 41.685,
+        "shareAfter": 40.977,
         "exactBefore": 0,
         "exactAfter": 17.689
       },
@@ -7887,33 +7887,33 @@
       "size": "360x640",
       "compare": {
         "changedPct": 64.934,
-        "meanAbs": 50.06,
-        "changedPixels": 149609,
+        "meanAbs": 50.126,
+        "changedPixels": 149608,
         "totalPixels": 230400,
         "threshold": 16,
         "grid": 3,
         "zones": [
           {
-            "changedPct": 81.737,
-            "meanAbs": 70.922,
-            "changedPixels": 20990,
+            "changedPct": 81.741,
+            "meanAbs": 71.095,
+            "changedPixels": 20991,
             "totalPixels": 25680
           },
           {
-            "changedPct": 78.82,
-            "meanAbs": 64.537,
-            "changedPixels": 20241,
+            "changedPct": 78.812,
+            "meanAbs": 64.69,
+            "changedPixels": 20239,
             "totalPixels": 25680
           },
           {
             "changedPct": 78.914,
-            "meanAbs": 56.37,
+            "meanAbs": 56.361,
             "changedPixels": 20265,
             "totalPixels": 25680
           },
           {
             "changedPct": 53.541,
-            "meanAbs": 51.712,
+            "meanAbs": 51.864,
             "changedPixels": 13685,
             "totalPixels": 25560
           },
@@ -7925,13 +7925,13 @@
           },
           {
             "changedPct": 73.005,
-            "meanAbs": 55.304,
+            "meanAbs": 55.303,
             "changedPixels": 18660,
             "totalPixels": 25560
           },
           {
             "changedPct": 60.575,
-            "meanAbs": 38.3,
+            "meanAbs": 38.452,
             "changedPixels": 15483,
             "totalPixels": 25560
           },
@@ -7943,7 +7943,7 @@
           },
           {
             "changedPct": 64.155,
-            "meanAbs": 31.696,
+            "meanAbs": 31.677,
             "changedPixels": 16398,
             "totalPixels": 25560
           }
@@ -7953,9 +7953,9 @@
         "tolerance": 24,
         "source": "cli",
         "shareBefore": 70.711,
-        "shareAfter": 84.421,
+        "shareAfter": 84.597,
         "exactBefore": 0.763,
-        "exactAfter": 74.224
+        "exactAfter": 74.223
       },
       "actor": null,
       "verdict": "PASS"
@@ -7964,34 +7964,34 @@
       "file": "start.png",
       "size": "1280x800",
       "compare": {
-        "changedPct": 78.125,
-        "meanAbs": 53.573,
-        "changedPixels": 800004,
+        "changedPct": 78.121,
+        "meanAbs": 53.582,
+        "changedPixels": 799955,
         "totalPixels": 1024000,
         "threshold": 16,
         "grid": 3,
         "zones": [
           {
             "changedPct": 91.967,
-            "meanAbs": 62.168,
+            "meanAbs": 62.239,
             "changedPixels": 104851,
             "totalPixels": 114009
           },
           {
-            "changedPct": 73.768,
-            "meanAbs": 53.979,
-            "changedPixels": 84102,
+            "changedPct": 73.769,
+            "meanAbs": 53.949,
+            "changedPixels": 84103,
             "totalPixels": 114009
           },
           {
             "changedPct": 95.317,
-            "meanAbs": 46.69,
+            "meanAbs": 46.661,
             "changedPixels": 108416,
             "totalPixels": 113742
           },
           {
             "changedPct": 83.672,
-            "meanAbs": 60.283,
+            "meanAbs": 60.323,
             "changedPixels": 95394,
             "totalPixels": 114009
           },
@@ -8003,26 +8003,26 @@
           },
           {
             "changedPct": 81.747,
-            "meanAbs": 37.457,
+            "meanAbs": 37.427,
             "changedPixels": 92981,
             "totalPixels": 113742
           },
           {
-            "changedPct": 85.478,
-            "meanAbs": 70.825,
-            "changedPixels": 97088,
+            "changedPct": 85.465,
+            "meanAbs": 70.83,
+            "changedPixels": 97073,
             "totalPixels": 113582
           },
           {
-            "changedPct": 59.96,
-            "meanAbs": 62.801,
-            "changedPixels": 68104,
+            "changedPct": 59.944,
+            "meanAbs": 62.805,
+            "changedPixels": 68086,
             "totalPixels": 113582
           },
           {
-            "changedPct": 80.067,
-            "meanAbs": 42.951,
-            "changedPixels": 90729,
+            "changedPct": 80.052,
+            "meanAbs": 42.996,
+            "changedPixels": 90712,
             "totalPixels": 113316
           }
         ]
@@ -8031,9 +8031,9 @@
         "tolerance": 24,
         "source": "cli",
         "shareBefore": 70.522,
-        "shareAfter": 63.359,
+        "shareAfter": 63.521,
         "exactBefore": 0.771,
-        "exactAfter": 42.36
+        "exactAfter": 42.359
       },
       "actor": null,
       "verdict": "PASS"
@@ -8083,45 +8083,45 @@
         }
       },
       "after": {
-        "nearShare": 0.8066,
-        "exactShare": 0.5616,
-        "clusters": 61,
+        "nearShare": 0.8139,
+        "exactShare": 0.5477,
+        "clusters": 43,
         "shots": {
           "battle.png": {
-            "nearShare": 0.8368,
-            "exactShare": 0.5996,
-            "clusters": 44
+            "nearShare": 0.8774,
+            "exactShare": 0.7105,
+            "clusters": 33
           },
           "biome.png": {
-            "nearShare": 0.8139,
-            "exactShare": 0.5823,
-            "clusters": 29
+            "nearShare": 0.8411,
+            "exactShare": 0.5477,
+            "clusters": 18
           },
           "game-360.png": {
-            "nearShare": 0.8359,
-            "exactShare": 0.5808,
-            "clusters": 58
+            "nearShare": 0.8782,
+            "exactShare": 0.6763,
+            "clusters": 42
           },
           "game.png": {
-            "nearShare": 0.8336,
-            "exactShare": 0.5926,
-            "clusters": 44
+            "nearShare": 0.8885,
+            "exactShare": 0.7232,
+            "clusters": 33
           },
           "mobile-landscape.png": {
-            "nearShare": 0.8066,
-            "exactShare": 0.5616,
-            "clusters": 61
+            "nearShare": 0.8139,
+            "exactShare": 0.6543,
+            "clusters": 43
           },
           "motion.png": {
-            "nearShare": 0.8336,
-            "exactShare": 0.5925,
-            "clusters": 46
+            "nearShare": 0.8885,
+            "exactShare": 0.7233,
+            "clusters": 33
           }
         }
       },
       "verdict": "pass",
       "gating": false,
-      "note": "calibrated from v1/after (near 0.8066-0.8368, exact 0.5616-0.5996, clusters 29-61); non-gating; measured near=0.8066 exact=0.5616 clusters=61"
+      "note": "calibrated from v1/after (near 0.8066-0.8368, exact 0.5616-0.5996, clusters 29-61); non-gating; measured near=0.8139 exact=0.5477 clusters=43"
     },
     {
       "id": "R2",
@@ -8163,20 +8163,20 @@
         }
       },
       "after": {
-        "min": 0.0589,
-        "max": 0.1409,
+        "min": 0.0584,
+        "max": 0.1295,
         "shots": {
-          "battle.png": 0.0599,
-          "biome.png": 0.0909,
-          "game-360.png": 0.1409,
-          "game.png": 0.0589,
-          "mobile-landscape.png": 0.065,
-          "motion.png": 0.0589
+          "battle.png": 0.0594,
+          "biome.png": 0.0893,
+          "game-360.png": 0.1295,
+          "game.png": 0.0585,
+          "mobile-landscape.png": 0.0591,
+          "motion.png": 0.0584
         }
       },
       "verdict": "pass",
       "gating": false,
-      "note": "calibrated from v1/after (range 0.0589-0.1275; before 0-0); non-gating; measured 0.0589-0.1409"
+      "note": "calibrated from v1/after (range 0.0589-0.1275; before 0-0); non-gating; measured 0.0584-0.1295"
     },
     {
       "id": "R5",
@@ -8282,35 +8282,35 @@
       },
       "after": {
         "changedPct": {
-          "battle.png": 95.14,
-          "biome.png": 93.031,
-          "game-360.png": 96.227,
-          "game.png": 92.946,
-          "mobile-landscape.png": 94.539,
-          "motion.png": 92.239,
-          "settings.png": 97.745,
+          "battle.png": 95.939,
+          "biome.png": 94.098,
+          "game-360.png": 98.315,
+          "game.png": 95.778,
+          "mobile-landscape.png": 97.489,
+          "motion.png": 95.783,
+          "settings.png": 97.673,
           "start-360.png": 64.934,
-          "start.png": 78.125
+          "start.png": 78.121
         },
         "paletteCoverage": {
-          "battle.png": 0.8368,
-          "biome.png": 0.8139,
-          "game-360.png": 0.8359,
-          "game.png": 0.8336,
-          "mobile-landscape.png": 0.8066,
-          "motion.png": 0.8336
+          "battle.png": 0.8774,
+          "biome.png": 0.8411,
+          "game-360.png": 0.8782,
+          "game.png": 0.8885,
+          "mobile-landscape.png": 0.8139,
+          "motion.png": 0.8885
         },
         "outlineShare": {
-          "battle.png": 0.0599,
-          "biome.png": 0.0909,
-          "game-360.png": 0.1409,
-          "game.png": 0.0589,
-          "mobile-landscape.png": 0.065,
-          "motion.png": 0.0589
+          "battle.png": 0.0594,
+          "biome.png": 0.0893,
+          "game-360.png": 0.1295,
+          "game.png": 0.0585,
+          "mobile-landscape.png": 0.0591,
+          "motion.png": 0.0584
         },
         "contrastFail": 0,
         "actorShare": {
-          "game.png": 0.1665
+          "game.png": 0.1117
         }
       },
       "verdict": "pass",
@@ -8324,8 +8324,8 @@
       "threshold": "motion whiteShare <= 1.5% and <= game whiteShare + 0.5pp",
       "before": null,
       "after": {
-        "motionWhiteShare": 0.0013,
-        "gameWhiteShare": 0.0012
+        "motionWhiteShare": 0.0008,
+        "gameWhiteShare": 0.0008
       },
       "verdict": "pass",
       "gating": true,
@@ -8369,8 +8369,8 @@
         "networkIssues": 0,
         "fontLoaded": true,
         "fontFallback": false,
-        "minBytes": 61427,
-        "minExactColours": 2781,
+        "minBytes": 56579,
+        "minExactColours": 2777,
         "minIdatDistinct": 256
       },
       "verdict": "pass",
