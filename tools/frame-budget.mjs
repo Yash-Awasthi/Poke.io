@@ -1,7 +1,7 @@
-// Frame budget for the renderer alone: how much main-thread CPU one frame of draw plus the effect stream costs
-// for 30 entities in view. This drives the real Renderer /js/render.js on a harness loop against the real server,
-// data and sprites; it is not the game's frame loop and it does not include the DOM HUD (the game's loop stops
-// after one frame at HEAD, see docs/FRAMEBUDGET.md).
+// Frame budget: the renderer's per-frame cost for 30 entities in view, plus the live game loop's own rAF
+// cadence (simulation, renderer and DOM HUD together) after starting the offline game in the same page. This
+// drives the real Renderer /js/render.js on a harness loop against the real server, data and sprites, and then
+// samples requestAnimationFrame intervals from the shipped `loop()` in public/js/main.js.
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -243,17 +243,37 @@ function pct(xs, p) {
 const f2 = x => +x.toFixed(2);
 const stat = xs => ({ n: xs.length, p50: f2(pct(xs, 0.5)), p95: f2(pct(xs, 0.95)), max: f2(Math.max(...xs)) });
 
-// Start screen evidence: can the shipped offline game (with its live DOM HUD) actually run headlessly?
+// Live page evidence: start the shipped offline game (the real loop and DOM HUD), wait until it is playable and
+// running, then sample 180 rAF intervals from the page.
 async function pageRun(browser, url) {
   await browser.goto(url);
   return browser.evaluate(`(async () => {
     const errs = [];
     addEventListener('error', e => errs.push(String((e.error && e.error.stack) || e.message)));
     addEventListener('unhandledrejection', e => errs.push('rejection: ' + String((e.reason && e.reason.message) || e.reason)));
+    const waitFor = async (fn, ms) => {
+      const until = performance.now() + ms;
+      while (performance.now() < until && !fn() && !errs.length) await new Promise(r => setTimeout(r, 50));
+    };
+    await waitFor(() => !!window.__pokeio, 15000);
     const btn = document.getElementById('offlineBtn');
     if (!btn) return { started: false, why: 'no #offlineBtn' };
     btn.click();
-    await new Promise(r => setTimeout(r, 3000));
+    await waitFor(() => window.__pokeio.playableMs && window.__pokeio.sprites > 0 && window.__pokeio.frames >= 10, 15000);
+    const live = [],
+      work = [];
+    await new Promise(resolve => {
+      let prev = 0,
+        n = 0;
+      const tick = ts => {
+        if (prev) live.push(ts - prev);
+        work.push(window.__pokeio.frameMs || 0);
+        prev = ts;
+        if (++n < 181) requestAnimationFrame(tick);
+        else resolve();
+      };
+      requestAnimationFrame(tick);
+    });
     const s = window.__pokeio || {};
     return {
       started: true,
@@ -262,6 +282,8 @@ async function pageRun(browser, url) {
       sprites: s.sprites ?? 0,
       hudVisible: !document.getElementById('hud').hidden,
       error: errs[0] || null,
+      live,
+      work,
     };
   })()`);
 }
@@ -288,6 +310,8 @@ try {
     raf: stat(r.raf),
     idle: stat(r.idle),
     offline,
+    live: stat(offline.live || []),
+    work: stat(offline.work || []),
   };
   if (r.entities.visible < ENTITIES) throw new Error(`scene covers ${r.entities.visible}/${ENTITIES} entities; refusing to quote it`);
   out.verdict = out.frame.p95 <= TARGET ? 'PASS' : 'FAIL';
@@ -296,7 +320,7 @@ try {
   if (json) {
     console.log(JSON.stringify(out, null, 2));
   } else {
-    console.log('pokeio frame budget: draw+fx cost of 30 entities in the real Renderer on a harness loop, HUD excluded, no live game loop');
+    console.log('pokeio frame budget: draw+fx cost of 30 entities in the real Renderer on a harness loop, plus the live offline game loop');
     console.log(`page    ${r.viewport.w}x${r.viewport.h} css px, dpr ${r.viewport.dpr}, headless Chrome over ${url}`);
     console.log(`scene   ${r.entities.visible}/${r.entities.total} players in view, ${r.orbs} orbs in view, 2 attack effects per frame, walk cycle on`);
     console.log(`draw    p50 ${out.draw.p50} ms   p95 ${out.draw.p95} ms   max ${out.draw.max} ms   (${out.draw.n} frames)`);
@@ -311,11 +335,17 @@ try {
         (offline.hudVisible ? ', HUD visible' : ', HUD hidden') +
         (offline.error ? `, loop error: ${offline.error.split('\n')[0]}` : ''),
     );
+    if (out.live.n) console.log(`live    p50 ${out.live.p50} ms   p95 ${out.live.p95} ms   max ${out.live.max} ms   (${out.live.n} rAF intervals, offline game with HUD)`);
+    if (out.work.n) console.log(`work    p50 ${out.work.p50} ms   p95 ${out.work.p95} ms   max ${out.work.max} ms   (${out.work.n} loop() main-thread frames incl. HUD)`);
     console.log('');
     console.log(
       `FRAME-BUDGET entities=${r.entities.visible} p50_ms=${out.frame.p50} p95_ms=${out.frame.p95} max_ms=${out.frame.max} target_ms=${TARGET} verdict=${out.verdict} margin_ms=${out.marginMs} sprites=${r.sprites.loaded} frames=${out.frames}`,
     );
-    console.log('excludes  the DOM HUD (not updated in this scene), the simulation tick, Chrome raster/compositing, and the display scanout');
+    if (out.live.n)
+      console.log(
+        `LIVE-LOOP p50_ms=${out.live.p50} p95_ms=${out.live.p95} max_ms=${out.live.max} work_p50_ms=${out.work.p50} work_p95_ms=${out.work.p95} work_max_ms=${out.work.max} frames=${out.live.n} offline_frames=${offline.frames}`,
+      );
+    console.log('excludes  the simulation tick, Chrome raster/compositing and the display scanout from the harness number; the LIVE-LOOP row includes them in the offline game with the DOM HUD');
   }
 } finally {
   if (browser) await browser.close();
