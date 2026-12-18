@@ -4,7 +4,19 @@ One invocation is **one iteration** and produces **at most one commit**:
 
 `INVESTIGATE -> DO -> COMMIT` then stop. The next invocation continues the loop.
 
-The scheduler delivers `LOOP TICK` every 30 minutes to a dedicated session. A tick that arrives while the lock is held is a no-op, so a slow iteration simply consumes its slot and the next tick picks up afterwards. Ticks never run in an interactive session and never wait on a human.
+## Wake-ups: self-chaining ticks plus a watchdog
+
+There is no fixed periodic tick, because a fixed interval leaves idle time whenever an iteration finishes between slots. Instead the loop runs on **one-shot wake-ups chained by the director itself**:
+
+- Whenever a tick **acquires the lock** (whether it then commits, fails, reverts, or pauses), it creates the next wake-up before releasing the lock:
+
+  `tools.automation.create({ name: "pokeio-loop-next", trigger: { type: "at", at: "in 1 minute" }, action: { type: "prompt", prompt: "<LOOP TICK prompt>", to: { session: "<this session id>" } } })`
+
+  So the next iteration starts about one minute after the previous one ends: investigate -> do -> commit -> 1 minute -> investigate. Nothing waits for a clock slot.
+
+- A tick that **does not acquire the lock** (lock held by a live iteration, or `.loop/pause` present) exits immediately and does **not** create another wake-up. The active iteration, or the watchdog, owns the chain.
+- A **watchdog** automation fires every 45 minutes with the same `LOOP TICK` prompt to the same session. If the chain is healthy the tick hits the lock or is between branches and does nothing; if the chain died (session crashed, stale lock, no pending wake-up) the watchdog takes the stale lock, runs an iteration and recreates the primary chain. This is the only self-recovery path.
+- Ticks never run in the interactive session that armed the loop and never wait on a human. All state lives on disk (`.loop/`), so a fresh tick needs no chat history.
 
 ## Runtime files
 
@@ -19,9 +31,9 @@ All loop state lives in `.loop/` at the repo root. It is git-ignored; it is not 
 
 ## 1. Investigate
 
-1. If `.loop/pause` exists: stop immediately, no edits, no commit.
-2. If `.loop/lock` exists and was modified less than 60 minutes ago: stop immediately. If older, take it over and record the stale timestamp.
-3. Write `.loop/lock`: ISO timestamp and iteration number.
+1. If `.loop/pause` exists: stop immediately, do **not** re-arm the chain, no edits, no commit, no lock write.
+2. If `.loop/lock` exists and was modified less than 60 minutes ago: stop immediately and do **not** create another wake-up (the live iteration or the watchdog owns the chain). If older than 60 minutes: take it over, record the stale timestamp, and this tick is the chain owner again.
+3. Write `.loop/lock`: ISO timestamp and iteration number. This tick now owns the chain and must re-arm the next wake-up at the end, whatever the outcome (step 5 of Commit).
 4. Read `.loop/state.md`, `git log --oneline -8`, `git status --short`, open `[ ]` items in `plan.md`, and `docs/loop/BACKLOG.md`.
 5. Run `npm test` to confirm the baseline. If the baseline is red, repairing it is the iteration's task.
 6. Pick **exactly one** task in this order:
@@ -71,7 +83,7 @@ Every iteration lands on GitHub as its own green PR, then merges to `master`.
 4. `git push -u origin loop/iter-<N>-<slug>`, then `gh pr create --base master --head loop/iter-<N>-<slug> --title "<subject>" --body "<2-4 line summary + proof commands and results>"`.
 5. Wait for CI on the PR (`gh pr checks <n> --watch --interval 15`, bounded to 15 minutes). If CI fails for a reason local gates missed, fix on the same branch (still one commit: amend), push, and re-watch. After two CI-only failures, close the PR, record the blocker, leave `master` untouched.
 6. When checks are green: `gh pr merge <n> --squash --delete-branch`, then fast-forward local `master` (`git switch master`, `git pull --ff-only`) and record the merge commit hash in `.loop/state.md`.
-7. Never force-push, never push directly to `master`, never tag or release from the loop, never touch secret settings or billing. Delete `.loop/lock`, stop.
+7. Before releasing the lock, arm the next wake-up: create the one-shot `pokeio-loop-next` automation with `at: "in 1 minute"` and the `LOOP TICK` prompt targeting this session (same text as the watchdog prompt, see `.loop/tick-prompt.txt`). This applies to every tick that reached step 3, including failed and reverted ones; a tick that exited at step 1 or 2 must not create one. Then delete `.loop/lock`, stop.
 
 ## Swarm protocol
 
