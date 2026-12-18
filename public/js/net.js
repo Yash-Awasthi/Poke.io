@@ -7,6 +7,7 @@ const SPEED_MAX = 900;
 const CORR_FLOOR = 6; // world units: below this a correction is smaller than the snapshot's integer rounding
 const CORR_BLEND = 12; // per-second rate a blended correction is eased out at
 const EXTRAP_MAX = 0.25; // seconds: how far a stale snapshot is extrapolated before it counts as lost
+const BACKLOG = 96; // FX_CAPS.backlog: keep at most 96 unrendered fx events, dropping oldest
 
 // The local player is drawn where the client predicts it, not where the last snapshot (one link behind) put it.
 // Speed comes from the snapshots themselves: the projection of the authoritative motion on the held input direction.
@@ -141,7 +142,10 @@ export class Net {
           this.seen = m.c.n;
           for (const o of m.oa) this.orbs.set(o.id, o);
           for (const id of m.or) this.orbs.delete(id);
-          this.fx.push(...m.c.fx);
+          if (m.c.fx.length) {
+            this.fx.push(...m.c.fx);
+            if (this.fx.length > BACKLOG) this.fx.splice(0, this.fx.length - BACKLOG);
+          }
           this.meState = m.me;
           const me = m.c.p.find(q => q.id === this.id);
           this.predict.snapshot(me, m.c.t, performance.now());

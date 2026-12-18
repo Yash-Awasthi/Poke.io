@@ -1,6 +1,7 @@
 import { World, randomSeed } from '/shared/sim.js';
 
 const STEP = 1 / 60;
+const BACKLOG = 96; // FX_CAPS.backlog: keep at most 96 unrendered fx events, dropping oldest
 
 export class Offline {
   constructor(data, name, sp, mode = 'ffa', opts = {}) {
@@ -45,6 +46,7 @@ export class Offline {
     while (this.acc >= STEP) {
       this.w.tick(STEP);
       fx.push(...this.w.fx);
+      if (fx.length > BACKLOG) fx.splice(0, fx.length - BACKLOG);
       this.w.flush();
       this.acc -= STEP;
     }

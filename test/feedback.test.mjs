@@ -33,7 +33,7 @@ test('screen shake follows the toggle and is always off under reduced motion', (
 test('damage numbers show value, effectiveness, crit and combo tags', () => {
   assert.equal(damageLabel({ v: 12, e: 1 }), '12');
   assert.equal(damageLabel({ v: 24, e: 2 }), '24!');
-  assert.equal(damageLabel({ v: 6, e: 0.5 }), '6');
+  assert.equal(damageLabel({ v: 6, e: 0.5 }), '6~');
   assert.equal(damageLabel({ v: 0, e: 0 }), 'No effect');
   assert.equal(damageLabel({ v: 33, e: 2, c: 1 }), '33! CRIT');
   assert.equal(damageLabel({ v: 5, e: 1, cb: 3 }), '5 x3');
