@@ -13,7 +13,7 @@ These stay owned by `plan.md`; listed here only so the queue is visible in one p
 
 - [x] M2.1 CI workflow verified on GitHub (PR + master push). `verified-here: gh run view 50269682958 -> success, 4/4 matrix jobs green; gh run view 50269892804 -> success, 4/4 jobs green; CI runs npm ci, audit, lint:syntax, format:check, typecheck and npm test (FUZZ_MS=10000) on ubuntu/windows x node 20.x/24.x.`
 - [x] M2.1 syntax/format gate row: `verified-here: npm run lint:syntax -> syntax: 86 files parse; npm run format:check -> All matched files use Prettier code style!; gh run view 50270439895 -> success, 4/4 CI jobs show Syntax check every source file: success and Format check: success.`
-- [ ] M4.3 "Join my game" link with LAN address and copy button on the start screen.
+- [x] M4.3 "Join my game" link with LAN address and copy button on the start screen. `verified-here: node --test test/join.test.mjs -> 3 pass; headless Chrome on the real server: /join returns http://192.168.1.5:<port>, visible readonly #joinLink holds that URL, clicking #joinCopyBtn flips COPY -> COPIED and clipboard writeText receives the LAN URL.`
 - [ ] M5.2 Frame budget: HUD included, p95 <= 16 ms with 30 entities.
 - [ ] M5.2 Input latency: click-to-turn and key-to-turn measured in the live loop.
 - [ ] M5.2 Hit feedback: damage numbers, screen shake toggle, hit flash that respects reduced motion.
