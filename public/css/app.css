@@ -1162,12 +1162,12 @@ label {
   padding: 0 var(--pk-sp-1);
   background: var(--pk-gold);
   color: var(--pk-ink);
-  border: var(--pk-bw-1) solid var(--pk-ink);
+  border: 0;
   border-radius: var(--pk-r-xs);
+  box-shadow: inset 0 0 0 var(--pk-bw-1) var(--pk-ink);
   font-size: var(--pk-text);
   line-height: var(--pk-leading);
   text-shadow: none;
-  box-shadow: none;
   vertical-align: middle;
 }
 

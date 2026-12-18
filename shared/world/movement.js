@@ -129,6 +129,15 @@ export function WorldMovement(Base) {
       if (t === T.SNOW && !p.types.includes('ice')) k *= 0.9;
       if (t === T.PAVE) k *= 1.15;
       if (t === T.ICE && !p.types.includes('ice')) k *= 1.25;
+      // Environmental ice zones (BR-ENVCOMBAT): non-Ice types are slowed inside a zone.
+      if (Array.isArray(this.zones) && !p.types?.includes('ice')) {
+        for (const z of this.zones) {
+          if (z?.env === 'ice' && Math.hypot(p.x - z.x, p.y - z.y) <= z.r + p.r * 0.5) {
+            k *= z.envScale || 0.5;
+            break;
+          }
+        }
+      }
       if (this.arenaTrapped(p)) k *= TRAP_SLOW;
       return k * (A.speed || 1) * (this.held(p).speed || 1);
     }

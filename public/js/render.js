@@ -91,6 +91,13 @@ const HEAL_LABELS_MAX = 8;
 const SIG_FX_LIFE = 1;
 const SIG_LABELS_MAX = 6;
 const SIG_MARK_RADIUS = 120;
+// BR-ENVCOMBAT: environmental zone overlays keyed by snapshot `env`; colours come only from fxColors()/FX_TOKENS and every animated term is guarded by motion.
+const ENV_ZONE_STYLE = Object.freeze({
+  ice: Object.freeze({ tint: fxColors('ice').fill, core: fxColors('ice').core, outerDash: Object.freeze([10, 6]), innerDash: Object.freeze([5, 7]), marks: 7 }),
+  fire: Object.freeze({ tint: fxColors('fire').fill, core: fxColors('fire').core, outerDash: Object.freeze([9, 6]), innerDash: null, marks: 9 }),
+  water: Object.freeze({ tint: fxColors('water').fill, core: fxColors('water').core, outerDash: Object.freeze([12, 6]), innerDash: Object.freeze([4, 8]), marks: 4 }),
+  grass: Object.freeze({ tint: fxColors('grass').fill, core: fxColors('grass').core, outerDash: Object.freeze([6, 7]), innerDash: null, marks: 6 }),
+});
 
 export class Renderer {
   constructor(canvas, mini, data) {
@@ -388,7 +395,8 @@ export class Renderer {
       if (Number.isFinite(ax) && Number.isFinite(ay)) {
         // BR-SIGNATURE: gold star burst at the cast point plus a dedicated marker plate; emit() applies the particle budget and reduced-motion tier.
         emit(ax, ay, 14, [FX_TOKENS.level, FX_TOKENS.white, FX_TOKENS.capture], { spd: 170, up: 70, life: 0.75, size: 4, shape: 'star', jit: 18 });
-        this.pushSigMarker(ax, ay, now);
+        // Far-off casts only burst in world space; the screen-space plate is kept for casts near the camera (same 700 px radius as the other addFx checks), so off-screen plates neither clamp to the HUD edge nor eat the 6-plate cap.
+        if (nearMe) this.pushSigMarker(ax, ay, now);
       }
     }
     void M;
@@ -411,18 +419,22 @@ export class Renderer {
     return this.pushFx({ k: 'sig', x: Math.round(x), y: Math.round(y), t0: now, life: SIG_FX_LIFE });
   }
 
-  // Bounded in-place insert: shape cap 48, evicting the oldest non-priority effect first.
+  // Bounded in-place insert: shape cap 48, evicting the oldest non-priority effect first; renderer-only sig markers go before real shapes.
   pushFx(item) {
     this.fx.push(item);
     while (this.fx.length > FX_CAPS.shapes) {
-      let idx = 0;
+      let idx = -1,
+        sig = -1;
       for (let i = 0; i < this.fx.length; i++) {
-        if (!PRIORITY_FX.has(this.fx[i].k)) {
-          idx = i;
+        const k = this.fx[i]?.k;
+        if (PRIORITY_FX.has(k)) continue;
+        if (idx < 0) idx = i;
+        if (k === 'sig') {
+          sig = i;
           break;
         }
       }
-      this.fx.splice(idx, 1);
+      this.fx.splice(sig >= 0 ? sig : idx >= 0 ? idx : 0, 1);
     }
     return item;
   }
@@ -514,6 +526,7 @@ export class Renderer {
       if (zoneDrawn >= FX_CAPS.drawnZones) break;
       if (!vis(zn.x, zn.y, 120 + (zn.r || 0))) continue;
       const desc = drawZoneRing(g, zn, now, z, !!M.motion);
+      if (zn.env) drawEnvZoneFx(g, zn, now, z, !!M.motion);
       labels.push({ kind: 'code', k: 'code', code: desc.code, fill: desc.fill, x: desc.x, y: desc.y, tier: FX_CAPS.detailedZones > 0 ? 8 : 8, alpha: 0.85 });
       zoneDrawn++;
     }
@@ -1498,6 +1511,206 @@ export class Renderer {
       g.stroke();
     }
   }
+}
+
+// BR-ENVCOMBAT: clipped alpha for animated env marks.
+function envAlpha(v, fallback) {
+  return Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : fallback;
+}
+
+// BR-ENVCOMBAT: token-tinted floor disc (alpha carried by rgbaCss, never a raw colour).
+function envDisc(g, x, y, radius, color, alpha) {
+  g.globalAlpha = 1;
+  g.fillStyle = rgbaCss(color, envAlpha(alpha, 0));
+  g.beginPath();
+  g.arc(x, y, radius, 0, TWO_PI);
+  g.fill();
+}
+
+// BR-ENVCOMBAT: overlay for hazard zones carrying `env` (ice/fire/water/grass) on top of drawZoneRing.
+// With motion off no animated value reads `now`, dash offsets stay 0 and alphas stay constant.
+function drawEnvZoneFx(g, zn, now, z, motion) {
+  if (!g || !zn || typeof zn !== 'object') return;
+  const x = zn.x,
+    y = zn.y,
+    r = zn.r;
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(r) || r <= 0) return;
+  const env = zn.env;
+  if (typeof env !== 'string' || !Object.hasOwn(ENV_ZONE_STYLE, env)) return;
+  const style = ENV_ZONE_STYLE[env];
+  const zz = Number.isFinite(z) && z > 0 ? z : 1;
+  const t = Number.isFinite(now) ? now : 0;
+  const on = !!motion;
+  const id = Number.isFinite(zn.id) ? zn.id : 0;
+  const phase = (((id % 31) + 31) % 31) * 0.21;
+  const rnd = rng(id);
+  const ink = FX_TOKENS.ink;
+
+  g.save();
+  g.globalAlpha = 1;
+  g.lineCap = 'butt';
+  g.lineJoin = 'miter';
+  g.setLineDash([]);
+  g.lineDashOffset = 0;
+
+  if (env === 'ice') {
+    envDisc(g, x, y, r, style.tint, 0.18);
+    envDisc(g, x, y, r * 0.62, style.core, 0.07);
+    fxRing(g, x, y, r, {
+      ink,
+      color: style.core,
+      inkPx: 7,
+      colorPx: 3,
+      z: zz,
+      alpha: 0.86,
+      dash: style.outerDash,
+      dashOffset: on ? -t * 14 : 0,
+    });
+    fxRing(g, x, y, r * 0.78, {
+      ink,
+      color: style.tint,
+      inkPx: 4,
+      colorPx: 2,
+      z: zz,
+      alpha: 0.74,
+      dash: style.innerDash,
+      dashOffset: on ? t * 18 : 0,
+    });
+    g.globalAlpha = 1;
+    for (let i = 0; i < style.marks; i++) {
+      const a = rnd() * TWO_PI;
+      const d = (0.12 + rnd() * 0.7) * r;
+      const gx = x + Math.cos(a) * d;
+      const gy = y + Math.sin(a) * d;
+      const s = Math.max(3.5, Math.min(10, r * (0.045 + rnd() * 0.035)));
+      const rot = rnd() * (Math.PI / 2);
+      const twinkle = on ? envAlpha(0.62 + 0.3 * Math.sin(t * 3.2 + phase + i * 1.7), 0.82) : 0.82;
+      g.fillStyle = rgbaCss(style.core, twinkle);
+      g.beginPath();
+      for (let k = 0; k < 8; k++) {
+        const ang = rot + k * (Math.PI / 4);
+        const rad = k % 2 === 0 ? s : s * 0.36;
+        const px = gx + Math.cos(ang) * rad;
+        const py = gy + Math.sin(ang) * rad;
+        if (k === 0) g.moveTo(px, py);
+        else g.lineTo(px, py);
+      }
+      g.closePath();
+      g.fill();
+    }
+  } else if (env === 'fire') {
+    envDisc(g, x, y, r, style.tint, 0.16);
+    envDisc(g, x, y, r * 0.56, style.core, 0.1);
+    const ringAlpha = on ? envAlpha(0.8 + 0.12 * Math.sin(t * 5 + phase), 0.84) : 0.84;
+    fxRing(g, x, y, r, {
+      ink,
+      color: style.tint,
+      inkPx: 7,
+      colorPx: 3,
+      z: zz,
+      alpha: ringAlpha,
+      dash: style.outerDash,
+      dashOffset: on ? -t * 22 : 0,
+    });
+    fxRing(g, x, y, r * 0.72, {
+      ink,
+      color: style.core,
+      inkPx: 4,
+      colorPx: 2,
+      z: zz,
+      alpha: 0.72,
+      dash: style.innerDash,
+      dashOffset: 0,
+    });
+    for (let i = 0; i < style.marks; i++) {
+      const a = rnd() * TWO_PI;
+      const d = r * (0.6 + rnd() * 0.3);
+      const ex = x + Math.cos(a) * d;
+      const ey = y + Math.sin(a) * d;
+      const rad = Math.max(2.2, Math.min(5.5, r * (0.028 + rnd() * 0.022)));
+      const flick = on ? envAlpha(0.45 + 0.35 * Math.sin(t * 6.2 + phase + i * 1.9), 0.68) : 0.68;
+      envDisc(g, ex, ey, rad, i % 3 === 0 ? style.core : style.tint, flick);
+    }
+  } else if (env === 'water') {
+    envDisc(g, x, y, r, style.tint, 0.15);
+    envDisc(g, x, y, r * 0.54, style.core, 0.06);
+    fxRing(g, x, y, r, {
+      ink,
+      color: style.tint,
+      inkPx: 6,
+      colorPx: 3,
+      z: zz,
+      alpha: 0.8,
+      dash: style.outerDash,
+      dashOffset: on ? -t * 18 : 0,
+    });
+    fxRing(g, x, y, r * 0.74, {
+      ink,
+      color: style.core,
+      inkPx: 4,
+      colorPx: 2,
+      z: zz,
+      alpha: 0.66,
+      dash: style.innerDash,
+      dashOffset: on ? t * 12 : 0,
+    });
+    for (let i = 0; i < style.marks; i++) {
+      const a = rnd() * TWO_PI;
+      const d = rnd() * r * 0.55;
+      const rx = x + Math.cos(a) * d;
+      const ry = y + Math.sin(a) * d;
+      const rr = Math.max(3, r * (0.055 + rnd() * 0.045));
+      const ripple = on ? envAlpha(0.34 + 0.14 * Math.sin(t * 2.4 + phase + i * 1.5), 0.38) : 0.38;
+      g.globalAlpha = 1;
+      g.strokeStyle = rgbaCss(style.core, ripple);
+      g.lineWidth = 2 / zz;
+      g.setLineDash([]);
+      g.lineDashOffset = 0;
+      g.beginPath();
+      g.arc(rx, ry, rr, 0, TWO_PI);
+      g.stroke();
+    }
+  } else if (env === 'grass') {
+    envDisc(g, x, y, r, style.tint, 0.14);
+    envDisc(g, x, y, r * 0.5, style.core, 0.05);
+    fxRing(g, x, y, r, {
+      ink,
+      color: style.tint,
+      inkPx: 6,
+      colorPx: 3,
+      z: zz,
+      alpha: 0.8,
+      dash: style.outerDash,
+      dashOffset: on ? -t * 12 : 0,
+    });
+    for (let i = 0; i < style.marks; i++) {
+      const a = rnd() * TWO_PI;
+      const d = rnd() * r * 0.74;
+      const tx = x + Math.cos(a) * d;
+      const ty = y + Math.sin(a) * d;
+      const h = Math.max(4, Math.min(11, r * (0.055 + rnd() * 0.03)));
+      const sway = on ? Math.sin(t * 1.8 + phase + i * 1.3) * h * 0.14 : 0;
+      g.globalAlpha = 1;
+      g.strokeStyle = rgbaCss(style.core, 0.72);
+      g.lineWidth = 2 / zz;
+      g.lineCap = 'round';
+      g.setLineDash([]);
+      g.lineDashOffset = 0;
+      g.beginPath();
+      g.moveTo(tx - h * 0.45, ty + h * 0.25);
+      g.lineTo(tx - h * 0.2 + sway, ty - h * 0.45);
+      g.moveTo(tx, ty + h * 0.3);
+      g.lineTo(tx + sway, ty - h * 0.6);
+      g.moveTo(tx + h * 0.45, ty + h * 0.25);
+      g.lineTo(tx + h * 0.2 + sway, ty - h * 0.45);
+      g.stroke();
+    }
+  }
+
+  g.globalAlpha = 1;
+  g.setLineDash([]);
+  g.lineDashOffset = 0;
+  g.restore();
 }
 
 const ASSIST_DASH = Object.freeze([5, 4]);
