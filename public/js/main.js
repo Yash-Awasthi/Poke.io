@@ -679,6 +679,13 @@ function onFx(e, players) {
       audio.play('boss');
       say(e.s);
     }
+  } else if (e.k === 'assist') {
+    // Only the local player's own partner assist is narrated and sounded; nearby bots and other players stay quiet.
+    const own = me?.id != null && (mine || e.id === me.id || e.by === me.id || e.owner === me.id);
+    if (own) {
+      say(typeof e.s === 'string' && e.s.trim() ? e.s : 'Partner assist!');
+      audio.play('hit');
+    }
   }
 }
 
@@ -745,6 +752,29 @@ function pcCount(pc) {
   if (typeof pc?.count === 'number') return pc.count;
   return 0;
 }
+// Partner-assist HUD state from me.sup (per bench-partner cooldown in seconds, 0 = ready) and me.party.
+// Missing or malformed sup/party yields no badge; a missing/short cd array reads as ready, so old snapshots and empty parties leave #meStatus unchanged.
+function assistStatus(me) {
+  const sup = me?.sup,
+    party = me?.party;
+  if (!sup || typeof sup !== 'object' || !Array.isArray(party)) return null;
+  let live = false,
+    wait = Infinity;
+  party.forEach((m, i) => {
+    if (!m || typeof m !== 'object' || m.fainted || (Number.isFinite(m.hp) && m.hp <= 0)) return;
+    live = true;
+    const raw = Array.isArray(sup.cd) ? sup.cd[i] : 0,
+      cd = typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? raw : 0;
+    if (cd < wait) wait = cd;
+  });
+  if (!live) return null;
+  if (wait <= 0) return { text: 'ASSIST READY', cls: 'badge amber', title: 'Partner assist ready: a bench partner can add an own-type attack when it supplements yours' };
+  return {
+    text: Number.isFinite(wait) ? `ASSIST CD ${Math.ceil(wait)}s` : 'ASSIST CD',
+    cls: 'badge',
+    title: 'Partner assist cooling down: bench partners occasionally add an own-type attack when they can supplement yours',
+  };
+}
 function hud(players, now) {
   if (!me) return;
   if (me.duel?.id) duelMate = me.duel.id;
@@ -763,13 +793,19 @@ function hud(players, now) {
       const fill = $('#hpFill');
       if (fill) fill.className = ratio > 0.5 ? 'ok' : ratio > 0.2 ? 'warn' : 'low';
     });
-    setOnce('st', `${p.s}|${me.temp?.k}|${me.temp?.t}|${me.wx?.t}|${me.wx?.s}|${p.pt}|${me.streak}|${me.duel ? 1 : 0}|${p.dl ? 1 : 0}`, () => {
+    const duel = me.duel || p.dl;
+    const assist = duel ? null : assistStatus(me);
+    setOnce('st', `${p.s}|${me.temp?.k}|${me.temp?.t}|${me.wx?.t}|${me.wx?.s}|${p.pt}|${me.streak}|${me.duel ? 1 : 0}|${p.dl ? 1 : 0}|${assist ? `${assist.cls}:${assist.text}` : ''}`, () => {
       const box = $('#meStatus');
       if (!box) return;
       box.textContent = '';
-      if (me.duel || p.dl) {
+      if (duel) {
         const b = el('span', 'badge', 'DUEL');
         b.title = '1v1 catch duel: defeat your opponent to catch it';
+        box.append(b, ' ');
+      } else if (assist) {
+        const b = el('span', assist.cls, assist.text);
+        b.title = assist.title;
         box.append(b, ' ');
       }
       if (p.s && STATUS_UI[p.s]) {

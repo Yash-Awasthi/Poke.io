@@ -42,6 +42,7 @@ export function WorldSnapshot(Base) {
           pc: p.pc?.length || 0,
           np: p.npc ? [p.npc.kind === 'gym' ? 1 : 2, p.npc.region, p.npc.idx, p.dormant ? 1 : 0, p.cool > 0 ? 1 : 0, p.npc.stage || 0] : undefined,
           pf: p.party?.length ? p.party.map(m => [m.form, m.shiny ? 1 : 0, m.fainted ? 1 : 0]) : undefined,
+          sup: { cd: Array.isArray(p.supCds) ? p.supCds.map(v => Math.round(Math.max(0, v) * 10) / 10) : [], t: Math.round(Math.max(0, p.supT ?? 0) * 10) / 10 },
         });
       }
       const pr = this.proj.map(b => ({ id: b.id, x: Math.round(b.x), y: Math.round(b.y), r: Math.round(b.r), t: b.t, mv: b.mv, a: +Math.atan2(b.vy, b.vx).toFixed(2), ball: b.ball || 0 }));
@@ -112,6 +113,7 @@ export function WorldSnapshot(Base) {
         region: this.regionOf(p.x, p.y),
         town: p.town,
         party: p.party.map(m => ({ sp: m.sp, form: m.form, lvl: m.lvl, hp: Math.ceil(m.hp), mh: m.mh, sh: m.shiny ? 1 : 0, fainted: m.fainted ? 1 : 0, item: m.item })),
+        sup: { cd: Array.isArray(p.supCds) ? p.supCds.map(v => Math.round(Math.max(0, v) * 10) / 10) : [], t: Math.round(Math.max(0, p.supT ?? 0) * 10) / 10 },
       };
     }
   };

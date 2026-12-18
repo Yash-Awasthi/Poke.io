@@ -476,7 +476,8 @@ test('followers do not fire while the player is in a duel', () => {
   assert.equal(p.duel, null, 'duel released');
   assert.equal(q.duel, null, 'duel released on the wild too');
   p.supT = 0;
-  for (let i = 0; i < 90; i++) {
+  // Seeded chance per ASSIST.tick: wait for enough rolls for "fires after the duel" to be reliable, exit on the first shot.
+  for (let i = 0; i < 1200 && !(supShots > 0 || sawSup); i++) {
     w.tick(1 / 30);
     if (w.proj.some(x => x.sup)) sawSup = true;
     w.flush();

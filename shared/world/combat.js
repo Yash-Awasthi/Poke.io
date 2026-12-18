@@ -189,7 +189,12 @@ export function WorldCombat(Base) {
         type = this.moveType(p, m);
       const f = { k: kind, mv: name, t: type, id: p.id, x: Math.round(p.x), y: Math.round(p.y), a: +p.aim.toFixed(2), r: Math.round(p.r) };
       const hitIn = (cx, cy, rad, o) => {
-        for (const q of this.players.values()) if (q !== p && !q.dead && this.duelOkay(p, q) && Math.hypot(q.x - cx, q.y - cy) < rad + q.r) this.hit(p, q, m, o);
+        const locked = !!p.duel;
+        for (const q of this.players.values()) {
+          if (q === p || q.dead || !this.duelOkay(p, q) || Math.hypot(q.x - cx, q.y - cy) >= rad + q.r) continue;
+          this.hit(p, q, m, o);
+          if (locked && !p.duel) break; // the duel ended on this hit: later bystanders must not be swept in
+        }
       };
       const target = () => {
         const d = clamp(p.ad, 60, KIND[kind].range);
@@ -224,12 +229,16 @@ export function WorldCombat(Base) {
             L = s;
             break;
           }
+        const beamLocked = !!p.duel;
         for (const q of this.players.values()) {
           if (q === p || q.dead || !this.duelOkay(p, q)) continue;
           const dx = q.x - p.x,
             dy = q.y - p.y,
             along = dx * ax + dy * ay;
-          if (along > 0 && along < L + q.r && Math.abs(dx * ay - dy * ax) < w + q.r) this.hit(p, q, m);
+          if (along > 0 && along < L + q.r && Math.abs(dx * ay - dy * ax) < w + q.r) {
+            this.hit(p, q, m);
+            if (beamLocked && !p.duel) break;
+          }
         }
         Object.assign(f, { l: Math.round(L), w: Math.round(w) });
       } else if (kind === 'strike') {
@@ -254,7 +263,7 @@ export function WorldCombat(Base) {
     overBudget(kind) {
       return kind === 'proj' ? this.proj.length >= BUDGET.proj : kind === 'strike' ? this.strikes.length >= BUDGET.strike : this.zones.length >= BUDGET.zone;
     }
-    shoot(p, name, type, ang, scale, cap, ox, oy) {
+    shoot(p, name, type, ang, scale, cap, ox, oy, opts = {}) {
       if (this.overBudget('proj')) return null;
       const m = this.d.moves[name],
         pw = Math.min(m.p || 40, 150),
@@ -274,6 +283,11 @@ export function WorldCombat(Base) {
         vy: Math.sin(ang) * spd,
         r: (7 + pw / 12 + p.r * 0.12) * scale * big,
       };
+      // Optional partner fields: explicit power / STAB types, assist flag (duel isolation + power fallback) and partner index for fx/HUD.
+      if (Number.isFinite(opts.pw)) b.pw = Math.max(1, opts.pw);
+      if (Array.isArray(opts.stabTypes)) b.stabTypes = opts.stabTypes.slice();
+      b.sup = opts.sup !== undefined ? opts.sup : b.pw || b.stabTypes ? true : false;
+      b.supBy = opts.supBy ?? null;
       this.proj.push(b);
       return b;
     }
@@ -283,7 +297,8 @@ export function WorldCombat(Base) {
         b.x += b.vx * dt;
         b.y += b.vy * dt;
         if ((b.ttl -= dt) <= 0 || SOLID.has(this.tile(b.x, b.y))) return false;
-        const a = this.players.get(b.o);
+        const a = this.players.get(b.o),
+          m = this.d.moves[b.mv];
         for (const q of this.players.values()) {
           if (q.id === b.o || q.dead) continue;
           // Duel isolation: a follower shot never interferes while its owner duels, and shots pass unrelated duelists through.
@@ -291,7 +306,7 @@ export function WorldCombat(Base) {
           if (!this.duelOkay(a, q)) continue;
           const rr = q.r + b.r;
           if ((q.x - b.x) ** 2 + (q.y - b.y) ** 2 >= rr * rr) continue;
-          if (a && !a.dead) this.hit(a, q, this.d.moves[b.mv], { cap: b.cap, pw: b.sup ? (this.d.moves[b.mv].p || 50) * b.sup : 0 });
+          if (a && !a.dead) this.hit(a, q, m, { cap: b.cap, pw: b.pw ?? (b.sup ? (m.p || 50) * 0.5 : 0), stabTypes: b.stabTypes ?? null });
           this.fx.push({ k: 'pop', x: Math.round(b.x), y: Math.round(b.y), t: b.t, mv: b.mv });
           return false;
         }
@@ -304,7 +319,12 @@ export function WorldCombat(Base) {
         const a = this.players.get(s.o),
           m = this.d.moves[s.mv];
         if (a && !a.dead) {
-          for (const q of this.players.values()) if (q !== a && !q.dead && this.duelOkay(a, q) && Math.hypot(q.x - s.x, q.y - s.y) < s.r + q.r) this.hit(a, q, m);
+          const locked = !!a.duel;
+          for (const q of this.players.values()) {
+            if (q === a || q.dead || !this.duelOkay(a, q) || Math.hypot(q.x - s.x, q.y - s.y) >= s.r + q.r) continue;
+            this.hit(a, q, m);
+            if (locked && !a.duel) break;
+          }
         }
         this.fx.push({ k: 'boom', x: Math.round(s.x), y: Math.round(s.y), r: Math.round(s.r), t: m.t, mv: s.mv });
         return false;
@@ -316,9 +336,11 @@ export function WorldCombat(Base) {
           const a = this.players.get(z.o),
             m = this.d.moves[z.mv];
           if (a && !a.dead) {
+            const locked = !!a.duel;
             for (const q of this.players.values()) {
               if (q === a || q.dead || !this.duelOkay(a, q) || Math.hypot(q.x - z.x, q.y - z.y) > z.r + q.r * 0.5) continue;
               this.hit(a, q, m, { pw: m.p ? m.p * 0.35 : 20, cap: 0.08, zone: 1 });
+              if (locked && !a.duel) break; // duel finished on this tick's hit
               if (!this.players.has(q.id)) continue; // winDuel removed the wild: skip trailing status/stage on the caught mon
               if (z.mv === 'toxic-spikes' || z.mv === 'toxic-debris') this.applyStatus(q, 'poison', a);
               if (z.mv === 'sticky-web' && q.st[4] > -2) this.stage(q, 4, -1, true, a);
@@ -498,7 +520,9 @@ export function WorldCombat(Base) {
         if (eff === 0 && a.A.scrappy && (type === 'normal' || type === 'fighting')) eff = 1;
         if (qA.wonderGuard && eff <= 1) return this.fx.push({ k: 'dmg', id: q.id, x: Math.round(q.x), y: Math.round(q.y - q.r), v: 0, e: 0 });
         const crit = !qA.noCrit && this.rand() < CRIT[Math.min(3, m.cr + (a.A.superLuck ? 1 : 0) + (I.crit || 0))];
-        const stab = a.types.includes(type) || a.A.protean ? (a.A.adaptability ? 2 : 1.5) : 1;
+        // Partner shots use the partner's own types for STAB and ignore the owner's Protean/Adaptability.
+        const stabTypes = o.stabTypes || a.types,
+          stab = stabTypes.includes(type) || (!o.stabTypes && a.A.protean) ? (!o.stabTypes && a.A.adaptability ? 2 : 1.5) : 1;
         const mul =
           stab *
           eff *

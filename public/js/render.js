@@ -360,6 +360,14 @@ export class Renderer {
     else if (ev.k === 'evo' || ev.k === 'form' || ev.k === 'lvl')
       emit(ev.x, ev.y + 20, ev.k === 'lvl' ? 14 : 24, ev.k === 'form' ? FORM_BURST : [FX_TOKENS.white, FX_TOKENS.orbExp], { spd: 160, up: 60, life: 1, size: 4, shape: 'star' });
     else if (ev.k === 'pick') emit(ev.x, ev.y, 6, [FX_TOKENS.level, FX_TOKENS.white], { spd: 90, up: 40, life: 0.4, size: 3, cls: 'decor' });
+    else if (ev.k === 'assist') {
+      const ax = Number.isFinite(ev.x) ? ev.x : Number.isFinite(p?.x) ? p.x : NaN;
+      const ay = Number.isFinite(ev.y) ? ev.y : Number.isFinite(p?.y) ? p.y - (Number.isFinite(p?.r) ? p.r : 0) : NaN;
+      if (Number.isFinite(ax) && Number.isFinite(ay)) {
+        const tp = fxColors(ev.ty);
+        emit(ax, ay, 12, [tp.fill, tp.core, FX_TOKENS.level], { spd: 150, up: 60, life: 0.5, size: 3 });
+      }
+    }
     const life = lifeFor(ev);
     if (life > 0 && ev.x !== undefined) this.pushFx({ ...ev, t0: now, life });
     void M;
@@ -551,6 +559,7 @@ export class Renderer {
       this.trails.set(b.id, tr);
       if (!vis(b.x, b.y) || projDrawn >= FX_CAPS.drawnProj) continue;
       drawProjArt(g, b, tr, now, z, { motion: !!M.motion, trailLen: M.trailLen });
+      if (b.sup && !b.ball) drawAssistMark(g, b, now, z, !!M.motion);
       projDrawn++;
       if (!b.ball && b.t === 'fire' && M.decorScale > 0 && Math.random() < 0.5) emitSparks(this, b);
     }
@@ -1396,6 +1405,31 @@ export class Renderer {
       g.stroke();
     }
   }
+}
+
+const ASSIST_DASH = Object.freeze([5, 4]);
+
+// Thin keyed ring around a partner-assisted projectile; static under reduced motion.
+function drawAssistMark(g, b, now, z, motion) {
+  if (!g || !b || !Number.isFinite(b.x) || !Number.isFinite(b.y)) return;
+  const zz = Number.isFinite(z) && z > 0 ? z : 1;
+  const r = Number.isFinite(b.r) && b.r > 0 ? b.r : 8;
+  const t = Number.isFinite(now) ? now : 0;
+  const id = Number.isFinite(b.id) ? b.id : 0;
+  const wave = motion ? 0 : Math.sin(t * 6 + id);
+  g.save();
+  g.beginPath();
+  g.arc(b.x, b.y, r * 1.95 + wave * 1.5, 0, TWO_PI);
+  g.setLineDash(ASSIST_DASH);
+  g.lineDashOffset = motion ? 0 : -t * 18;
+  g.lineCap = 'round';
+  g.strokeStyle = FX_TOKENS.ink;
+  g.lineWidth = 4.5 / zz;
+  g.stroke();
+  g.strokeStyle = FX_TOKENS.level;
+  g.lineWidth = 2 / zz;
+  g.stroke();
+  g.restore();
 }
 
 function emitSparks(renderer, b) {
