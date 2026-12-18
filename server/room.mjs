@@ -77,7 +77,7 @@ export function intent(m) {
     ad: num(m.ad, 0, 2000, 250),
     use: Number.isInteger(m.use) && m.use >= 0 && m.use < 4 ? m.use : -1,
     dodge: m.dodge === true,
-    throw: m.throw === true,
+    throw: m.throw === true || m.catch === true,
   };
 }
 

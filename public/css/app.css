@@ -282,6 +282,11 @@ label {
   color: var(--pk-ink);
 }
 
+.badge.regen {
+  background: var(--pk-green);
+  color: var(--pk-ink);
+}
+
 /* ---------- start screen ---------- */
 #menu {
   position: fixed;

@@ -1,6 +1,6 @@
 // WorldMovement: movement methods, mixed into World by sim.js.
-import { DAY, DOT, FLY_COST, T, TILE, TREES, WORLD, angDiff, clamp, natureMul, stageMul } from './util.js';
-import { DUEL } from '../rules.js';
+import { DAY, DOT, FLY_COST, T, TILE, TREES, WORLD, angDiff, clamp, natureMul, stageMul, typeMul } from './util.js';
+import { ASSIST, DUEL, HOT, sameTeam } from '../rules.js';
 
 /** @param {new (...args: any[]) => any} Base */
 export function WorldMovement(Base) {
@@ -31,27 +31,72 @@ export function WorldMovement(Base) {
         if (p.trail.length > 30) p.trail.shift();
       }
       if (p.duel) return;
-      if ((p.supT = (p.supT ?? 2) - dt) > 0) return;
-      p.supT = 2.5;
-      p.party.forEach((m, i) => {
-        if (m.fainted) return;
-        const [fx, fy] = this.followerPos(p, i);
+      if (this.quiet) return;
+      if (p.dead || p.stun > 0 || p.status === 'sleep' || p.status === 'freeze') return;
+      if (!p.party.length) return;
+      p.supCds ||= [];
+      for (let i = 0; i < p.party.length; i++) p.supCds[i] = Math.max(0, (p.supCds[i] ?? 0) - dt);
+      if ((p.supT = (p.supT ?? ASSIST.tick) - dt) > 0) return;
+      p.supT = ASSIST.tick;
+      for (let i = 0; i < p.party.length; i++) {
+        const m = p.party[i];
+        if (!m || m.fainted || (m.hp ?? m.mh) <= 0) continue;
+        if ((p.supCds[i] ?? 0) > 0) continue;
+        if (!Array.isArray(m.moves)) continue;
+        const form = m.form || this.formFor(m.sp, m.rf),
+          pk = this.d.pokemon[form];
+        if (!pk || !Array.isArray(pk.t)) continue;
+        const [fx, fy] = this.followerPos(p, i + 1);
         let foe = null,
-          fd = 320;
+          fd = Infinity;
         for (const q of this.players.values()) {
-          if (q === p || q.dead || q.prot > 0 || q.duel) continue;
+          if (q === p || q.dead || q.prot > 0 || q.duel || q.id === p.duel?.id) continue;
+          if (this.teamsOn && sameTeam(p, q)) continue;
           const d = Math.hypot(q.x - fx, q.y - fy);
-          if (d < fd) {
-            fd = d;
-            foe = q;
+          if (d > ASSIST.range || d >= fd) continue;
+          fd = d;
+          foe = q;
+        }
+        if (!foe) continue;
+        let name = null,
+          mv = null,
+          eff = 0,
+          best = -Infinity;
+        for (const n of m.moves) {
+          const x = this.d.moves[n];
+          if (!x || x.c === 'status' || !pk.t.includes(x.t)) continue;
+          const e = typeMul(this.d.types, x.t, foe.types);
+          if (e === 0) continue;
+          const s = (x.p || 50) * e * (1 / (0.35 + 9 / (x.pp || 10) + (x.p || 0) / 110) ** 0.35);
+          if (s > best) {
+            best = s;
+            name = n;
+            mv = x;
+            eff = e;
           }
         }
-        const mv = m.moves.filter(n => this.d.moves[n].p).sort((a, b) => this.d.moves[b].p - this.d.moves[a].p)[0];
-        if (!foe || !mv) return;
-        const ang = Math.atan2(foe.y - fy, foe.x - fx),
-          b = this.shoot(p, mv, this.d.moves[mv].t, ang, 0.6, 0.12, fx, fy);
-        b.sup = 0.5;
-      });
+        if (!mv) continue;
+        let slot = -1;
+        for (let j = 0; j < (Array.isArray(p.moves) ? p.moves.length : 0); j++) {
+          const am = this.d.moves[p.moves[j]];
+          if (am && am.c !== 'status' && am.t === mv.t) {
+            slot = j;
+            break;
+          }
+        }
+        if (!(eff >= ASSIST.supplement || slot < 0 || (p.cd?.[slot] ?? 0) > 0.2)) continue;
+        if (this.rand() >= ASSIST.chance) continue;
+        const lr = clamp((m.lvl || p.lvl) / Math.max(1, p.lvl), 0.5, 1.5),
+          pw = Math.max(10, (mv.p || 50) * ASSIST.power * lr),
+          ang = Math.atan2(foe.y - fy, foe.x - fx),
+          stabTypes = pk.t.slice();
+        const shot = this.shoot(p, name, mv.t, ang, 0.6, ASSIST.cap, fx, fy, { pw, stabTypes });
+        if (!shot) continue;
+        p.supCds[i] = ASSIST.cooldown;
+        if (!p.bot)
+          this.fx.push({ k: 'assist', id: p.id, sup: i, mv: name, ty: mv.t, x: Math.round(foe.x), y: Math.round(foe.y), s: `${this.d.species[m.sp]?.n || 'Partner'} assisted with ${mv.n || name}!` });
+        break;
+      }
     }
     // Low-level native that bursts out of grass, water or a shaken tree and goes for the trainer who disturbed it.
     fly(p, townId) {
@@ -90,7 +135,7 @@ export function WorldMovement(Base) {
         const dx = q.x - p.x,
           dy = q.y - p.y,
           d = Math.hypot(dx, dy);
-        if (d > bd || angDiff(Math.atan2(dy, dx), p.aim) > DUEL.aimCone) continue;
+        if (d > bd || (best && d >= bd) || angDiff(Math.atan2(dy, dx), p.aim) > DUEL.aimCone) continue;
         best = q;
         bd = d;
       }
@@ -150,9 +195,36 @@ export function WorldMovement(Base) {
       }
       if (A.regen && p.calm > 3) p.hp = Math.min(p.mh, p.hp + p.mh * A.regen * dt);
       if (I.regen) p.hp = Math.min(p.mh, p.hp + p.mh * I.regen * dt);
+      // Heal over Time (BR-HOT): one tick per HOT.tick for HOT.time seconds; expired casts are dropped in place.
+      if (Array.isArray(p.hots) && p.hots.length) {
+        for (const h of p.hots) {
+          if (!h) continue;
+          h.t -= dt;
+          h.tickT -= dt;
+          while (h.tickT <= 1e-9 && h.t > -1e-9) {
+            if (!p.dead && p.hp > 0 && p.hp < p.mh) p.hp = Math.min(p.mh, p.hp + (h.heal || 0));
+            h.tickT += HOT.tick;
+          }
+        }
+        p.hots = p.hots.filter(h => h && h.t > 0);
+      }
       for (const m of p.party) {
+        if (m.hp <= 0) m.fainted = true;
         m.hp = Math.min(m.mh, m.hp + m.mh * 0.01 * dt);
         if (m.fainted && m.hp >= m.mh * 0.5) m.fainted = false;
+        // Bench HoT: timers run and expire even while fainted, but a fainted partner is never healed or revived by HoT.
+        if (Array.isArray(m.hots) && m.hots.length) {
+          for (const h of m.hots) {
+            if (!h) continue;
+            h.t -= dt;
+            h.tickT -= dt;
+            while (h.tickT <= 1e-9 && h.t > -1e-9) {
+              if (!m.fainted && m.hp > 0 && m.hp < m.mh) m.hp = Math.min(m.mh, m.hp + (h.heal || 0));
+              h.tickT += HOT.tick;
+            }
+          }
+          m.hots = m.hots.filter(h => h && h.t > 0);
+        }
       }
       if (A.intimidate && !p.duel && (p.intT -= dt) <= 0) {
         p.intT = 12;

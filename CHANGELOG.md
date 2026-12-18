@@ -21,6 +21,8 @@ data manifest.
 - Balance and dominance tables refreshed after the moveset change (`docs/BALANCE.md`, `docs/DOMINANCE.md`): 1000 matches, 861 decided / 139 draws, digest f34ec0ef..., Position A 0.496 [0.463, 0.529] (2 dominant moves: water-pulse 0.824, confusion 0.742); 600 games / 141 draws, Position A 0.495 [0.449, 0.540], orb-farm 0.693 [0.636, 0.745], ranged-kite 0.620 [0.563, 0.674], melee-chase 0.246 [0.204, 0.294] (verdict unchanged);
 - Catch duels replace ball throwing (binding requirement item 10): hold C (or gamepad LB / touch CATCH) and attack a wild Pokemon to start a 1v1 duel; no other Pokemon can damage, status, push or assist into either duelist, and defeating the wild catches it into your party or PC (PC_MAX 30). Ball throw, catch chance rolls, 5% refusal and trainer copy-catches are removed; timeout, leash, loss, Fly and disconnect release the wild; ball rewards/quests now grant bonus EXP.
 - Balance and dominance tables remain the iteration-10 measurements; catch-duel change is behavior-neutral for bot tournaments (bots carry no catch intent) and will be re-measured with the next balance iteration.
+- Partner assists (binding requirement item 11): benched party members no longer fire a fixed 2.5 s volley; every 0.5 s each living partner in range has a seeded 25% chance to add a damaging own-type move when it can supplement the active Pokemon (super-effective, a type the active lacks, or its matching slot on cooldown). Shots use the partner's move, STAB types and level-scaled power, have a 3 s per-partner cooldown, fire at most once per tick, pause during catch duels, and show a dashed ring, burst, own-assist message and ASSIST READY/CD badge.
+- Over-time healing and own-party AOE (binding requirement item 12): all 16 healing moves are now heal-over-time casts (4 s, two ticks per second, three stacks max, same-move refresh) that never heal instantly; self heals hit the caster, Life Dew/Jungle Healing cover the active Pokemon and every living bench partner, and Heal Pulse/Floral Healing/Purify mend the most-injured own-side member. Heal-over-time timers tick for active and benched Pokemon, survive swaps/pack/load and show as REGEN badges. Damaging AOE/quake moves also hit the caster's living bench partners for typed capped collateral (15% base, scaled by weakness/resistance, fainted at 0 with no EXP/KO/streak credit), skipped in quiet mode and when a cast starts inside a catch duel.
 
 ### Added
 
@@ -31,6 +33,7 @@ data manifest.
 - Body-size normalization design note: `docs/loop/designs/body-size-normalization.md`.
 - Type-matched moveset docs: `docs/loop/designs/type-matched-movesets.md` (design spec: rule, tutor table, fallback ladder, enforcement, tests) and `docs/TYPE_MATCHED_MOVESETS.md` (player and developer reference).
 - Catch duel docs: `docs/loop/designs/catch-duel.md` (design spec: trigger, isolation matrix, lifecycle, PC storage) and `docs/CATCH_DUEL.md` (player and developer reference).
+- Sustain reference docs: `docs/loop/designs/over-time-sustain.md` and `docs/SUSTAIN.md` (heal-over-time, own-party AOE, examples and tuning).
 
 ## 1.0.0 - 2026-11-26
 

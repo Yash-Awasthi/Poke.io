@@ -27,7 +27,7 @@ import {
 import { SPR_PAD, flashGate, modulationFor, glintAlpha, statusRingFor, shadowFor, snapAnchor, spriteScale, bucketFor, zFor, darkGroundFor, depthOrder } from './sprite-style.js';
 import { createPrep, drawGroundShadow, drawStatusRing, drawOwnRing, drawGlint, drawProtectRing, drawShieldStar, drawStatusBadge, drawHpBar, depthItems, fallbackMon, tailSprite } from './art/mons.js';
 import { FX_CAPS, FX_FLASH, FX_TOKENS, FX_CLASS, fxColors, typeCode, lifeFor, particleBudget, safeRect } from './fx-theme.js';
-import { drawZoneRing, drawProj as drawProjArt, drawFxList, drawLabels, drawParticles, ring as fxRing } from './art/fx.js';
+import { drawZoneRing, drawProj as drawProjArt, drawFxList, drawLabels, drawParticles, ring as fxRing, labelPlate } from './art/fx.js';
 
 const FONT = THEME.type.font;
 const TWO_PI = Math.PI * 2;
@@ -84,6 +84,9 @@ const PARTICLE_SOFT = [rgbaCss('#ffffff', 0.7), rgbaCss('#c8b48c', 0.7)];
 const NOTICE = { npc: FX_TOKENS.level, streak5: FX_TOKENS.buff, boss: FX_TOKENS.magic, me: FX_TOKENS.paper, wild: '#c8f0c8', bot: '#f8d8a0', foe: '#f8a0a0' };
 const PRIORITY_FX = new Set(FX_CLASS.priority);
 const FORM_BURST = [fxColors('psychic').fill, FX_TOKENS.level, fxColors('water').fill, fxColors('grass').fill];
+// BR-HOT: kind 'heal' has no FX_LIFE/textStyle entry in fx-theme.js (not owned here), so the renderer supplies its own lifetime and label.
+const HEAL_FX_LIFE = 0.9;
+const HEAL_LABELS_MAX = 8;
 
 export class Renderer {
   constructor(canvas, mini, data) {
@@ -360,7 +363,20 @@ export class Renderer {
     else if (ev.k === 'evo' || ev.k === 'form' || ev.k === 'lvl')
       emit(ev.x, ev.y + 20, ev.k === 'lvl' ? 14 : 24, ev.k === 'form' ? FORM_BURST : [FX_TOKENS.white, FX_TOKENS.orbExp], { spd: 160, up: 60, life: 1, size: 4, shape: 'star' });
     else if (ev.k === 'pick') emit(ev.x, ev.y, 6, [FX_TOKENS.level, FX_TOKENS.white], { spd: 90, up: 40, life: 0.4, size: 3, cls: 'decor' });
-    const life = lifeFor(ev);
+    else if (ev.k === 'assist') {
+      const ax = Number.isFinite(ev.x) ? ev.x : Number.isFinite(p?.x) ? p.x : NaN;
+      const ay = Number.isFinite(ev.y) ? ev.y : Number.isFinite(p?.y) ? p.y - (Number.isFinite(p?.r) ? p.r : 0) : NaN;
+      if (Number.isFinite(ax) && Number.isFinite(ay)) {
+        const tp = fxColors(ev.ty);
+        emit(ax, ay, 12, [tp.fill, tp.core, FX_TOKENS.level], { spd: 150, up: 60, life: 0.5, size: 3 });
+      }
+    } else if (ev.k === 'heal') {
+      const hx = Number.isFinite(ev.x) ? ev.x : Number.isFinite(p?.x) ? p.x : NaN;
+      const hy = Number.isFinite(ev.y) ? ev.y : Number.isFinite(p?.y) ? p.y - (Number.isFinite(p?.r) ? p.r : 0) : NaN;
+      if (Number.isFinite(hx) && Number.isFinite(hy))
+        emit(hx, hy + 8, 12, [FX_TOKENS.healCore, FX_TOKENS.heal, FX_TOKENS.white], { dir: -Math.PI / 2, spread: 2.2, spd: 80, up: 30, life: 0.7, size: 3, jit: 18, shape: 'plus' });
+    }
+    const life = lifeFor(ev) || (ev.k === 'heal' ? HEAL_FX_LIFE : 0);
     if (life > 0 && ev.x !== undefined) this.pushFx({ ...ev, t0: now, life });
     void M;
   }
@@ -551,6 +567,7 @@ export class Renderer {
       this.trails.set(b.id, tr);
       if (!vis(b.x, b.y) || projDrawn >= FX_CAPS.drawnProj) continue;
       drawProjArt(g, b, tr, now, z, { motion: !!M.motion, trailLen: M.trailLen });
+      if (b.sup && !b.ball) drawAssistMark(g, b, now, z, !!M.motion);
       projDrawn++;
       if (!b.ball && b.t === 'fire' && M.decorScale > 0 && Math.random() < 0.5) emitSparks(this, b);
     }
@@ -587,13 +604,14 @@ export class Renderer {
 
     // 11. Screen-space labels with HUD safe-rect clamp.
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    let coarse = false,
+      chatOpen = false;
+    try {
+      coarse = typeof matchMedia === 'function' && !!matchMedia('(pointer: coarse)').matches;
+      chatOpen = typeof document !== 'undefined' && document.activeElement?.id === 'chatIn';
+    } catch {}
+    const rect = safeRect(W, H, coarse, chatOpen);
     if (labels.length) {
-      let coarse = false,
-        chatOpen = false;
-      try {
-        coarse = typeof matchMedia === 'function' && !!matchMedia('(pointer: coarse)').matches;
-        chatOpen = typeof document !== 'undefined' && document.activeElement?.id === 'chatIn';
-      } catch {}
       drawLabels(g, labels, {
         W,
         H,
@@ -604,11 +622,13 @@ export class Renderer {
         shakeX: sx,
         shakeY: sy,
         now,
-        rect: safeRect(W, H, coarse, chatOpen),
+        rect,
         measure: (text, px) => this.measureLabel(text, px),
         screen,
       });
     }
+    // BR-HOT: textStyle has no 'heal' entry, so drawLabels skips heal fx; draw their REGEN plate here instead.
+    this.drawHealLabels(g, now, M, screen, rect);
 
     // 12. Reticle, touch stick, minimap.
     if (input && mp && !mp.d) this.drawAim(input, snap, now, M);
@@ -646,6 +666,31 @@ export class Renderer {
     g.lineDashOffset = 0;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.imageSmoothingEnabled = false;
+  }
+
+  // BR-HOT: calm REGEN plate for each live heal fx, capped per frame; zero rise under reduced motion, plate still drawn.
+  drawHealLabels(g, now, M, screen, rect) {
+    if (!g || !Number.isFinite(now) || typeof screen !== 'function') return 0;
+    const fx = this.fx;
+    if (!Array.isArray(fx) || !fx.length) return 0;
+    const motion = !!M?.motion;
+    const style = { kind: 'heal', text: 'REGEN', main: 'REGEN', tags: [], tier: 8, px: 8, fill: FX_TOKENS.heal };
+    const measure = (text, px) => this.measureLabel(text, px);
+    let drawn = 0;
+    for (let i = 0; i < fx.length && drawn < HEAL_LABELS_MAX; i++) {
+      const f = fx[i];
+      if (!f || f.k !== 'heal') continue;
+      if (!Number.isFinite(f.x) || !Number.isFinite(f.y) || !Number.isFinite(f.t0) || !Number.isFinite(f.life) || f.life <= 0) continue;
+      const prog = (now - f.t0) / f.life;
+      if (!(prog >= 0 && prog < 1)) continue;
+      const sp = screen(f.x, f.y);
+      if (!sp || !Number.isFinite(sp[0]) || !Number.isFinite(sp[1])) continue;
+      const rise = motion ? 0 : 14 * (1 - Math.pow(1 - Math.min(1, prog / 0.45), 3));
+      const alpha = prog < 0.6 ? 1 : Math.max(0, 1 - (prog - 0.6) / 0.4);
+      const y = Math.round(sp[1]) - 24 - Math.round(rise);
+      if (labelPlate(g, Math.round(sp[0]), y, style, { alpha, rect, measure })) drawn++;
+    }
+    return drawn;
   }
 
   drawTerrainChunks(g, x0, x1, y0, y1, cx, cy) {
@@ -1396,6 +1441,31 @@ export class Renderer {
       g.stroke();
     }
   }
+}
+
+const ASSIST_DASH = Object.freeze([5, 4]);
+
+// Thin keyed ring around a partner-assisted projectile; static under reduced motion.
+function drawAssistMark(g, b, now, z, motion) {
+  if (!g || !b || !Number.isFinite(b.x) || !Number.isFinite(b.y)) return;
+  const zz = Number.isFinite(z) && z > 0 ? z : 1;
+  const r = Number.isFinite(b.r) && b.r > 0 ? b.r : 8;
+  const t = Number.isFinite(now) ? now : 0;
+  const id = Number.isFinite(b.id) ? b.id : 0;
+  const wave = motion ? 0 : Math.sin(t * 6 + id);
+  g.save();
+  g.beginPath();
+  g.arc(b.x, b.y, r * 1.95 + wave * 1.5, 0, TWO_PI);
+  g.setLineDash(ASSIST_DASH);
+  g.lineDashOffset = motion ? 0 : -t * 18;
+  g.lineCap = 'round';
+  g.strokeStyle = FX_TOKENS.ink;
+  g.lineWidth = 4.5 / zz;
+  g.stroke();
+  g.strokeStyle = FX_TOKENS.level;
+  g.lineWidth = 2 / zz;
+  g.stroke();
+  g.restore();
 }
 
 function emitSparks(renderer, b) {

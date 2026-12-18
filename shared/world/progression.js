@@ -99,6 +99,9 @@ export function WorldProgression(Base) {
         party: [],
         pc: p.pc || [],
         duel: null,
+        hots: [],
+        supT: 0,
+        supCds: [],
         swapCd: 0,
         streak: 0,
         wet: 0,
@@ -360,13 +363,17 @@ export function WorldProgression(Base) {
       const m = {};
       for (const k of MON_KEYS) m[k] = p[k];
       m.fainted = p.hp <= 0;
+      m.hots = Array.isArray(p.hots) ? p.hots.map(h => ({ ...h })) : [];
       return m;
     }
     load(p, m) {
       for (const k of MON_KEYS) p[k] = m[k];
+      p.hots = Array.isArray(m.hots) ? m.hots.map(h => ({ ...h })) : [];
       p.temp = null;
       p.wet = 0;
       p.chain = { id: 0, n: 0, t: 0 };
+      p.supCds = [];
+      p.supT = 0;
       const hp = m.hp;
       p.mh = 0;
       this.recalc(p);
@@ -379,6 +386,7 @@ export function WorldProgression(Base) {
       const cur = this.pack(p);
       this.load(p, m);
       p.party[i] = cur;
+      p.supCds = [];
       p.swapCd = 1.5;
       this.fx.push({ k: 'swap', id: p.id, s: `Go! ${this.spName(p)}!` });
       return true;
@@ -395,7 +403,7 @@ export function WorldProgression(Base) {
       if (k === 'e') return this.gain(p, chunk * o.v * boost);
       if (k === 'x') return this.gain(p, o.v * (I.exp || 1) * (1 + 0.1 * Math.min(p.streak, 10)));
       // Ball orbs now count as minor food; catching no longer consumes balls.
-      if (k === 'poke-ball') return this.gain(p, chunk * 0.5 * (o.v || 1) * boost);
+      if (k === 'poke-ball') return p.bot ? undefined : this.gain(p, chunk * 0.5 * (o.v || 1) * boost);
       if (HELD[k]) {
         if (p.item) {
           const a = p.face + Math.PI;

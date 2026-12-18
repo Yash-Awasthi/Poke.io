@@ -93,6 +93,7 @@ const BEAM =
 export function moveKind(m, n = '') {
   if (PROTECT.test(n)) return 'shield';
   if (WEATHER[n]) return 'weather';
+  if (m.c === 'status' && (m.hl || 0) > 0) return 'heal';
   if (HAZARD.test(n)) return 'zone';
   if (SELF.has(m.tg)) return 'self';
   if (STRIKE.test(n)) return 'strike';
@@ -115,6 +116,7 @@ export function meleeStyle(n) {
 
 export const KIND = {
   self: { label: 'BOOST', range: Infinity },
+  heal: { label: 'HEAL', range: 320 },
   shield: { label: 'GUARD', range: 160 },
   weather: { label: 'WEATHER', range: Infinity },
   zone: { label: 'ZONE', range: 360 },
@@ -141,6 +143,17 @@ export function prep(d) {
 // Catch duel (user_requirement.md item 10 / BR-CATCH): C + attack starts a 1v1 duel; winning it catches the wild Pokémon.
 export const DUEL = Object.freeze({ range: 260, leash: 360, time: 60, aimCone: 0.9 });
 export const DUEL_RULE = 'Catch: hold C + attack a wild Pokémon to start a 1v1 duel; win = catch.';
+
+// Partner assist (user_requirement.md item 11 / BR-ASSIST): benched partners occasionally add an own-type attack when they can supplement the active Pokemon; suppressed during catch duels.
+export const ASSIST = Object.freeze({ tick: 0.5, chance: 0.25, cooldown: 3.0, range: 380, power: 0.5, cap: 0.12, supplement: 1.25 });
+export const ASSIST_RULE = 'Partner assist: benched partners occasionally add an own-type attack when they can supplement the active Pokemon; suppressed during catch duels.';
+
+// Own-party sustain (user_requirement.md item 12 / BR-AOE + BR-HOT): AOE attacks also touch your own bench
+// partners, and healing moves heal over time instead of instantly. HOT entries live on a player or bench
+// snapshot as { mv, t, tickT, heal, by }; movement ticks them.
+export const HOT = Object.freeze({ time: 4.0, tick: 0.5, cap: 0.1, maxStacks: 3 });
+export const OWN_AOE = Object.freeze({ benchScale: 0.15 });
+export const SUSTAIN_RULE = 'AOE attacks also touch your own bench partners; healing moves heal over 4 s.';
 
 // Team mode, the rule set in one place.
 // - Two sides, RED and BLUE. A trainer joins the side with fewer members; a tie goes to RED. Bots and wilds are

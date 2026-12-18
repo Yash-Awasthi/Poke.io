@@ -49,7 +49,7 @@ You cannot start a duel while dead, stunned, asleep or frozen, already in a duel
 ## Removed ball throw
 
 - `C` no longer throws a ball; on its own it does nothing.
-- `throwBall`, `catchChance`, `resolveCatch`, the ball projectile, the 5% HP floor ("Too weak to catch!"), the pending catch queue, the `#ballBtn` / `THROW` button and trainer copy-catch are removed.
+- `throwBall`, `catchChance`, `resolveCatch`, the ball projectile, the 5% HP floor ("Too weak to catch!"), the pending catch queue, the old `#ballBtn` / `THROW` button (replaced by the CATCH button) and trainer copy-catch are removed.
 - Ball rewards are repurposed. A `balls` reward in `shared/world/progression.js` becomes bonus EXP (`lvlChunk(p) * 6`), and a `poke-ball` orb counts as minor food.
 - `public/js/quests.js` no longer offers Poké Balls (`REWARDS` is `exp`, `candy`, `item`); a saved quest that still carries `balls` is switched to bonus EXP.
 
@@ -62,9 +62,9 @@ You cannot start a duel while dead, stunned, asleep or frozen, already in a duel
 
 ## UI and fx
 
-- The duel draws a dashed arena ring around each live pair and a `DUEL Ns` label above it, and posts one start feed line and a `DUEL` status badge. Under reduced motion the ring is static.
-- A successful catch plays one catch fx, and a released duel posts one `duelEnd` feed line.
-- The bag shows the PC count (`PC N`, from snapshot `pc`), and an empty party slot reads "Hold C + attack to catch".
+- The duel draws a dashed arena ring around each live pair and a `DUEL Ns` remaining-time label above it, and shows one start dialog line (`<name> challenges Wild <species> (LvN)!`) and a `DUEL` status badge. Under reduced motion the ring is static.
+- A successful catch plays one catch fx; a released duel shows one `duelEnd` dialog line (timeout, break-off, loss or end).
+- The bag shows the PC count (`PC N`, from snapshot `pc`), and an empty party slot reads `C + attack` with a hover title explaining hold `C` + attack to start a 1v1 duel; win to catch it.
 
 ## Testing and determinism
 

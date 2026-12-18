@@ -186,6 +186,7 @@ export function WorldAi(Base) {
     }
     thinkWild(p) {
       if (p.duel) {
+        if (this.quiet) return;
         const d = this.players.get(p.duel.id);
         if (d && !d.dead) this.fight(p, d, Math.hypot(d.x - p.x, d.y - p.y));
         return;
@@ -349,7 +350,11 @@ export function WorldAi(Base) {
       const ch = this.players.get(L.challenger);
       if (!ch) return;
       if (Math.hypot(L.x - L.home[0], L.y - L.home[1]) > 600) return this.steer(L, L.home[0] - L.x, L.home[1] - L.y);
-      if (ch.duel) return;
+      if (ch.duel) {
+        L.ix = 0;
+        L.iy = 0;
+        return;
+      }
       if (L.party.length && L.hp < L.mh * 0.25 && L.swapCd <= 0) {
         const i = L.party.findIndex(m => !m.fainted);
         if (i >= 0) return this.swapTo(L, i);

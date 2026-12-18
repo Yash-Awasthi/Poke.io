@@ -115,6 +115,7 @@ const KIND_HELP = {
   multi: 'Fires a spread volley',
   beam: 'Instant line that pierces every target',
   melee: 'Dashes forward and strikes up close',
+  heal: 'Heals you or your allies over time',
 };
 const spriteId = form => {
   const p = data.pokemon[form];
@@ -585,6 +586,9 @@ function duelWho(e, players, nameKeys, idKeys) {
   return '';
 }
 
+// BR-HOT heal ticks fire every ~0.5 s and an ally AOE heal can emit several fx at once, so own-heal narration is coalesced.
+const HEAL_SAY_MS = 1500;
+let healFxAt = 0;
 function onFx(e, players) {
   stats.fxEvents = (stats.fxEvents || 0) + 1;
   const mine = e.id === me?.id;
@@ -679,6 +683,24 @@ function onFx(e, players) {
       audio.play('boss');
       say(e.s);
     }
+  } else if (e.k === 'assist') {
+    // Only the local player's own partner assist is narrated and sounded; nearby bots and other players stay quiet.
+    const own = me?.id != null && (mine || e.id === me.id || e.by === me.id || e.owner === me.id);
+    if (own) {
+      say(typeof e.s === 'string' && e.s.trim() ? e.s : 'Partner assist!');
+      audio.play('hit');
+    }
+  } else if (e.k === 'heal') {
+    // BR-HOT: only the local player's own heal fx narrates and plays a cue; 0.5 s ticks are coalesced so the dialog queue cannot flood.
+    const own = me?.id != null && (mine || e.by === me.id || e.owner === me.id);
+    if (own) {
+      const nowMs = performance.now();
+      if (nowMs - healFxAt >= HEAL_SAY_MS) {
+        healFxAt = nowMs;
+        say(typeof e.s === 'string' && e.s.trim() ? e.s : 'Healing over time!');
+        audio.play('lvl');
+      }
+    }
   }
 }
 
@@ -745,6 +767,60 @@ function pcCount(pc) {
   if (typeof pc?.count === 'number') return pc.count;
   return 0;
 }
+// Partner-assist HUD state from me.sup (per bench-partner cooldown in seconds, 0 = ready) and me.party.
+// Missing or malformed sup/party yields no badge; a missing/short cd array reads as ready, so old snapshots and empty parties leave #meStatus unchanged.
+function assistStatus(me) {
+  const sup = me?.sup,
+    party = me?.party;
+  if (!sup || typeof sup !== 'object' || !Array.isArray(party)) return null;
+  let live = false,
+    wait = Infinity;
+  party.forEach((m, i) => {
+    if (!m || typeof m !== 'object' || m.fainted || (Number.isFinite(m.hp) && m.hp <= 0)) return;
+    live = true;
+    const raw = Array.isArray(sup.cd) ? sup.cd[i] : 0,
+      cd = typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? raw : 0;
+    if (cd < wait) wait = cd;
+  });
+  if (!live) return null;
+  if (wait <= 0) return { text: 'ASSIST READY', cls: 'badge amber', title: 'Partner assist ready: a bench partner can add an own-type attack when it supplements yours' };
+  return {
+    text: Number.isFinite(wait) ? `ASSIST CD ${Math.ceil(wait)}s` : 'ASSIST CD',
+    cls: 'badge',
+    title: 'Partner assist cooling down: bench partners occasionally add an own-type attack when they can supplement yours',
+  };
+}
+// BR-HOT healing-over-time HUD state from me.hots ([{ mv, t, heal }]) and bench counts me.party[].ht (or me.ht).
+// Missing or malformed fields yield no badge, so old snapshots leave #meStatus unchanged.
+function hotStatus(me) {
+  let count = 0,
+    maxT = 0,
+    sumHeal = 0;
+  if (Array.isArray(me?.hots)) {
+    for (const h of me.hots) {
+      if (!h || typeof h !== 'object') continue;
+      if (typeof h.t !== 'number' || !Number.isFinite(h.t) || h.t <= 0) continue;
+      count++;
+      if (h.t > maxT) maxT = h.t;
+      if (typeof h.heal === 'number' && Number.isFinite(h.heal) && h.heal > 0) sumHeal += h.heal;
+    }
+  }
+  let partyCount = 0;
+  if (Array.isArray(me?.party)) {
+    for (const m of me.party) {
+      if (m && typeof m === 'object' && typeof m.ht === 'number' && Number.isFinite(m.ht) && m.ht > 0) partyCount += Math.floor(m.ht);
+    }
+  }
+  if (!partyCount && typeof me?.ht === 'number' && Number.isFinite(me.ht) && me.ht > 0) partyCount = Math.floor(me.ht);
+  if (count <= 0 && partyCount <= 0) return null;
+  let own = null;
+  if (count > 0) {
+    const text = Number.isFinite(maxT) ? `REGEN ${Math.ceil(maxT)}s` : 'REGEN';
+    own = { text, title: sumHeal > 0 ? `Healing over time: +${sumHeal} HP per tick, ${text}` : `Healing over time: ${text}` };
+  }
+  const party = partyCount > 0 ? { text: `PARTY REGEN ×${partyCount}`, title: 'Bench partners are regenerating HP over time' } : null;
+  return { key: `${own ? own.text : ''}|${party ? party.text : ''}`, own, party };
+}
 function hud(players, now) {
   if (!me) return;
   if (me.duel?.id) duelMate = me.duel.id;
@@ -763,35 +839,56 @@ function hud(players, now) {
       const fill = $('#hpFill');
       if (fill) fill.className = ratio > 0.5 ? 'ok' : ratio > 0.2 ? 'warn' : 'low';
     });
-    setOnce('st', `${p.s}|${me.temp?.k}|${me.temp?.t}|${me.wx?.t}|${me.wx?.s}|${p.pt}|${me.streak}|${me.duel ? 1 : 0}|${p.dl ? 1 : 0}`, () => {
-      const box = $('#meStatus');
-      if (!box) return;
-      box.textContent = '';
-      if (me.duel || p.dl) {
-        const b = el('span', 'badge', 'DUEL');
-        b.title = '1v1 catch duel: defeat your opponent to catch it';
-        box.append(b, ' ');
-      }
-      if (p.s && STATUS_UI[p.s]) {
-        const u = statusUi(p.s);
-        const b = el('span', 'badge', u.label);
-        b.style.setProperty('--pk-type-bg', u.bg);
-        b.style.setProperty('--pk-type-fg', u.fg);
-        box.append(b, ' ');
-      }
-      if (me.wx) {
-        const code = TYPE_UI[me.wx.t] ? typeUi(me.wx.t).code : String(me.wx.t).slice(0, 3).toUpperCase();
-        const b = el('span', 'badge', `${code}${me.wx.s ? ' ' + me.wx.s + 's' : ''}`);
-        if (TYPE_UI[me.wx.t]) paintType(b, me.wx.t);
-        box.append(b, ' ');
-      }
-      if (me.streak >= 2) {
-        const b = el('span', 'badge amber', `STREAK ×${me.streak} +${Math.min(me.streak, 10) * 10}% EXP`);
-        box.append(b, ' ');
-      }
-      if (me.temp) box.append(`${me.temp.k === 'mega' ? 'MEGA' : 'DMAX'} ${me.temp.t}s `);
-      if (p.pt) box.append('SAFE');
-    });
+    const duel = me.duel || p.dl;
+    const assist = duel ? null : assistStatus(me);
+    const hot = hotStatus(me);
+    setOnce(
+      'st',
+      `${p.s}|${me.temp?.k}|${me.temp?.t}|${me.wx?.t}|${me.wx?.s}|${p.pt}|${me.streak}|${me.duel ? 1 : 0}|${p.dl ? 1 : 0}|${assist ? `${assist.cls}:${assist.text}` : ''}${hot ? '|' + hot.key : ''}`,
+      () => {
+        const box = $('#meStatus');
+        if (!box) return;
+        box.textContent = '';
+        if (duel) {
+          const b = el('span', 'badge', 'DUEL');
+          b.title = '1v1 catch duel: defeat your opponent to catch it';
+          box.append(b, ' ');
+        } else if (assist) {
+          const b = el('span', assist.cls, assist.text);
+          b.title = assist.title;
+          box.append(b, ' ');
+        }
+        if (hot?.own) {
+          const b = el('span', 'badge regen', hot.own.text);
+          b.title = hot.own.title;
+          box.append(b, ' ');
+        }
+        if (hot?.party) {
+          const b = el('span', 'badge regen', hot.party.text);
+          b.title = hot.party.title;
+          box.append(b, ' ');
+        }
+        if (p.s && STATUS_UI[p.s]) {
+          const u = statusUi(p.s);
+          const b = el('span', 'badge', u.label);
+          b.style.setProperty('--pk-type-bg', u.bg);
+          b.style.setProperty('--pk-type-fg', u.fg);
+          box.append(b, ' ');
+        }
+        if (me.wx) {
+          const code = TYPE_UI[me.wx.t] ? typeUi(me.wx.t).code : String(me.wx.t).slice(0, 3).toUpperCase();
+          const b = el('span', 'badge', `${code}${me.wx.s ? ' ' + me.wx.s + 's' : ''}`);
+          if (TYPE_UI[me.wx.t]) paintType(b, me.wx.t);
+          box.append(b, ' ');
+        }
+        if (me.streak >= 2) {
+          const b = el('span', 'badge amber', `STREAK ×${me.streak} +${Math.min(me.streak, 10) * 10}% EXP`);
+          box.append(b, ' ');
+        }
+        if (me.temp) box.append(`${me.temp.k === 'mega' ? 'MEGA' : 'DMAX'} ${me.temp.t}s `);
+        if (p.pt) box.append('SAFE');
+      },
+    );
     setOnce('ab', `${p.f}|${me.ab}`, () => {
       const a = data.abilities[me.ab];
       setText('#meAb', `${a?.n || me.ab}${ABIL[me.ab] ? '' : ' (no effect yet)'}`);
@@ -850,9 +947,9 @@ function hud(players, now) {
       b.classList.toggle('empty', !m);
       if (m && TYPE_UI[m.t]) paintType(b, m.t);
       else clearType(b);
-      b.append(el('span', 'k', `${i + 1}`), m ? m.n : '—', el('span', 'ty', m ? `${KIND[m.k].label} · ${m.t}${m.p ? ' ' + m.p : ''}` : ''), el('div', 'cd'));
+      b.append(el('span', 'k', `${i + 1}`), m ? m.n : '—', el('span', 'ty', m ? `${KIND[m.k]?.label || String(m.k || '').toUpperCase()} · ${m.t}${m.p ? ' ' + m.p : ''}` : ''), el('div', 'cd'));
       b.title = m
-        ? `${m.n}: ${KIND_HELP[m.k]}. ${m.c} ${m.t}, power ${m.p || '-'}, PP ${m.pp}${m.ail !== 'none' ? `, may cause ${m.ail}` : ''}${m.mh[1] > 1 ? `, hits ${m.mh[0]}-${m.mh[1]}x` : ''}`
+        ? `${m.n}: ${KIND_HELP[m.k] || 'Move'}. ${m.c} ${m.t}, power ${m.p || '-'}, PP ${m.pp}${m.ail !== 'none' ? `, may cause ${m.ail}` : ''}${m.mh[1] > 1 ? `, hits ${m.mh[0]}-${m.mh[1]}x` : ''}`
         : '';
     });
     const cd = b.querySelector('.cd');
