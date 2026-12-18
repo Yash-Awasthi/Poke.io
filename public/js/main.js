@@ -17,6 +17,7 @@ import { moveRows } from './movelist.js';
 import { regionRows } from './worldmap.js';
 import { stampRows, composeShot } from './share.js';
 import { joinLink, copyText } from './join.js';
+import { prefersReducedMotion } from './feedback.js';
 
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => {
@@ -52,7 +53,16 @@ const store = {
 const data = prep(await (await fetch('/data/game.json')).json());
 const profile = new Profile(data);
 const quests = new Quests(profile);
-const settings = { music: 1, sfx: 1, particles: 'high', shake: true, names: true, quiet: false, ...JSON.parse(store.get('settings') || '{}') };
+const settings = {
+  music: 1,
+  sfx: 1,
+  particles: 'high',
+  shake: true,
+  names: true,
+  quiet: false,
+  motion: prefersReducedMotion(typeof matchMedia === 'function' ? matchMedia : null),
+  ...JSON.parse(store.get('settings') || '{}'),
+};
 const STAT_NAMES = ['HP', 'Atk', 'Def', 'SpA', 'SpD', 'Spe'];
 const KIND_HELP = {
   self: 'Buffs or heals yourself',
@@ -1078,6 +1088,7 @@ function toggleSettings(open = $('#settings').hidden) {
   $('#setSfx').value = settings.sfx;
   $('#setParticles').value = settings.particles;
   $('#setShake').checked = settings.shake;
+  $('#setMotion').checked = !!settings.motion;
   $('#setNames').checked = settings.names;
   $('#setQuiet').checked = !!settings.quiet;
 }
@@ -1095,6 +1106,10 @@ $('#setParticles').onchange = e => {
 };
 $('#setShake').onchange = e => {
   settings.shake = e.target.checked;
+  applySettings();
+};
+$('#setMotion').onchange = e => {
+  settings.motion = e.target.checked;
   applySettings();
 };
 $('#setNames').onchange = e => {
