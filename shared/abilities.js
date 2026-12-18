@@ -206,5 +206,6 @@ export const ABIL = {
 // Prefer an ability the game implements, so every Pokémon's specialty actually does something.
 export function pickAbility(list = []) {
   const ok = list.filter(([n]) => ABIL[n]);
-  return (ok.find(a => !a[1]) || ok[0] || list.find(a => !a[1]) || list[0] || [''])[0];
+  const PICK_FIRST = { 'arena-trap': 1, 'rain-dish': 1, 'ice-body': 1, 'dry-skin': 1, unaware: 1 };
+  return (ok.find(([n, h]) => !h && PICK_FIRST[n]) || ok.find(a => !a[1]) || ok[0] || list.find(a => !a[1]) || list[0] || [''])[0];
 }

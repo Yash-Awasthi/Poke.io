@@ -106,6 +106,8 @@ On phones, drag anywhere to move and tap the move buttons. Aiming is automatic.
 - **Healing over time**: the 16 healing moves (Recover, Life Dew, Heal Pulse and others) no longer heal instantly; each cast queues a heal-over-time that ticks every 0.5 s for 4 s and heals the bench too.
 - **Own-party AOE**: damaging burst and quake moves also hit your own benched partners for typed collateral at 15% scale; a partner reduced to 0 HP faints until it recovers.
 - See [`docs/SUSTAIN.md`](docs/SUSTAIN.md) for the healing-over-time and own-party AOE rules.
+- **Terrain reactions**: Electric moves conduct on water (1.25x damage and wet on a water tile, then arc to up to 2 nearby targets at half power); Fire moves leave a burning patch on grass, Route, Forest and Volcano (8% max HP per 0.5 s plus burn, no knockout credit); Ice moves freeze water and Snowfield into a patch that slows non-Ice types to 0.5x speed.
+- See [`docs/ENVIRONMENT.md`](docs/ENVIRONMENT.md) for the terrain reaction rules.
 
 ## World and progression
 

@@ -57,7 +57,7 @@ export function WorldSnapshot(Base) {
         ball: b.ball || 0,
         sup: b.sup ? 1 : 0,
       }));
-      const z = this.zones.map(q => ({ id: q.id, x: q.x, y: q.y, r: q.r, t: q.ty, mv: q.mv }));
+      const z = this.zones.map(q => ({ id: q.id, x: q.x, y: q.y, r: q.r, t: q.ty, mv: q.mv, env: q.env || null }));
       const zn = this.zone;
       const br = zn && {
         x: Math.round(zn.x),

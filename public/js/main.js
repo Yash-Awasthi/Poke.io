@@ -618,8 +618,9 @@ function duelWho(e, players, nameKeys, idKeys) {
 const HEAL_SAY_MS = 1500;
 let healFxAt = 0;
 // BR-SIGNATURE: own signature-move casts can arrive in bursts (multi-hit or AOE), so the sting and dialog line are coalesced like BR-HOT.
-const SIG_SAY_MS = 1200;
-let sigFxAt = 0;
+// The gate is at least the 2200 ms dialog cadence, so even a fast signature move (cooldown ~1.7 s) cannot grow the dialog queue.
+const SIG_SAY_MS = 2400;
+let sigFxAt = -Infinity;
 function onFx(e, players) {
   stats.fxEvents = (stats.fxEvents || 0) + 1;
   const mine = e.id === me?.id;
@@ -863,6 +864,33 @@ function hotStatus(me) {
   const party = partyCount > 0 ? { text: `PARTY REGEN ×${partyCount}`, title: 'Bench partners are regenerating HP over time' } : null;
   return { key: `${own ? own.text : ''}|${party ? party.text : ''}`, own, party };
 }
+// BR-ENVCOMBAT: env-zone badges for the local player standing inside a snapshot zone carrying env (z.env from shared/world/snapshot.js).
+// Titles stay rules-light: only the Ice slow in shared/world/movement.js is verified; fire/water/grass wording makes no numeric claims.
+const ENV_ZONES = Object.freeze({
+  ice: { label: 'ICE FIELD', type: 'ice', title: 'Frozen water: non-Ice types move slower inside' },
+  fire: { label: 'EMBER FIELD', type: 'fire', title: 'Burning grass: Fire moves set this ground alight' },
+  water: { label: 'WATER', type: 'water', title: 'Water: Electric moves spread through it' },
+  grass: { label: 'GRASS', type: 'grass', title: 'Grass: Fire moves can burn it' },
+});
+// BR-ENVCOMBAT: nearest containing env zone (smallest r - dist, first in array order on ties); malformed zones and non-finite coords are skipped.
+function envZoneAt(zones, x, y) {
+  if (!Array.isArray(zones) || typeof x !== 'number' || typeof y !== 'number' || !Number.isFinite(x) || !Number.isFinite(y)) return null;
+  let best = null,
+    bestGap = Infinity;
+  for (const zn of zones) {
+    if (!zn || typeof zn !== 'object') continue;
+    if (typeof zn.env !== 'string' || !zn.env || !Object.prototype.hasOwnProperty.call(ENV_ZONES, zn.env)) continue;
+    if (typeof zn.x !== 'number' || typeof zn.y !== 'number' || typeof zn.r !== 'number' || !Number.isFinite(zn.x) || !Number.isFinite(zn.y) || !Number.isFinite(zn.r) || zn.r <= 0) continue;
+    const dist = Math.hypot(x - zn.x, y - zn.y);
+    if (!Number.isFinite(dist) || dist > zn.r) continue;
+    const gap = zn.r - dist;
+    if (gap < bestGap) {
+      bestGap = gap;
+      best = { kind: zn.env, label: ENV_ZONES[zn.env].label, type: ENV_ZONES[zn.env].type, title: ENV_ZONES[zn.env].title };
+    }
+  }
+  return best;
+}
 function hud(players, now) {
   if (!me) return;
   if (me.duel?.id) duelMate = me.duel.id;
@@ -884,9 +912,10 @@ function hud(players, now) {
     const duel = me.duel || p.dl;
     const assist = duel ? null : assistStatus(me);
     const hot = hotStatus(me);
+    const env = envZoneAt(snap?.z, p.x, p.y); // BR-ENVCOMBAT: only appends to the key when inside a known env zone, so env-free snapshots keep the old key
     setOnce(
       'st',
-      `${p.s}|${me.temp?.k}|${me.temp?.t}|${me.wx?.t}|${me.wx?.s}|${p.pt}|${me.streak}|${me.duel ? 1 : 0}|${p.dl ? 1 : 0}|${assist ? `${assist.cls}:${assist.text}` : ''}${hot ? '|' + hot.key : ''}`,
+      `${p.s}|${me.temp?.k}|${me.temp?.t}|${me.wx?.t}|${me.wx?.s}|${p.pt}|${me.streak}|${me.duel ? 1 : 0}|${p.dl ? 1 : 0}|${assist ? `${assist.cls}:${assist.text}` : ''}${hot ? '|' + hot.key : ''}${env ? '|' + env.kind : ''}`,
       () => {
         const box = $('#meStatus');
         if (!box) return;
@@ -925,6 +954,13 @@ function hud(players, now) {
         }
         if (me.streak >= 2) {
           const b = el('span', 'badge amber', `STREAK ×${me.streak} +${Math.min(me.streak, 10) * 10}% EXP`);
+          box.append(b, ' ');
+        }
+        if (env) {
+          // BR-ENVCOMBAT: token-painted env badge; text label carries the state, title repeats the rule wording
+          const b = el('span', 'badge env', env.label);
+          b.title = env.title;
+          paintType(b, env.type);
           box.append(b, ' ');
         }
         if (me.temp) box.append(`${me.temp.k === 'mega' ? 'MEGA' : 'DMAX'} ${me.temp.t}s `);

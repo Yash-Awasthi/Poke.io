@@ -14,6 +14,7 @@ import {
   SOLID,
   STAT_KEY,
   STREAK_TITLES,
+  T,
   WEATHER,
   WORLD,
   angDiff,
@@ -25,6 +26,7 @@ import {
 } from './util.js';
 import { HOT, OWN_AOE, SIGNATURE, sameTeam } from '../rules.js';
 import { signatureMoveId } from '../signatures.js';
+import { ENV, terrainReaction } from '../terrainCombat.js';
 
 // Single-target ally heals pick the most-injured living own-side member; party heals touch the whole own side.
 const HEAL_ONE = new Set(['heal-pulse', 'floral-healing', 'purify']);
@@ -212,6 +214,11 @@ export function WorldCombat(Base) {
     moveType(a, m) {
       return m.t === 'normal' && a.A.ate ? a.A.ate : m.t;
     }
+    // BR-ENVCOMBAT: pure terrain reaction lookup for the tile under (x, y). Reads only; never draws RNG.
+    envReaction(type, x, y, damaging = true) {
+      const b = BIOMES[this.biomeAt(x, y)];
+      return terrainReaction({ tile: this.tile(x, y), biome: b?.n, type, damaging });
+    }
     // BR-SIGNATURE: resolves the signature move id for a player's current species line. Pure read, no RNG.
     signatureMove(p) {
       if (!p) return null;
@@ -250,12 +257,20 @@ export function WorldCombat(Base) {
       const ax = Math.cos(p.aim),
         ay = Math.sin(p.aim),
         type = this.moveType(p, m);
+      // BR-ENVCOMBAT: status moves never react with the terrain; damaging moves read the caster's tile once, no RNG.
+      const damaging = m.c !== 'status';
+      const react = damaging ? this.envReaction(type, p.x, p.y, true) : null;
       const f = { k: kind, mv: name, t: type, id: p.id, x: Math.round(p.x), y: Math.round(p.y), a: +p.aim.toFixed(2), r: Math.round(p.r) };
       if (sg) f.sg = 1;
+      // First synchronous hit of this cast (map order) and any synchronously hit entity standing in water.
+      let primary = null,
+        wetHit = null;
       const hitIn = (cx, cy, rad, o) => {
         const locked = !!p.duel;
         for (const q of this.players.values()) {
           if (q === p || q.dead || !this.duelOkay(p, q) || Math.hypot(q.x - cx, q.y - cy) >= rad + q.r) continue;
+          if (!primary) primary = q;
+          if (this.tile(q.x, q.y) === T.WATER) wetHit = q;
           this.hit(p, q, m, o);
           if (locked && !p.duel) break; // the duel ended on this hit: later bystanders must not be swept in
         }
@@ -319,6 +334,8 @@ export function WorldCombat(Base) {
             dy = q.y - p.y,
             along = dx * ax + dy * ay;
           if (along > 0 && along < L + q.r && Math.abs(dx * ay - dy * ax) < w + q.r) {
+            if (!primary) primary = q;
+            if (this.tile(q.x, q.y) === T.WATER) wetHit = q;
             this.hit(p, q, m);
             if (beamLocked && !p.duel) break;
           }
@@ -339,6 +356,58 @@ export function WorldCombat(Base) {
         for (let i = 0; i < n; i++) this.shoot(p, name, type, p.aim + (i - (n - 1) / 2) * 0.13, 0.75, 0.15);
       } else {
         this.shoot(p, name, type, p.aim, 1, 0.35);
+      }
+      // BR-ENVCOMBAT: deterministic water conduction. Triggers when the caster's tile reacts with water ('conduct')
+      // or a synchronously hit target stands in water. Selection uses no RNG so ordering is seed-independent.
+      if (damaging && type === 'electric' && (react?.kind === 'conduct' || wetHit)) {
+        this.fx.push({ k: 'txt', id: p.id, s: 'The water conducts!' });
+        const px = primary ? primary.x : p.x,
+          py = primary ? primary.y : p.y;
+        const chain = [...this.players.values()]
+          .map(q => ({ q, d: Math.hypot(q.x - px, q.y - py) }))
+          .filter(e => e.q !== p && e.q !== primary && !e.q.dead && this.duelOkay(p, e.q) && e.d <= ENV.conduct.radius)
+          .sort((x, y) => x.d - y.d || (x.q.id > y.q.id ? 1 : x.q.id < y.q.id ? -1 : 0))
+          .slice(0, ENV.conduct.maxTargets);
+        for (const { q } of chain) {
+          // Earlier chain hits can KO, winDuel or remove entities, so re-validate against the live world before each hit.
+          if (q.dead || this.players.get(q.id) !== q || !this.duelOkay(p, q)) continue;
+          this.hit(p, q, m, { pw: (m.p || 40) * ENV.conduct.scale, cap: 0.12, conduct: 1 });
+        }
+      }
+      // BR-ENVCOMBAT: Fire on grass/Volcano leaves a burning patch; Ice on water/Snowfield leaves a slowing patch.
+      // Both spawn at the cast point, consume the existing zone budget and use deterministic ids; no RNG.
+      if (react?.kind === 'firePatch' && !this.overBudget('zone')) {
+        this.zones.push({
+          id: this.pid++,
+          x: Math.round(p.x),
+          y: Math.round(p.y),
+          r: react.radius,
+          t: react.time,
+          tick: 0,
+          o: p.id,
+          mv: name,
+          ty: type,
+          env: 'fire',
+          envTick: react.tick,
+          envScale: react.scale,
+        });
+        this.fx.push({ k: 'txt', id: p.id, s: 'The grass catches fire!' });
+      } else if (react?.kind === 'icePatch' && !this.overBudget('zone')) {
+        this.zones.push({
+          id: this.pid++,
+          x: Math.round(p.x),
+          y: Math.round(p.y),
+          r: react.radius,
+          t: react.time,
+          tick: 0,
+          o: p.id,
+          mv: name,
+          ty: type,
+          env: 'ice',
+          envTick: react.tick ?? 0.5,
+          envScale: react.slow,
+        });
+        this.fx.push({ k: 'txt', id: p.id, s: 'The water freezes over!' });
       }
       this.fx.push(f);
     }
@@ -416,9 +485,20 @@ export function WorldCombat(Base) {
         z.t -= dt;
         if ((z.tick -= dt) <= 0) {
           z.tick = 0.5;
-          const a = this.players.get(z.o),
+          const a = this.players.get(z.o) || null,
             m = this.d.moves[z.mv];
-          if (a && !a.dead) {
+          if (z.env === 'fire') {
+            // BR-ENVCOMBAT: a fire patch burns everything inside except its owner, with no killer credit.
+            // Duelists are ignored; the null source blocks credit in damage(); no RNG.
+            const scale = Number.isFinite(z.envScale) ? z.envScale : 0;
+            if (scale > 0) {
+              for (const q of [...this.players.values()]) {
+                if (q.dead || q.id === z.o || !this.duelOkay(a, q) || Math.hypot(q.x - z.x, q.y - z.y) > z.r + q.r * 0.5) continue;
+                if (!q.status) this.applyStatus(q, 'burn', null);
+                this.damage(q, (q.mh || 0) * scale, null);
+              }
+            }
+          } else if (z.env !== 'ice' && a && !a.dead) {
             const locked = !!a.duel;
             for (const q of this.players.values()) {
               if (q === a || q.dead || !this.duelOkay(a, q) || Math.hypot(q.x - z.x, q.y - z.y) > z.r + q.r * 0.5) continue;
@@ -598,6 +678,8 @@ export function WorldCombat(Base) {
       if (m.c !== 'status' || o.pw) {
         const phys = m.c === 'physical',
           wasWet = q.wet > 0;
+        // BR-ENVCOMBAT: an Electric hit on a target standing in water is boosted unless it is a chain hit (o.conduct).
+        const conduct = type === 'electric' && !o.conduct && this.tile(q.x, q.y) === T.WATER;
         // Unaware (BR-SIGNATURE slice): attacker Unaware ignores the target's defensive stages; defender Unaware (already Mold-Breaker-suppressed in qA) ignores the attacker's offensive stages.
         const ai = phys ? 0 : 2,
           di = phys ? 1 : 3;
@@ -621,7 +703,8 @@ export function WorldCombat(Base) {
           (a.temp?.k === 'gmax' ? 1.3 : 1) *
           this.powMul(a, m, type, { ...o, q }, eff) *
           this.takeMul(q, a, type, eff, o) *
-          this.combo(a, q, type);
+          this.combo(a, q, type) *
+          (conduct ? ENV.conduct.bonus : 1);
         // Per-hit cap keeps big level gaps from one-shotting: every fight lasts at least three hits.
         let dmg = eff === 0 ? 0 : Math.min(calcDamage(a.lvl, o.pw || m.p || 50, atk, def, mul), Math.ceil(q.mh * (o.cap || 0.35)));
         if (dmg >= q.hp && q.hp >= q.mh) {
@@ -648,6 +731,11 @@ export function WorldCombat(Base) {
           q.ky += Math.sin(ang) * kb;
         }
         if (type === 'water' && dmg > 0) q.wet = 4;
+        if (conduct && dmg > 0) {
+          q.wet = ENV.conduct.wet;
+          // combo() already announced 'Conducted!' when the target was wet before this hit; don't repeat it.
+          if (!(wasWet && type === 'electric')) this.fx.push({ k: 'txt', id: q.id, s: 'Conducted!' });
+        }
         if (q.boss && !a.wild) (q.raid ??= {})[a.id] = (q.raid[a.id] || 0) + dmg;
         if (q.wild && q.duel && a.duel && String(q.duel.id) === String(a.id) && String(a.duel.id) === String(q.id)) {
           q.hp -= dmg;
