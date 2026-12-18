@@ -29,6 +29,14 @@ All loop state lives in `.loop/` at the repo root. It is git-ignored; it is not 
 | `.loop/pause`                      | Sentinel. If present, a tick exits without changing anything.                                                         |
 | `.loop/swarm/<iteration>/<slice>/` | Per-lead notes for a swarmed iteration: `SKILLS.md` and `REPORT.md`.                                                  |
 
+## Operator mode: swarm-first feature cycles (active)
+
+The tick prompt in `.loop/tick-prompt.txt` carries the live operator override and supersedes the plain defaults below. Summary:
+
+- Task selection skips docs-only/verification rows and goes straight to the frontier tracks: T1 Visual, T2 Game feel/audio, T3 Mechanics/content, T7 Reference-repo absorption (R1-R8), then any open `plan.md` row that needs real code. Existing doc rows are ticked only as bookkeeping inside a real code commit.
+- Every feature cycle is two swarm ticks. **Design tick**: when the feature has no spec under `docs/loop/designs/`, all ten leads run a `/swarm-it` investigation fan-out and the director commits `docs/loop/designs/<feature>.md` (file-level plan, acceptance checks, visual/perf targets) via PR. **Build tick**: all ten leads implement the spec by file ownership with leaves for tests, headless/browser QA, accessibility, performance and docs evidence, then the director runs full gates and lands the PR.
+- The old "small fixes direct" rule is suspended for frontier work: fan out with all ten leads, do not leave a key idle when it can add quality, and never trade correctness or verification for token savings.
+
 ## 1. Investigate
 
 1. If `.loop/pause` exists: stop immediately, do **not** re-arm the chain, no edits, no commit, no lock write.
