@@ -143,9 +143,9 @@ malformed input is dropped and counted before it touches the world.
 
 ### M2.1 A CI that catches the next LAN bug
 
-- [ ] Workflow: `npm ci`, `npm test` on Node current LTS across Linux and Windows (the LAN path matters on Windows). `[P]`
+- [x] Workflow: `npm ci`, `npm test` on Node current LTS across Linux and Windows (the LAN path matters on Windows). `[P]`
   - verified-here (local): the workflow steps run green here — `npm ci` → `found 0 vulnerabilities`, `npm audit --audit-level=high` → 0, `node --check server.mjs shared/sim.js public/js/main.js` → ok, `FUZZ_MS=10000 npm test` → 33 tests, 33 pass, 0 fail. File: `.github/workflows/ci.yml`, matrix `ubuntu-latest`/`windows-latest` × node `22.x`/`24.x`, `cache: npm`, `FUZZ_MS=10000`.
-  - needs-verify: the workflow has not run on GitHub from this machine (no push made here); its first green run is on the next push to `origin/master`.
+  - verified-here: `gh run view 50269682958 --json conclusion,event,jobs` (PR #12, pull_request) → conclusion success, all four jobs success: `test (ubuntu-latest, node 20.x)`, `test (ubuntu-latest, node 24.x)`, `test (windows-latest, node 20.x)`, `test (windows-latest, node 24.x)`; `gh run view 50269892804 --json conclusion,event,jobs` (push to master) → success, same four jobs success. `.github/workflows/ci.yml` matrix is `20.x`/`24.x` on `ubuntu-latest`/`windows-latest` and runs `npm ci`, `npm audit --audit-level=high`, `npm run lint:syntax`, `npm run format:check`, `npm run typecheck`, and `npm test` with `FUZZ_MS=10000`. The workflow now runs and passes on GitHub from both pull requests and master pushes.
 - [x] Fixture-based boot smoke: a tiny committed `data/game.fixture.json` so CI never needs PokeAPI. `[P]`
   - verified-here: `mv data/game.json data/game.json.bak && npm test` → 33 tests, 33 pass, 0 fail — i.e. the whole suite (boot + sockets + simulation) runs from `test/fixtures/game.fixture.json` (68.8 KB, 70 pokemon, 33 species, 157 moves) with no fetched data and no network. `deviation:` the fixture is committed at `test/fixtures/game.fixture.json`, not `data/game.fixture.json`, because `data/` is git-ignored wholesale (same deviation recorded in M1.5).
 - [x] `npm audit` with high/critical blocking; `ws` pinned and updated on a cadence. `[P]`
