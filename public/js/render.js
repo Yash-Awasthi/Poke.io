@@ -3,6 +3,7 @@ import { TREES, GRID } from '/shared/map.js';
 import { TYPE_COLORS } from '/shared/rules.js';
 import { setupCanvas } from '/js/canvas.js';
 import { Interp } from './interp.js';
+import { prefersReducedMotion, hitFlash, shakeAllowed, damageLabel } from './feedback.js';
 
 const FONT = '"Press Start 2P", monospace';
 const STATUS = {
@@ -497,7 +498,7 @@ export class Renderer {
     this.trails = new Map();
     this.cam = { x: 0, y: 0, z: 1 };
     this.shake = 0;
-    this.opts = { particles: 'high', shake: true, names: true };
+    this.opts = { particles: 'high', shake: true, names: true, motion: prefersReducedMotion(typeof matchMedia === 'function' ? matchMedia : null) };
     this.night = document.createElement('canvas');
     this.drops = Array.from({ length: 160 }, () => ({ x: Math.random(), y: Math.random(), s: 0.6 + Math.random() * 0.8 }));
     this.last = performance.now() / 1000;
@@ -648,9 +649,9 @@ export class Renderer {
     if (f.k === 'dmg') {
       this.hurt.set(f.id, now);
       if (f.v > 0) this.emit(f.x, f.y + 10, f.e > 1 || f.c ? 14 : 7, ['#fff', '#f8f8a0', '#f8a040'], { spd: 220, life: 0.35, size: 3 });
-      if (f.id === meId && f.v > 0) this.shake = Math.max(this.shake, Math.min(12, 3 + (f.v / (mp?.mh || 50)) * 30));
+      if (f.id === meId && f.v > 0 && shakeAllowed(this.opts)) this.shake = Math.max(this.shake, Math.min(12, 3 + (f.v / (mp?.mh || 50)) * 30));
     } else if (f.k === 'quake' || f.k === 'boom') {
-      if (nearMe) this.shake = Math.max(this.shake, f.k === 'quake' ? 10 : 7);
+      if (nearMe && shakeAllowed(this.opts)) this.shake = Math.max(this.shake, f.k === 'quake' ? 10 : 7);
       this.emit(f.x, f.y, 26, [col, LIGHT[f.t] || '#fff', '#806040'], { spd: 260, life: 0.6, size: 5, grav: 300 });
     } else if (f.k === 'beam') {
       const ex = f.x + Math.cos(f.a) * f.l,
@@ -701,7 +702,7 @@ export class Renderer {
       this.cam.z += (z - this.cam.z) * 0.05;
     }
     if (!mp) this.follow = null;
-    this.shake = this.opts.shake ? this.shake * Math.max(0, 1 - dt * 8) : 0;
+    this.shake = shakeAllowed(this.opts) ? this.shake * Math.max(0, 1 - dt * 8) : 0;
     const sx = (Math.random() - 0.5) * this.shake,
       sy = (Math.random() - 0.5) * this.shake;
     const { x: cx, y: cy, z } = this.cam;
@@ -1278,7 +1279,7 @@ export class Renderer {
       }
     }
     const hk = now - (this.hurt.get(p.id) ?? -9);
-    if (hk < 0.2) {
+    if (!this.opts.motion && hk < 0.2) {
       ox += (Math.random() - 0.5) * 6;
       oy += (Math.random() - 0.5) * 4;
     }
@@ -1324,7 +1325,7 @@ export class Renderer {
       g.scale((back ? !faceRight : faceRight) ? -sxk : sxk, syk);
       if (p.pt) g.globalAlpha = 0.45 + Math.sin(now * 20) * 0.25;
       if (p.rl) g.globalAlpha = 0.65;
-      if (p.fl || hk < 0.08) g.filter = 'brightness(3)';
+      if (hitFlash({ motion: this.opts.motion, fl: p.fl, hurtAge: hk })) g.filter = 'brightness(3)';
       g.drawImage(img, bx.x, bx.y, bx.w, bx.h, -w / 2, -h, w, h);
       g.restore();
     } else {
@@ -1633,23 +1634,7 @@ export class Renderer {
       } else {
         const fs = (f.k === 'dmg' ? (f.e > 1 || f.c || f.cb >= 3 ? 14 : 10) : f.k === 'catch' || f.k === 'raid' ? 14 : 9) / z;
         const txt =
-          f.k === 'dmg'
-            ? f.e === 0
-              ? 'No effect'
-              : `${f.v}${f.e > 1 ? '!' : ''}${f.c ? ' CRIT' : ''}${f.cb >= 3 ? ` x${f.cb}` : ''}`
-            : f.k === 'lvl'
-              ? 'Lv UP!'
-              : f.k === 'stat'
-                ? f.up
-                  ? '▲'
-                  : '▼'
-                : f.k === 'catch'
-                  ? 'Gotcha!'
-                  : f.k === 'raid'
-                    ? 'RAID CLEAR!'
-                    : f.k === 'free'
-                      ? ''
-                      : f.s;
+          f.k === 'dmg' ? damageLabel(f) : f.k === 'lvl' ? 'Lv UP!' : f.k === 'stat' ? (f.up ? '▲' : '▼') : f.k === 'catch' ? 'Gotcha!' : f.k === 'raid' ? 'RAID CLEAR!' : f.k === 'free' ? '' : f.s;
         if (!txt) continue;
         g.fillStyle = f.k === 'dmg' ? (f.e > 1 ? '#f86030' : f.e < 1 ? '#c8c8c8' : '#fff') : f.k === 'lvl' ? '#f8e030' : f.k === 'stat' ? (f.up ? '#f86040' : '#6090f8') : '#fff';
         g.font = `${fs}px ${FONT}`;

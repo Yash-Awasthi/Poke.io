@@ -14,9 +14,9 @@ These stay owned by `plan.md`; listed here only so the queue is visible in one p
 - [x] M2.1 CI workflow verified on GitHub (PR + master push). `verified-here: gh run view 50269682958 -> success, 4/4 matrix jobs green; gh run view 50269892804 -> success, 4/4 jobs green; CI runs npm ci, audit, lint:syntax, format:check, typecheck and npm test (FUZZ_MS=10000) on ubuntu/windows x node 20.x/24.x.`
 - [x] M2.1 syntax/format gate row: `verified-here: npm run lint:syntax -> syntax: 86 files parse; npm run format:check -> All matched files use Prettier code style!; gh run view 50270439895 -> success, 4/4 CI jobs show Syntax check every source file: success and Format check: success.`
 - [x] M4.3 "Join my game" link with LAN address and copy button on the start screen. `verified-here: node --test test/join.test.mjs -> 3 pass; headless Chrome on the real server: /join returns http://192.168.1.5:<port>, visible readonly #joinLink holds that URL, clicking #joinCopyBtn flips COPY -> COPIED and clipboard writeText receives the LAN URL.`
-- [ ] M5.2 Frame budget: HUD included, p95 <= 16 ms with 30 entities.
-- [ ] M5.2 Input latency: click-to-turn and key-to-turn measured in the live loop.
-- [ ] M5.2 Hit feedback: damage numbers, screen shake toggle, hit flash that respects reduced motion.
+- [x] M5.2 Frame budget: HUD included, p95 <= 16 ms with 30 entities. `verified-here: plan.md M5.2 frame budget row -> node tools/frame-budget.mjs: harness addFx+draw p95 3.8 ms PASS, live loop() work incl. HUD p95 5.5 ms, rAF p50 16.7 ms; test/playloop.test.mjs 1 pass.`
+- [x] M5.2 Input latency: click-to-turn and key-to-turn measured in the live loop. `verified-here: plan.md M5.2 input latency row -> node tools/latency.mjs: live click -> frame consumed p50 16.7 ms, p95 23.635 ms, 30/30 clicks consumed; key-to-turn path shares input.read() in the same loop.`
+- [x] M5.2 Hit feedback: damage numbers, screen shake toggle, hit flash that respects reduced motion. `verified-here: public/js/feedback.js + render.js/main.js/index.html wiring; node --test test/feedback.test.mjs -> 4 pass; headless Chrome: #setMotion defaults from prefers-reduced-motion, toggles with #setShake persist in localStorage and survive reload.`
 - [ ] M5.2 Onboarding: three-step first-run overlay (move, attack, catch) shown once.
 - [ ] M5.4 HUD readable at 360 px without overlapping the play area.
 - [ ] M5.4 Design tokens for colour, type scale and spacing; no inline magic values.

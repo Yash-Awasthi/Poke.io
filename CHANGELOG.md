@@ -12,6 +12,10 @@ data manifest.
 
 - The game loop no longer stops after its first in-game frame: HUD cooldown bars use dedicated nodes and all HUD writes tolerate a missing element.
 
+### Added
+
+- Reduced motion option: defaults from the system preference, persists per player, and turns off screen shake, hurt wobble and the white hit flash while damage numbers stay readable.
+
 ## 1.0.0 - 2026-11-26
 
 Data manifest: `0c6f255bbf51e46a7ab5d1c907ae9954c6319ebfa3cb7c36b74de6164df29a02`
