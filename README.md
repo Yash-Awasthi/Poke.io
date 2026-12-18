@@ -90,6 +90,7 @@ On phones, drag anywhere to move and tap the move buttons. Aiming is automatic.
   - Shield
   - Weather aura
   - Self-buff
+  - Healing over time
 - **Movesets**: every Pokémon knows only moves that match its current form's type; dual types can mix both. An 18-type tutor fills gaps in each species' learnset with moves of that type, and evolution and temporary forms re-check the set against the new form's type.
 - **Stats**:
   - Every level gives 1 upgrade point (15 ranks per stat, +4% each).
@@ -102,6 +103,9 @@ On phones, drag anywhere to move and tap the move buttons. Aiming is automatic.
 - **Cooldowns** scale with power and PP: Tackle is about 1 s, Hyper Beam about 3.5 s.
 - **Spawns**: bots and wild Pokémon start from stage-1 species. They match a human's level (±3) and evolution stage, and 1 in 25 is one stage up or down, never more.
 - **Fairness**: a single hit deals at most 35% of max HP. You get 3 s of spawn protection, and bots ignore much weaker trainers unless provoked.
+- **Healing over time**: the 16 healing moves (Recover, Life Dew, Heal Pulse and others) no longer heal instantly; each cast queues a heal-over-time that ticks every 0.5 s for 4 s and heals the bench too.
+- **Own-party AOE**: damaging burst and quake moves also hit your own benched partners for typed collateral at 15% scale; a partner reduced to 0 HP faints until it recovers.
+- See [`docs/SUSTAIN.md`](docs/SUSTAIN.md) for the healing-over-time and own-party AOE rules.
 
 ## World and progression
 

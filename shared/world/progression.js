@@ -99,6 +99,7 @@ export function WorldProgression(Base) {
         party: [],
         pc: p.pc || [],
         duel: null,
+        hots: [],
         supT: 0,
         supCds: [],
         swapCd: 0,
@@ -362,10 +363,12 @@ export function WorldProgression(Base) {
       const m = {};
       for (const k of MON_KEYS) m[k] = p[k];
       m.fainted = p.hp <= 0;
+      m.hots = Array.isArray(p.hots) ? p.hots.map(h => ({ ...h })) : [];
       return m;
     }
     load(p, m) {
       for (const k of MON_KEYS) p[k] = m[k];
+      p.hots = Array.isArray(m.hots) ? m.hots.map(h => ({ ...h })) : [];
       p.temp = null;
       p.wet = 0;
       p.chain = { id: 0, n: 0, t: 0 };

@@ -23,7 +23,11 @@ import {
   stageMul,
   typeMul,
 } from './util.js';
-import { sameTeam } from '../rules.js';
+import { HOT, OWN_AOE, sameTeam } from '../rules.js';
+
+// Single-target ally heals pick the most-injured living own-side member; party heals touch the whole own side.
+const HEAL_ONE = new Set(['heal-pulse', 'floral-healing', 'purify']);
+const HEAL_ALL = new Set(['life-dew', 'jungle-healing']);
 
 /** @param {new (...args: any[]) => any} Base */
 export function WorldCombat(Base) {
@@ -167,6 +171,43 @@ export function WorldCombat(Base) {
       }
       if (best) p.aim = Math.atan2(best.y - p.y, best.x - p.x);
     }
+    // ---- Own-party sustain (BR-AOE + BR-HOT, user_requirement.md item 12) ----
+    // Living own side: the active Pokemon (first) plus every non-fainted bench partner that still has HP.
+    ownSide(p) {
+      return [p, ...(p?.party || []).filter(m => m && !m.fainted && (m.hp ?? m.mh) > 0)];
+    }
+    // Queue a heal-over-time on a player or bench mon snapshot. Never heals instantly; the same move refreshes its entry.
+    applyHot(target, mvName, hl, by = null) {
+      if (!target || !(hl > 0) || !(target.mh > 0)) return null;
+      const hots = (target.hots ||= []);
+      const ticks = Math.max(1, Math.round(HOT.time / HOT.tick));
+      const heal = Math.min((target.mh * hl) / 100 / ticks, target.mh * HOT.cap);
+      const entry = { mv: mvName, t: HOT.time, tickT: HOT.tick, heal, by: by?.id ?? null };
+      const idx = hots.findIndex(h => h && h.mv === mvName);
+      if (idx >= 0) hots.splice(idx, 1);
+      hots.push(entry);
+      while (hots.length > HOT.maxStacks) hots.shift();
+      return entry;
+    }
+    // BR-AOE: a damaging AOE/quake also hits the caster's own living bench for typed, capped collateral. Silent, no credit.
+    benchBlast(p, type) {
+      if (p.duel || this.quiet) return;
+      for (const m of p.party || []) {
+        if (!m || m.fainted) continue;
+        const hp = m.hp ?? m.mh;
+        if (!(hp > 0)) continue;
+        const pk = this.d.pokemon[m.form || this.formFor(m.sp, m.rf)];
+        const eff = typeMul(this.d.types, type, pk?.t || []);
+        if (eff <= 0) continue;
+        const scale = eff >= 2 ? 1.5 : eff <= 0.5 ? 0.5 : 1;
+        const dmg = Math.ceil(m.mh * OWN_AOE.benchScale * scale);
+        m.hp = Math.max(0, hp - dmg);
+        if (m.hp <= 0) {
+          m.hp = 0;
+          m.fainted = true;
+        }
+      }
+    }
     moveType(a, m) {
       return m.t === 'normal' && a.A.ate ? a.A.ate : m.t;
     }
@@ -202,7 +243,24 @@ export function WorldCombat(Base) {
       };
       if (kind === 'self') {
         this.effects(p, p, m);
-        if (m.hl > 0) p.hp = Math.min(p.mh, p.hp + (p.mh * m.hl) / 100);
+      } else if (kind === 'heal') {
+        // BR-HOT: healing moves never restore HP instantly; they queue a heal-over-time on their target(s).
+        let targets;
+        if (HEAL_ALL.has(name) || m.tg === 'user-and-allies' || m.tg === 'all-allies') targets = this.ownSide(p);
+        else if (HEAL_ONE.has(name) || m.tg === 'ally' || m.tg === 'selected-pokemon') {
+          let best = p,
+            bs = Infinity;
+          for (const t of this.ownSide(p)) {
+            const r = t.hp / Math.max(1, t.mh);
+            if (r < bs) {
+              bs = r;
+              best = t;
+            }
+          }
+          targets = [best];
+        } else targets = [p];
+        for (const t of targets) this.applyHot(t, name, m.hl, p);
+        f.s = 'Healing over time';
       } else if (kind === 'shield') {
         p.shield = 1.2;
       } else if (kind === 'weather') {
@@ -219,7 +277,9 @@ export function WorldCombat(Base) {
         hitIn(cx, cy, rad, { contact: 1 });
       } else if (kind === 'aoe' || kind === 'quake') {
         f.r = Math.round(130 + p.r * 1.5);
+        const duelLocked = !!p.duel;
         hitIn(p.x, p.y, f.r);
+        if (m.c !== 'status' && !duelLocked) this.benchBlast(p, type);
       } else if (kind === 'beam') {
         const len = 400 + p.r,
           w = (12 + p.r * 0.3 + (m.p || 40) / 12) * (p.A.bigShot ? 1.3 : 1);
