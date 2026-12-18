@@ -333,7 +333,7 @@ export function WorldCore(Base = class {}) {
     // Hidden sites: discovery, rewards and hazards run off pure hashes of the world seed, never the main RNG stream.
     stepSites(p) {
       // Only human trainers discover sites; wilds, NPCs and bots never trigger discovery rewards or hazards.
-      if (!p || p.dead || p.wild || p.npc || p.bot) return;
+      if (!p || p.dead || p.wild || p.npc || p.bot || this.over || this.mode === 'br') return;
       if (!Array.isArray(this.sites) || !this.sites.length) return;
       if (!Array.isArray(p.disc)) p.disc = [];
       // Spawn protection or a duel pauses discovery: the site waits at full strength until the trainer is exposed again.
@@ -362,7 +362,8 @@ export function WorldCore(Base = class {}) {
         const y = clamp(s.y + Math.sin(a) * d, TILE * 3, WORLD - TILE * 3);
         if (!fallback) fallback = [x, y];
         const t = this.tile(x, y);
-        if (!this.solid(null, x, y) && t !== T.LAVA) return [x, y];
+        // Water counts as open ground so underwater grotto caches land in the water around their site.
+        if (!SOLID.has(t) && t !== T.LAVA) return [x, y];
       }
       return fallback || [s.x, s.y];
     }
@@ -421,10 +422,12 @@ export function WorldCore(Base = class {}) {
         p.wet = 4;
         const a = p.x === s.x && p.y === s.y ? (((hash32(this.seed, 'rw', s.id, 9) >>> 0) % 360) * Math.PI) / 180 : Math.atan2(p.y - s.y, p.x - s.x);
         // Push in strides, stopping at the last open tile so the current never shoves a trainer into walls or lava.
+        // Water is allowed: underwater grottoes mostly sit on water tiles, and a swimmer can be pushed across them.
         for (const step of [push, push * 0.5, push * 0.25]) {
           const nx = clamp(p.x + Math.cos(a) * step, TILE * 3, WORLD - TILE * 3);
           const ny = clamp(p.y + Math.sin(a) * step, TILE * 3, WORLD - TILE * 3);
-          if (this.solid(null, nx, ny) || this.tile(nx, ny) === T.LAVA) break;
+          const t = this.tile(nx, ny);
+          if (SOLID.has(t) || t === T.LAVA) break;
           p.x = nx;
           p.y = ny;
         }

@@ -55,7 +55,7 @@ function fitFor(type, s) {
  * `map` must expose: tile(tx, ty), biome(tx, ty), regionAt(tx, ty), regionCenter(regionIndex).
  * Worlds always have 25 regions on the 5x5 grid; when a helper is missing, placement falls back to that grid.
  * @param {number} seed
- * @param {{ tile: (tx: number, ty: number) => number, biome?: (tx: number, ty: number) => number, regionAt?: (tx: number, ty: number) => number, regionCenter?: (i: number) => [number, number], regions?: Array<any>, isSolid?: (tx: number, ty: number) => boolean }} map
+ * @param {{ tile?: (tx: number, ty: number) => number, biome?: (tx: number, ty: number) => number, biomeAt?: (tx: number, ty: number) => number, regionAt?: (tx: number, ty: number) => number, regionOf?: (tx: number, ty: number) => number, regionCenter?: (i: number) => Array<number>, regions?: Array<any>, isSolid?: (tx: number, ty: number) => boolean }} map
  * @returns {Array<{ id: number, type: string, n: string, x: number, y: number, tile: number, biome: number, region: number, radius: number, reward: string, hazard: string, d: string }>}
  */
 export function buildSites(seed, map) {
@@ -173,10 +173,10 @@ export function buildSites(seed, map) {
       // Type follows terrain: water -> underwater, cave/rock/hills/volcano -> cave, sand -> island, else ruin.
       let type;
       if (tile === 3) type = 'underwater';
-      else if (tile === 4) type = 'island';
+      else if (biome === 6 || biome === 4) type = 'ruin';
+      else if (tile === 4 || biome === 7 || biome === 11) type = 'island';
       else if (tile === 9 || tile === 8 || tile === 13 || biome === 5 || biome === 8 || biome === 2) type = 'cave';
-      else if (biome === 6 || biome === 1 || biome === 10 || biome === 9) type = 'ruin';
-      else if (biome === 7 || biome === 11 || biome === 4) type = 'island';
+      else if (biome === 1 || biome === 10 || biome === 9) type = 'ruin';
       else type = 'ruin';
       const spec = SITE_TYPES[type];
       sites.push(Object.freeze({ id, type, n: spec.n, x: Math.round(x), y: Math.round(y), tile, biome, region, radius: DISCOVER_RADIUS, reward: spec.reward, hazard: spec.hazard, d: spec.d }));

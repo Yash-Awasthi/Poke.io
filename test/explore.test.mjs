@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { World, T } from '../shared/sim.js';
+import { SOLID } from '../shared/map.js';
 import { SITE_TYPES, SITE_COUNT_PER_REGION, DISCOVER_RADIUS, buildSites, hash32 } from '../shared/sites.js';
 
 const FULL = new URL('../data/game.json', import.meta.url);
@@ -68,7 +69,7 @@ test('world builds sites from its seed; every site sits on a non-solid tile and 
   assert.deepEqual(w.sites, buildSites(w.seed, w.world));
   for (const s of w.sites) {
     const t = w.tile(s.x, s.y);
-    assert.ok(t !== T.TREE && t !== T.SNOWTREE && t !== T.LAVA, `site ${s.id} sits on traversable ground`);
+    assert.ok(!SOLID.has(t) && t !== T.LAVA, `site ${s.id} sits on open ground`);
   }
   const snap = w.snapshot();
   assert.equal(snap.sites.length, 50);
@@ -174,7 +175,7 @@ test('a site pays out once, only to human trainers, and never while protected', 
   assert.deepEqual(p.disc, disc0, 'no second discovery');
   assert.equal(w.fx.filter(f => f.k === 'disc').length, 0, 'no second discovery fx');
   assert.ok(nearOrbs(w, s, 110).length <= orb0 + 0, 'no extra site reward orbs on revisit');
-  assert.ok(p.hp <= hp1, 'no second rockfall hit');
+  assert.ok(p.hp >= hp1 - 1, 'no second rockfall hit');
 
   // A protected explorer waits: discovery (and its hazard) only fires once the shield drops.
   const q = w.addPlayer('shielded', 'squirtle', { lvl: 20 });
