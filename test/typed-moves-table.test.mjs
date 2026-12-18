@@ -1,4 +1,4 @@
-// Type-matched movesets (BR-TYPEMOVES): the static per-type tutor table and the pure lookup helpers.
+// Type-matched movesets (BR-TYPEMOVES, BR-EARLYDEPTH): the static per-type tutor table and the pure lookup helpers.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -87,6 +87,10 @@ const BANNED_ZMOVE_IDS = new Set([
 ]);
 const MAX_ID_PATTERN = /^(?:max|gmax)-/;
 const KEBAB_ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const EARLY_LEVEL = 5;
+const EARLY_POWER_CAP = 80;
+const isDamaging = move => move.c !== 'status' && typeof move.p === 'number' && move.p > 0;
+const isEarlyDamaging = move => isDamaging(move) && move.p <= EARLY_POWER_CAP;
 
 test('TYPE_NAMES lists the 18 canonical types and TYPE_TUTOR holds a well-formed entry list for each', () => {
   assert.deepEqual(TYPE_NAMES, CANONICAL_TYPES);
@@ -121,17 +125,36 @@ test('each type ladder is sorted by level, has no duplicate move ids and caps at
   }
 });
 
-test('every type has a level-1 entry and at least four entries by level 50, with at least 72 entries overall', () => {
+test('BR-EARLYDEPTH: every type has a level-1 entry, at least four entries by level 50 and at least four entries by level 5, with 127 entries overall (seven per type, normal eight)', () => {
   let total = 0;
   for (const type of CANONICAL_TYPES) {
     const list = TYPE_TUTOR[type];
     total += list.length;
+    assert.ok(list.length >= 7, `${type} has at least 7 tutor entries (got ${list.length})`);
     const atOne = list.filter(([level]) => level <= 1);
     const byFifty = list.filter(([level]) => level <= 50);
+    const byFive = list.filter(([level]) => level <= EARLY_LEVEL);
     assert.ok(atOne.length >= 1, `${type} has an entry at level 1`);
     assert.ok(byFifty.length >= 4, `${type} has at least 4 entries at level <= 50 (got ${byFifty.length})`);
+    assert.ok(byFive.length >= 4, `${type} has at least 4 entries at level <= ${EARLY_LEVEL} (got ${byFive.length})`);
   }
-  assert.ok(total >= 72, `table has at least 4 * 18 = 72 entries (got ${total})`);
+  assert.equal(total, 127, `BR-EARLYDEPTH table has 127 entries overall (got ${total})`);
+});
+
+test('BR-EARLYDEPTH: existing anchor rows and levels are preserved', () => {
+  const anchors = [
+    ['normal', 8, 'growl'],
+    ['fire', 1, 'ember'],
+    ['fire', 4, 'fire-spin'],
+    ['water', 20, 'surf'],
+    ['water', 32, 'hydro-pump'],
+  ];
+  for (const [type, level, moveId] of anchors) {
+    assert.ok(
+      TYPE_TUTOR[type].some(([rowLevel, rowId]) => rowLevel === level && rowId === moveId),
+      `${type} keeps anchor row [${level}, '${moveId}']`,
+    );
+  }
 });
 
 test('tutor move ids are lowercase kebab-case and exclude Z-Move, Max Move and G-Max ids', () => {
@@ -162,59 +185,82 @@ test('shared/typedMoves.js is a static browser-safe module with no DOM, Node or 
   }
 });
 
-test('every tutor move present in the dataset has the matching type, with a damaging level-1 entry where available', { skip: !hasAnyData && 'game data and fixture absent' }, () => {
-  const data = loadData();
-  const moves = data.moves ?? {};
-  let presentCount = 0;
-  const missing = [];
-  for (const type of CANONICAL_TYPES) {
-    for (const [, moveId] of TYPE_TUTOR[type]) {
-      const move = hasOwn(moves, moveId) ? moves[moveId] : undefined;
-      if (!move) {
-        missing.push(moveId);
-        continue;
+test(
+  'BR-EARLYDEPTH: every tutor move present in the dataset has the matching type, with damaging early and level-1 entries where available',
+  { skip: !hasAnyData && 'game data and fixture absent' },
+  () => {
+    const data = loadData();
+    const moves = data.moves ?? {};
+    let presentCount = 0;
+    const missing = [];
+    for (const type of CANONICAL_TYPES) {
+      for (const [, moveId] of TYPE_TUTOR[type]) {
+        const move = hasOwn(moves, moveId) ? moves[moveId] : undefined;
+        if (!move) {
+          missing.push(moveId);
+          continue;
+        }
+        presentCount++;
+        assert.equal(move.t, type, `${type} tutor move ${moveId} has data type ${move.t}`);
       }
-      presentCount++;
-      assert.equal(move.t, type, `${type} tutor move ${moveId} has data type ${move.t}`);
     }
-  }
-  assert.ok(presentCount >= 40, `expected at least 40 table moves present in the dataset, got ${presentCount}`);
-  for (const type of CANONICAL_TYPES) {
-    const atOne = TYPE_TUTOR[type].filter(([level]) => level <= 1);
-    const presentAtOne = atOne.map(([, moveId]) => (hasOwn(moves, moveId) ? moves[moveId] : undefined)).filter(Boolean);
-    // Tolerate datasets that lack a level-1 move for this type; only assert when the ladder's level-1 entries are all present.
-    if (atOne.length === 0 || presentAtOne.length < atOne.length) continue;
-    assert.ok(
-      presentAtOne.some(move => typeof move.p === 'number' && move.p > 0),
-      `${type} has level-1 table entries present in the dataset but none is damaging`,
-    );
-  }
-  if (hasFullData) assert.equal(missing.length, 0, `full data is missing table ids: ${missing.join(', ')}`);
-});
+    assert.ok(presentCount >= 40, `expected at least 40 table moves present in the dataset, got ${presentCount}`);
+    for (const type of CANONICAL_TYPES) {
+      const atOne = TYPE_TUTOR[type].filter(([level]) => level <= 1);
+      const presentAtOne = atOne.map(([, moveId]) => (hasOwn(moves, moveId) ? moves[moveId] : undefined)).filter(Boolean);
+      // Tolerate datasets that lack a level-1 move for this type; only assert when the ladder's level-1 entries are all present.
+      if (atOne.length === 0 || presentAtOne.length < atOne.length) continue;
+      assert.ok(presentAtOne.some(isDamaging), `${type} has level-1 table entries present in the dataset but none is damaging`);
+    }
+    for (const type of CANONICAL_TYPES) {
+      const early = TYPE_TUTOR[type].filter(([level]) => level <= EARLY_LEVEL);
+      const presentEarly = early.map(([, moveId]) => (hasOwn(moves, moveId) ? moves[moveId] : undefined));
+      // Fixture datasets may omit some early ids; only assert the BR-EARLYDEPTH early-damaging count when every one is present.
+      if (presentEarly.some(move => !move)) continue;
+      const earlyDamaging = presentEarly.filter(isEarlyDamaging);
+      assert.ok(
+        earlyDamaging.length >= 4,
+        `${type} has ${early.length} level<=${EARLY_LEVEL} tutor entries present in the dataset, but only ${earlyDamaging.length} are damaging with power <= ${EARLY_POWER_CAP}`,
+      );
+    }
+    if (hasFullData) assert.equal(missing.length, 0, `full data is missing table ids: ${missing.join(', ')}`);
+  },
+);
 
-test('real data: every tutor id exists with the right type and every type has a damaging level-1 move and four moves by level 50', { skip: !hasFullData && 'data/game.json absent' }, () => {
-  const data = loadData();
-  assert.deepEqual(Object.keys(TYPE_TUTOR).sort(), Object.keys(data.types).sort());
-  assert.deepEqual([...CANONICAL_TYPES].sort(), Object.keys(data.types).sort());
-  for (const type of CANONICAL_TYPES) {
-    assert.ok(hasOwn(data.types, type), `data.types has key ${type}`);
-    const damagingOfType = Object.entries(data.moves).filter(([, move]) => move.t === type && typeof move.p === 'number' && move.p > 0);
-    assert.ok(damagingOfType.length > 0, `data.moves has a damaging ${type} move`);
-    let lvl1Damaging = 0;
-    let byFifty = 0;
-    for (const [level, moveId] of TYPE_TUTOR[type]) {
-      assert.ok(hasOwn(data.moves, moveId), `${type} tutor move ${moveId} exists in data.moves`);
-      const move = data.moves[moveId];
-      assert.equal(move.t, type, `${type} tutor move ${moveId} has data type ${move.t}`);
-      assert.ok(Number.isInteger(level) && level >= 1 && level <= 100, `${type} ${moveId} level ${level} is a real level in range`);
-      const damaging = typeof move.p === 'number' && move.p > 0;
-      if (level <= 1 && damaging) lvl1Damaging++;
-      if (level <= 50) byFifty++;
+test(
+  'BR-EARLYDEPTH real data: every tutor id exists with the right type and every type has a damaging level-1 move, four moves by level 50 and four damaging early moves by level 5 with power <= 80',
+  { skip: !hasFullData && 'data/game.json absent' },
+  () => {
+    const data = loadData();
+    assert.deepEqual(Object.keys(TYPE_TUTOR).sort(), Object.keys(data.types).sort());
+    assert.deepEqual([...CANONICAL_TYPES].sort(), Object.keys(data.types).sort());
+    for (const type of CANONICAL_TYPES) {
+      assert.ok(hasOwn(data.types, type), `data.types has key ${type}`);
+      const damagingOfType = Object.entries(data.moves).filter(([, move]) => move.t === type && typeof move.p === 'number' && move.p > 0);
+      assert.ok(damagingOfType.length > 0, `data.moves has a damaging ${type} move`);
+      let lvl1Damaging = 0;
+      let byFifty = 0;
+      let earlyDamaging = 0;
+      for (const [level, moveId] of TYPE_TUTOR[type]) {
+        assert.ok(hasOwn(data.moves, moveId), `${type} tutor move ${moveId} exists in data.moves`);
+        const move = data.moves[moveId];
+        assert.equal(move.t, type, `${type} tutor move ${moveId} has data type ${move.t}`);
+        assert.ok(Number.isInteger(level) && level >= 1 && level <= 100, `${type} ${moveId} level ${level} is a real level in range`);
+        const damaging = isDamaging(move);
+        if (level <= 1 && damaging) lvl1Damaging++;
+        if (level <= 50) byFifty++;
+        if (level <= EARLY_LEVEL) {
+          assert.ok(damaging, `${type} early tutor move ${moveId} (level ${level}) must be damaging with numeric power`);
+          assert.ok(move.p <= EARLY_POWER_CAP, `${type} early tutor move ${moveId} (level ${level}) power ${move.p} exceeds ${EARLY_POWER_CAP}`);
+          earlyDamaging++;
+        }
+      }
+      assert.ok(lvl1Damaging >= 1, `${type} has a damaging tutor move at level 1 (got ${lvl1Damaging})`);
+      assert.ok(byFifty >= 4, `${type} has at least 4 own-type tutor moves by level 50 (got ${byFifty})`);
+      assert.ok(earlyDamaging >= 4, `${type} has at least 4 damaging own-type tutor moves at level <= ${EARLY_LEVEL} with power <= ${EARLY_POWER_CAP} (got ${earlyDamaging})`);
     }
-    assert.ok(lvl1Damaging >= 1, `${type} has a damaging tutor move at level 1 (got ${lvl1Damaging})`);
-    assert.ok(byFifty >= 4, `${type} has at least 4 own-type tutor moves by level 50 (got ${byFifty})`);
-  }
-});
+  },
+);
 
 test('isOwnType matches single and dual types, is case-sensitive and rejects non-arrays and empty inputs', () => {
   assert.equal(isOwnType(['fire'], 'fire'), true);

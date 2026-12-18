@@ -91,7 +91,7 @@ On phones, drag anywhere to move and tap the move buttons. Aiming is automatic.
   - Weather aura
   - Self-buff
   - Healing over time
-- **Movesets**: every Pokémon knows only moves that match its current form's type; dual types can mix both. An 18-type tutor fills gaps in each species' learnset with moves of that type, and evolution and temporary forms re-check the set against the new form's type.
+- **Movesets**: every Pokémon knows only moves that match its current form's type; dual types can mix both. An 18-type tutor teaches four or more damaging own-type moves by level 5 (power 80 or less), plus further moves up to level 40, so every Pokémon starts with a full four-move set. Evolution and temporary forms re-check the set against the new form's type.
 - **Stats**:
   - Every level gives 1 upgrade point (15 ranks per stat, +4% each).
   - Each spawn rolls random IVs and one of the 25 natures.
