@@ -1,4 +1,4 @@
-// WorldProgression: progression methods, mixed into World by sim.js.
+﻿// WorldProgression: progression methods, mixed into World by sim.js.
 import { isOwnType, tutorAtLevel, tutorEntries } from '../typedMoves.js';
 import { ABIL, BALLS_MAX, HELD, HELD_NAMES, MON_KEYS, SPAWN_PROT, UPGRADE_MAX, UPGRADE_STEP, WEATHER, bodySize, calcStat, clamp, cooldown, natureMul, pickAbility } from './util.js';
 
@@ -6,7 +6,7 @@ const LEARNSET_SRC = 0,
   TUTOR_SRC = 1;
 
 /**
- * Own-type candidates for a Pokémon: its learnset entries up to `lvl` (or any level when `all` is set) plus
+ * Own-type candidates for a PokÃ©mon: its learnset entries up to `lvl` (or any level when `all` is set) plus
  * the typed tutor ladder. Keeps the lowest level per move id (learnset beats tutor on a tie), then sorts by
  * level, source and original index so every set built from the pool is deterministic.
  * @param {any} moves
@@ -122,7 +122,7 @@ export function WorldProgression(Base) {
       p.hx = p.x;
       p.hy = p.y;
     }
-    // How useful a move is for this Pokémon in real-time play: damage per second shaped by STAB, its attacking stat and quirks.
+    // How useful a move is for this PokÃ©mon in real-time play: damage per second shaped by STAB, its attacking stat and quirks.
     moveScore(pk, mv) {
       const m = this.d.moves[mv];
       if (!m) return 0;
@@ -272,7 +272,7 @@ export function WorldProgression(Base) {
       if (opts) p.opts = opts;
       this.reset(p, sp);
     }
-    // Party: the active Pokémon lives on the player object; benched ones are plain snapshots of MON_KEYS.
+    // Party: the active PokÃ©mon lives on the player object; benched ones are plain snapshots of MON_KEYS.
     pack(p) {
       if (p.temp) {
         const t = p.temp;
@@ -428,7 +428,7 @@ export function WorldProgression(Base) {
       }
       for (const [, mv] of tutorAtLevel(pk.t, lvl)) add(mv);
       // Same-level chains (e.g. stockpile then swallow at L20) may swap the same slot twice; remember the
-      // slot's original move so the learn fx names what the Pokémon actually forgot, not the interim move.
+      // slot's original move so the learn fx names what the PokÃ©mon actually forgot, not the interim move.
       const startLen = p.moves.length;
       const replaced = new Map();
       for (const mv of cands) {
@@ -436,6 +436,7 @@ export function WorldProgression(Base) {
         if (p.moves.length < 4) {
           if (this.setScore(pk, [...p.moves, mv]) > this.setScore(pk, p.moves)) {
             p.moves.push(mv);
+            if (Array.isArray(p.cd)) p.cd[p.moves.length - 1] = 0;
             if (p.temp) (p.temp.learned ||= []).push(mv);
             this.learned(p, mv, null);
           }
