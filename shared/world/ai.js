@@ -1,6 +1,22 @@
 // WorldAi: ai methods, mixed into World by sim.js.
 import { BOT_TIERS } from '../rules.js';
+import { TRAITS } from '../personality.js';
 import { BIOMES, BOSS_EVERY, HELD_NAMES, KIND, NEAR, REGIONS, T, TILE, clamp, typeMul } from './util.js';
+
+const BOT_FOE_RANGE = 480;
+const BOSS_AGGRO_RANGE = 380;
+// Individual trait id for a creature, or null when absent/unknown. Prototype-safe, never throws, no RNG.
+const TRAIT_LIST = /** @type {readonly string[]} */ (TRAITS);
+function traitOf(p) {
+  const t = p?.tr;
+  return typeof t === 'string' && TRAIT_LIST.includes(t) ? t : null;
+}
+// Per-trait notice radius multiplier: aggressive spots foes sooner, calm later.
+function noticeMul(trait) {
+  if (trait === 'aggressive') return 1.15;
+  if (trait === 'calm') return 0.75;
+  return 1;
+}
 
 /** @param {new (...args: any[]) => any} Base */
 export function WorldAi(Base) {
@@ -143,11 +159,16 @@ export function WorldAi(Base) {
       if (p.npc) return this.thinkLeader(p);
       if (p.duel && !p.wild && !p.npc) return;
       if (p.wander > 0) return;
+      const trait = traitOf(p);
       const moved = Math.hypot(p.x - (p.lx ?? 0), p.y - (p.ly ?? 0));
       p.lx = p.x;
       p.ly = p.y;
       if (moved < 3 && (p.ix || p.iy) && !p.wild) {
-        this.steer(p, this.rand() - 0.5, this.rand() - 0.5);
+        const rx = this.rand() - 0.5,
+          ry = this.rand() - 0.5;
+        const orb = trait === 'curious' ? this.nearOrb(p, 400, this.zone) : null;
+        if (orb) this.steer(p, orb.x - p.x, orb.y - p.y);
+        else this.steer(p, rx, ry);
         p.wander = 1;
         return;
       }
@@ -155,20 +176,31 @@ export function WorldAi(Base) {
       const z = this.zone;
       if (z && Math.hypot(p.x - z.x, p.y - z.y) > z.r * 0.85) return this.steer(p, z.x - p.x, z.y - p.y);
 
+      const reach = BOT_FOE_RANGE * noticeMul(trait);
       let foe = null,
-        fd = 480;
+        fd = reach,
+        fr = Infinity;
       for (const q of this.players.values()) {
         if (q === p || q.dead || q.prot > 0 || q.duel) continue;
         const provoked = p.lastHit === q.id || q.aggro === p.id;
         // Bots leave much weaker trainers alone unless provoked, so fresh spawns get room to grow.
         if (!provoked && (q.lvl < p.lvl - 8 || (q.wild && q.lvl > p.lvl + 3))) continue;
         const d = Math.hypot(q.x - p.x, q.y - p.y);
-        if (d < fd) {
+        if (d >= reach) continue;
+        if (trait === 'aggressive') {
+          const r = q.mh > 0 ? q.hp / q.mh : 1;
+          if (r < fr || (r === fr && d < fd)) {
+            foe = q;
+            fd = d;
+            fr = r;
+          }
+        } else if (d < fd) {
           foe = q;
           fd = d;
         }
       }
       const hpR = p.hp / p.mh;
+      if (foe && trait === 'timid' && hpR < 0.35) return this.flee(p, foe);
       if (foe && hpR < 0.3 && foe.lvl >= p.lvl - 5) return this.steer(p, p.x - foe.x, p.y - foe.y);
       if (foe && (foe.lvl <= p.lvl + 4 || p.lastHit === foe.id)) return this.fight(p, foe, fd);
       let best = null,
@@ -191,25 +223,53 @@ export function WorldAi(Base) {
         if (d && !d.dead) this.fight(p, d, Math.hypot(d.x - p.x, d.y - p.y));
         return;
       }
+      const trait = traitOf(p);
       const f = p.aggro && this.players.get(p.aggro);
       const foe = f && !f.dead && !(f.duel && f.duel.id !== p.id) ? f : null;
       // In quiet mode a wild only fights back: it never picks a trainer as a target on its own.
-      if (foe && p.aggroT > 0 && !(this.quiet && !foe.wild)) return this.fight(p, foe, Math.hypot(foe.x - p.x, foe.y - p.y));
+      if (foe && p.aggroT > 0 && !(this.quiet && !foe.wild)) {
+        if (trait === 'timid' && p.hp < p.mh * 0.35) return this.flee(p, foe);
+        return this.fight(p, foe, Math.hypot(foe.x - p.x, foe.y - p.y));
+      }
       p.aggro = 0;
       if (p.boss && !this.quiet) {
+        const reach = BOSS_AGGRO_RANGE * noticeMul(trait);
+        let pick = null,
+          pd = reach,
+          pr = Infinity;
         for (const q of this.players.values()) {
-          if (!q.wild && !q.dead && q.prot <= 0 && !q.duel && Math.hypot(q.x - p.x, q.y - p.y) < 380) {
-            p.aggro = q.id;
-            p.aggroT = 8;
-            return;
+          if (q.wild || q.dead || q.prot > 0 || q.duel) continue;
+          const d = Math.hypot(q.x - p.x, q.y - p.y);
+          if (d >= reach) continue;
+          if (trait === 'aggressive') {
+            const r = q.mh > 0 ? q.hp / q.mh : 1;
+            if (r < pr || (r === pr && d < pd)) {
+              pick = q;
+              pd = d;
+              pr = r;
+            }
+          } else if (d < pd) {
+            pick = q;
+            pd = d;
           }
+        }
+        if (pick) {
+          p.aggro = pick.id;
+          p.aggroT = 8;
+          return;
         }
       }
       if (Math.hypot(p.x - p.hx, p.y - p.hy) > 220) return this.steer(p, p.hx - p.x, p.hy - p.y);
       if (this.rand() < 0.15) {
         if (this.rand() < 0.4) {
           p.ix = p.iy = 0;
-        } else this.steer(p, this.rand() - 0.5, this.rand() - 0.5);
+        } else {
+          const rx = this.rand() - 0.5,
+            ry = this.rand() - 0.5; // same two draws as the random wander; discarded when a curious wild heads for an orb
+          const orb = trait === 'curious' && !p.aggro ? this.nearOrb(p, 400) : null;
+          if (orb) this.steer(p, orb.x - p.x, orb.y - p.y);
+          else this.steer(p, rx, ry);
+        }
       }
     }
     fight(p, f, d) {
@@ -237,6 +297,31 @@ export function WorldAi(Base) {
       const melee = p.moves.some(mv => this.d.moves[mv].p && this.d.moves[mv].k === 'melee');
       if (melee || d > 320) this.steer(p, f.x - p.x, f.y - p.y);
       else this.steer(p, -(f.y - p.y) + (d < 200 ? p.x - f.x : 0), f.x - p.x);
+    }
+    // Trait movement: run directly away from the foe; a full overlap backs up along the facing. No RNG.
+    flee(p, foe) {
+      let dx = p.x - foe.x,
+        dy = p.y - foe.y;
+      if (dx * dx + dy * dy < 1e-6) {
+        dx = -Math.cos(p.face || 0);
+        dy = -Math.sin(p.face || 0);
+      }
+      this.steer(p, dx, dy);
+    }
+    // Nearest orb strictly within rad px; a truthy z keeps only orbs inside the BR zone margin used by bot foraging. No RNG.
+    // orbsNear yields whole grid cells (CELL = 512), so the squared-distance bound is what enforces rad exactly.
+    nearOrb(p, rad, z = null) {
+      let best = null,
+        bd = rad * rad;
+      for (const o of this.orbsNear(p.x, p.y, rad)) {
+        if (z && !this.inZone(o.x, o.y, 40)) continue;
+        const d = (o.x - p.x) ** 2 + (o.y - p.y) ** 2;
+        if (d < bd) {
+          bd = d;
+          best = o;
+        }
+      }
+      return best;
     }
     steer(p, dx, dy) {
       const L = Math.hypot(dx, dy) || 1;

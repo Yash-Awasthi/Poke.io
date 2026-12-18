@@ -1,10 +1,18 @@
 // WorldMovement: movement methods, mixed into World by sim.js.
 import { DAY, DOT, FLY_COST, T, TILE, TREES, WORLD, angDiff, clamp, natureMul, stageMul, typeMul } from './util.js';
 import { ASSIST, DUEL, HOT, sameTeam } from '../rules.js';
+import { TRAITS } from '../personality.js';
 
 // Arena Trap (BR-SIGNATURE): a live opposing holder within TRAP_RANGE slows the victim and blocks Fly.
 const TRAP_RANGE = 260;
 const TRAP_SLOW = 0.45;
+
+// BR-PERSONALITY: resolve an individual's trait id; unknown, non-string or hostile values yield null.
+const TRAIT_LIST = /** @type {readonly string[]} */ (TRAITS);
+function traitOf(p) {
+  const t = p?.tr;
+  return typeof t === 'string' && TRAIT_LIST.includes(t) ? t : null;
+}
 
 /** @param {new (...args: any[]) => any} Base */
 export function WorldMovement(Base) {
@@ -139,6 +147,8 @@ export function WorldMovement(Base) {
         }
       }
       if (this.arenaTrapped(p)) k *= TRAP_SLOW;
+      // BR-PERSONALITY: a timid individual below half HP gets a 12% panic speed bonus.
+      if (p.mh > 0 && p.hp < p.mh * 0.5 && traitOf(p) === 'timid') k *= 1.12;
       return k * (A.speed || 1) * (this.held(p).speed || 1);
     }
     // C + attack aims a catch duel at the nearest eligible wild inside the aim cone.
@@ -354,10 +364,10 @@ export function WorldMovement(Base) {
       }
 
       if (p.wild) return;
-      for (const o of [...this.orbsNear(p.x, p.y, p.r + 10)]) {
+      const rr = (p.r + 10) * (traitOf(p) === 'curious' ? 1.25 : 1);
+      for (const o of [...this.orbsNear(p.x, p.y, rr)]) {
         const dx = o.x - p.x,
-          dy = o.y - p.y,
-          rr = p.r + 10;
+          dy = o.y - p.y;
         if (dx * dx + dy * dy < rr * rr) this.pickup(p, o);
         if (p.dead) return;
       }

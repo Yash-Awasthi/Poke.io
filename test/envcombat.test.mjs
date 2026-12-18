@@ -65,7 +65,8 @@ test('electric hits on a water tile wet the target and deal 1.25x; conduct chain
   const wet = dmg(true);
   const dry = dmg(false);
   assert.ok(wet.dmg > dry.dmg, `water hit is stronger (${wet.dmg} vs ${dry.dmg})`);
-  assert.ok(Math.abs(wet.dmg / dry.dmg - ENV.conduct.bonus) < 0.06, 'about 1.25x damage');
+  // Integer damage floors: compare against the 1.25x target with a 1 HP / 6% tolerance instead of a raw ratio.
+  assert.ok(Math.abs(wet.dmg - dry.dmg * ENV.conduct.bonus) <= Math.max(1, dry.dmg * 0.06), `about 1.25x damage (${wet.dmg} vs ${dry.dmg})`);
   assert.equal(wet.wet, ENV.conduct.wet, 'water target becomes wet');
   assert.equal(dry.wet, 0, 'land target does not become wet');
 
@@ -129,8 +130,7 @@ test('fire on grass leaves a burning patch that ticks damage and burns entities 
 test('fire on a non-grass, non-Volcano surface creates no patch; Volcano biome fire does', () => {
   const fire = data.moves.ember ? 'ember' : data.moves.flamethrower;
   const w = world(() => T.PATH);
-  w.biomeAt = () => 0; // Route is grass-ish, so use City (index 9) to avoid grass biome
-  w.biomeAt = () => 9;
+  w.biomeAt = () => 9; // City: not grass-like, so a fire cast on a path leaves no patch
   const p = w.addPlayer('p', 'charmander', { lvl: 20, at: [3000, 3000] });
   p.moves = [fire, fire, fire, fire];
   p.cd = [0, 0, 0, 0];
@@ -175,4 +175,48 @@ test('ice on water creates a slowing patch: non-Ice entities move at 0.5x, Ice t
   const snap = JSON.parse(JSON.stringify(w.snapshot()));
   const z = snap.z.find(e => e.env === 'ice');
   assert.ok(z, 'snapshot zone carries env');
+});
+
+test('electric chain hits the two nearest water units, skips a duelist third party and a third unit, and is deterministic', () => {
+  const run = () => {
+    const w = world(() => T.WATER);
+    const p = w.addPlayer('p', 'pikachu', { lvl: 20, at: [3000, 3000] });
+    p.prot = 0;
+    p.aim = 0;
+    p.moves = ['thunderbolt', 'thunderbolt', 'thunderbolt', 'thunderbolt'];
+    p.cd = [0, 0, 0, 0];
+    w.rand = () => 0.5;
+    // Only q sits on the beam axis; every other unit is at |dy| >= 50px, beyond the ~36px beam half-width.
+    const make = (dx, dy) => {
+      const x = w.addPlayer('', 'rattata', { wild: true, lvl: 20, at: [p.x + dx, p.y + dy] });
+      x.prot = 0;
+      x.stun = 1e9;
+      x.moves = [];
+      return x;
+    };
+    const q = make(100, 0); // primary, 100px away
+    const near1 = make(100, 60); // nearest eligible to q: 60px
+    const duel1 = make(40, 50); // ~78px from q, but locked in a duel with a far partner
+    const near2 = make(60, -70); // ~81px from q: 2nd nearest eligible
+    const third = make(100, 110); // 110px from q: 3rd nearest eligible, outside the 2-target cap
+    const duel2 = make(600, 300); // duel partner, far away
+    duel1.duel = { id: duel2.id, t: 0 };
+    duel2.duel = { id: duel1.id, t: 0 };
+    const all = [q, near1, near2, third, duel1, duel2];
+    const hp0 = all.map(x => x.hp);
+    w.useMove(p, 0);
+    return { hp0, hp: all.map(x => x.hp), wet: q.wet, body: JSON.stringify(w.snapshot()) };
+  };
+  const a = run(),
+    b = run();
+  const [q0, n10, n20, t0, d10, d20] = a.hp0,
+    [q1, n11, n21, t1, d11, d21] = a.hp;
+  assert.ok(q1 < q0, 'primary on water takes the conducting beam hit');
+  assert.ok(a.wet > 0, 'primary on water becomes wet');
+  assert.ok(n11 < n10 && n21 < n20, `the two nearest eligible units are chained (${n10 - n11}, ${n20 - n21})`);
+  assert.equal(t1, t0, 'third-nearest eligible unit is outside the 2-target chain cap');
+  assert.equal(d11, d10, 'duel-blocked unit is never chained');
+  assert.equal(d21, d20, 'duel partner is never chained');
+  assert.deepEqual(b.hp, a.hp, 'same seed and inputs give identical hp outcomes');
+  assert.equal(b.body, a.body, 'same seed and inputs give an identical snapshot JSON');
 });
