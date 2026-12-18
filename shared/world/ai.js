@@ -234,23 +234,29 @@ export function WorldAi(Base) {
       p.aggro = 0;
       if (p.boss && !this.quiet) {
         const reach = BOSS_AGGRO_RANGE * noticeMul(trait);
-        let pick = null,
-          pd = reach,
-          pr = Infinity;
-        for (const q of this.players.values()) {
-          if (q.wild || q.dead || q.prot > 0 || q.duel) continue;
-          const d = Math.hypot(q.x - p.x, q.y - p.y);
-          if (d >= reach) continue;
-          if (trait === 'aggressive') {
+        let pick = null;
+        if (trait === 'aggressive') {
+          let pd = reach,
+            pr = Infinity;
+          for (const q of this.players.values()) {
+            const eligible = !q.wild && !q.dead && q.prot <= 0 && !q.duel;
+            if (!eligible) continue;
+            const d = Math.hypot(q.x - p.x, q.y - p.y);
+            if (d >= reach) continue;
             const r = q.mh > 0 ? q.hp / q.mh : 1;
             if (r < pr || (r === pr && d < pd)) {
               pick = q;
               pd = d;
               pr = r;
             }
-          } else if (d < pd) {
-            pick = q;
-            pd = d;
+          }
+        } else {
+          // Non-aggressive bosses keep the original first-qualifying trainer in map order inside the notice radius.
+          for (const q of this.players.values()) {
+            if (!q.wild && !q.dead && q.prot <= 0 && !q.duel && Math.hypot(q.x - p.x, q.y - p.y) < reach) {
+              pick = q;
+              break;
+            }
           }
         }
         if (pick) {

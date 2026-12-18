@@ -116,9 +116,10 @@ export function WorldCombat(Base) {
       const form = this.formFor(q.sp, q.rf),
         moves = q.temp ? this.startMoves(form, q.lvl) : [...q.moves],
         hp = Math.max(1, Math.round(q.mh / (q.boss ? 3 : 1) / (q.temp?.k === 'gmax' ? 2 : 1))),
-        up = [...(q.up || [0, 0, 0, 0, 0, 0])];
+        up = [...(q.up || [0, 0, 0, 0, 0, 0])],
+        tr = this.persona(q); // BR-PERSONALITY: the caught individual keeps the trait it fought with
       let mon = null;
-      if (typeof this.makeMon === 'function') mon = this.makeMon(q.sp, q.lvl, { form, rf: q.rf, moves, hp, iv: [...q.iv], nat: q.nat, up, shiny: q.shiny });
+      if (typeof this.makeMon === 'function') mon = this.makeMon(q.sp, q.lvl, { form, rf: q.rf, moves, hp, iv: [...q.iv], nat: q.nat, up, shiny: q.shiny, tr });
       if (!mon) {
         mon = {
           rf: q.rf,
@@ -138,6 +139,7 @@ export function WorldCombat(Base) {
           statusT: 0,
           st: [0, 0, 0, 0, 0],
           shiny: q.shiny,
+          tr,
           item: null,
           pending: null,
           fainted: false,

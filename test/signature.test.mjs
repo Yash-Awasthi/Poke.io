@@ -86,6 +86,8 @@ test('signature boost: powMul gets 1.25x, fx carries sg, crit stage rises and RN
     const w2 = world();
     const a = w2.addPlayer('a', 'charmander', { lvl: 20, at: [3000, 3000] });
     const b = w2.addPlayer('', 'rattata', { wild: true, lvl: 20, at: [a.x + 70, a.y] });
+    a.tr = 'calm'; // neutral trait: no bold crit stage, no aggressive/protective multipliers
+    b.tr = 'calm';
     b.prot = 0;
     w2.rand = () => 0.05;
     let draws = 0;
