@@ -16,7 +16,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { World } from '../shared/sim.js';
-import { KIND, typeMul } from '../shared/rules.js';
+import { KIND, MELEE, typeMul } from '../shared/rules.js';
 import { BUDGET } from '../shared/world/util.js';
 
 export const DT = 0.05;
@@ -123,7 +123,11 @@ export function parseArgs(argv) {
     const name = rawName === 'max-starters' ? 'maxStarters' : rawName === 'all-starters' ? 'allStarters' : rawName;
     if (!Object.hasOwn(DEFAULTS, name)) throw new Error(`unknown flag: --${rawName}`);
     if (name === 'allStarters' || name === 'json') {
-      opts[name] = true;
+      if (eq >= 0) {
+        const v = raw.slice(eq + 1);
+        if (!['true', '1', 'false', '0'].includes(v)) throw new Error(`--${rawName} expects true/false`);
+        opts[name] = v === 'true' || v === '1';
+      } else opts[name] = true;
       continue;
     }
     const value = eq >= 0 ? raw.slice(eq + 1) : argv[++i];
@@ -173,7 +177,7 @@ function rowTypes(data, row) {
 
 function kindRange(p, f, m) {
   const k = m.k;
-  if (k === 'melee') return p.r + 85 + (f.r || 14);
+  if (k === 'melee') return p.r + 85 + MELEE.lunge + (f.r || 14);
   if (k === 'aoe' || k === 'quake') return 130 + p.r * 1.5 + (f.r || 14);
   return KIND[k]?.range ?? 0;
 }
@@ -265,7 +269,7 @@ function incomingThreat(snap, me) {
   const r = (Number.isFinite(me.r) ? me.r : 14) + 16;
   const reach = SPEED * 0.25;
   for (const b of snap.pr) {
-    if (!b || b.ball) continue;
+    if (!b || b.ball || b.o === me.id) continue;
     const ax = Math.cos(b.a || 0) * reach;
     const ay = Math.sin(b.a || 0) * reach;
     const vx = ax;
@@ -293,6 +297,8 @@ function targetRow(snap, me, maxDist = 900) {
   let best = null;
   let bd = maxDist;
   for (const r of hostileRows(snap, me)) {
+    if (r.pt === 1) continue;
+    if (Array.isArray(r.np) && r.np[3] === 1) continue;
     const d = Math.hypot(r.x - me.x, r.y - me.y);
     if (d < bd) {
       bd = d;
@@ -429,6 +435,7 @@ function partySlots(data, me) {
 
 const partyCyclerInput = ctx => {
   const base = beatNearest(ctx);
+  if (base.use < 0) return base;
   const slots = partySlots(ctx.data, ctx.me);
   if (!slots.length) return base;
   const slot = slots[Math.floor(ctx.tick / 30) % slots.length];
@@ -558,9 +565,10 @@ function makeTracker(me, startExp, startLvl) {
       c.assistHits += Math.min(vanishedSup, tickHits);
 
       // Active swaps and KO step-ins replace the active and reshuffle party slots; never book those as HP deltas.
-      const swapped = rawFx.some(f => f && f.k === 'swap' && f.id === me.id) || (prevRow && prevRow.sp !== row.sp);
-      // EXP is cumulative for the active only; step-ins switch growth curves, so accumulate same-species gains only.
-      if (prevRow && row.sp === prevRow.sp) {
+      // Evolution/level-up keeps the active species identity for EXP purposes and must not be skipped.
+      const swapped = rawFx.some(f => f && f.k === 'swap' && f.id === me.id);
+      // EXP is cumulative for the active only; skip swap/step-in ticks where the growth curve jumps.
+      if (!swapped) {
         const de = finite(mine.exp) - prevExp;
         if (de > 0) expGainTotal += de;
       }
@@ -659,7 +667,7 @@ function makeTracker(me, startExp, startLvl) {
             if (f.by === me.id) {
               c.hits++;
               const targetRow = snap.p.find(r => r.id === f.id);
-              const mh = targetRow ? targetRow.mh : lastMh.get(f.id) || 0;
+              const mh = lastMh.get(f.id) || targetRow?.mh || 0;
               if (mh > 0 && f.v >= Math.ceil(mh * 0.35)) c.capHits++;
             }
             if (f.id === me.id) {
@@ -844,6 +852,8 @@ function runSingle(data, { seed, dt, ticks, scenario, setup, stopWhen }) {
   // Setup fx (challenge/feed/boss spawn lines) belong to world construction, not to tick 1 of the scenario.
   w.flush();
   const me = prepared.me;
+  // Measure fights from tick 1: the player's spawn shield would otherwise nullify the opening seconds.
+  if (me) me.prot = 0;
   const policy = prepared.policy || beatNearest;
   let snap = w.snapshot();
   let mine = w.mine(me);
@@ -892,7 +902,8 @@ function runSingle(data, { seed, dt, ticks, scenario, setup, stopWhen }) {
 
 function runSolo(data, opts) {
   const { seed, dt, ticks } = opts;
-  const sp = data.pokemon?.[opts.starter] ? opts.starter : data.species?.[opts.starter] ? opts.starter : undefined;
+  const sp = data.species?.[opts.starter] ? opts.starter : undefined;
+  if (!sp) throw new Error(`unknown starter: ${opts.starter}`);
   return runSingle(data, {
     seed: scenarioSeed(seed, 0),
     dt,
@@ -901,9 +912,9 @@ function runSolo(data, opts) {
     setup(w) {
       w.players.clear();
       w.wildTarget = 45;
-      const me = w.addPlayer('me', sp || w.starters[0], { lvl: 5 });
+      const me = w.addPlayer('me', sp, { lvl: 5 });
       const [ax, ay] = clearSpot(w, me, 1200, 1200, 0, 1600);
-      w.place(me, me.pref || w.starters[0], me.pref || w.starters[0], 5, ax, ay);
+      w.place(me, sp, sp, 5, ax, ay);
       return { me };
     },
   });
@@ -1082,7 +1093,7 @@ function runLeader(data, opts) {
       if (!row || row.hp <= 0) return true;
       if (!ctx.leader) return true;
       const L = snap.p.find(r => r.id === ctx.leader);
-      return !L || L.d === 1 || (L.hp <= 0 && !(L.pf || []).some(p => !p[2]));
+      return !L || L.d === 1 || (Array.isArray(L.np) && L.np[3] === 1) || (L.hp <= 0 && !(L.pf || []).some(p => !p[2]));
     },
   });
 }
@@ -1227,7 +1238,7 @@ export function renderMarkdown(report, opts = {}) {
   lines.push(
     '- **Policies**: `beat-nearest` closes on the nearest living wild/bot or duel partner and fires the best ready move (dodging predicted shots); `kite` holds 240-420 px; `farm` races orbs; `melee` closes to contact; `duelist` triggers a catch duel on a wild within 240 px and fights the partner; `party-cycler` cycles the best AOE, heal and attack slots.',
   );
-  lines.push('- **Seeds**: each scenario uses `(baseSeed ^ Math.imul(idx + 1, 0x9e3779b1)) >>> 0`; starter sub-runs use `(scenarioSeed ^ Math.imul(k + 1, 0x85ebca6b)) >>> 0`.');
+  lines.push('- **Seeds**: each scenario uses `(baseSeed ^ Math.imul(idx + 1, 0x9e3779b1)) >>> 0`; starter sub-runs use `scenarioSeed(scenarioSeed(seed, 1), k)`.');
   lines.push('- **Data**: `--data` defaults to `data/game.json` and falls back to `test/fixtures/game.fixture.json` only when the default file is absent.');
   lines.push('');
   lines.push('## How to read the numbers');

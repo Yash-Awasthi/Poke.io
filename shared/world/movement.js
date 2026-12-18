@@ -330,7 +330,11 @@ export function WorldMovement(Base) {
       const slip = this.tile(p.x, p.y) === T.ICE && !p.types.includes('ice') ? 0.12 : 1;
       const acc = Math.min(1, dt * 12 * slip * clamp(Math.sqrt(30 / p.kg), 0.35, 1.3)),
         decay = Math.max(0, 1 - dt * 7);
-      if (p.wantDodge && p.dodgeCd <= 0 && !busy) this.dodge(p, ix, iy);
+      if (p.wantDodge && p.dodgeCd <= 0 && !busy) {
+        const dd = p.dodgeDir;
+        p.dodgeDir = null;
+        this.dodge(p, dd ? dd.ix : ix, dd ? dd.iy : iy);
+      }
       p.vx += (ix * spd - p.vx) * acc;
       p.vy += (iy * spd - p.vy) * acc;
       let mx = p.vx + p.kx,
@@ -412,6 +416,8 @@ export function WorldMovement(Base) {
       p.dash = 0.22;
       p.roll = 0.3;
       p.prot = 0;
+      p.wantDodge = false;
+      p.dodgeDir = null;
       p.rollSpd = 380 + p.base[5] * 1.4;
       p.dodgeCd = clamp(1 + Math.sqrt(p.kg) / 8 + p.r / 60, 1.2, 4.5);
       this.fx.push({ k: 'roll', id: p.id, a: +a.toFixed(2) });

@@ -11,13 +11,16 @@ Throwing Poké Balls is removed. The design rationale is in `docs/loop/designs/c
 4. If a target is found, starting the duel consumes the chord: the triggering attack is not cast, spends no cooldown and deals no damage. With no eligible target, the attack fires normally.
 5. Both participants are locked into the duel until it ends. No other Pokémon can hit either side while it runs.
 6. Reduce the target's HP to 0 inside the duel. The catch runs through `makeMon` and `giveMon`: the Pokémon joins your party if there is room, otherwise it goes to the PC.
-   The catch plays one catch fx and awards no EXP and no knockout or streak credit.
+   The catch plays one catch fx and grants 35% of the wild's EXP (`q.exp * CATCH.expShare`) through `gain`, with one `Catch EXP!` floating text. It awards no knockout or streak credit.
+   The catch EXP runs through the normal `gain` and `levelUp` path, so a catch can level the active Pokémon up, including evolution or move learning from level-up.
 
 You cannot start a duel while dead, stunned, asleep or frozen, already in a duel, or in Battle Royale. Bots never issue the catch control and never duel.
 
 ## Constants and duel state
 
 `DUEL` in `shared/rules.js` holds the tuning values: `range: 260`, `leash: 360`, `time: 60`, `aimCone: 0.9` (radians). `DUEL_RULE` in the same file holds the one-line rule text.
+
+`CATCH` in `shared/rules.js` holds the catch reward tuning: `expShare: 0.35`. `CATCH_RULE` in the same file holds the one-line rule text.
 
 - Both participants carry `p.duel = { id, t }`: `id` is the other participant's id and `t` is elapsed duel time in seconds. The trainer's clock is authoritative; the wild mirrors it.
 - A duel times out when `t > DUEL.time` and breaks on leash when the two participants are more than `DUEL.leash` apart.
@@ -31,7 +34,7 @@ You cannot start a duel while dead, stunned, asleep or frozen, already in a duel
 
 ## What ends a duel
 
-- **Win:** the target reaches 0 HP inside the duel. It is caught through `makeMon` and `giveMon` (party, or PC when the party is full), with one catch fx and no EXP, KO or streak credit.
+- **Win:** the target reaches 0 HP inside the duel. It is caught through `makeMon` and `giveMon` (party, or PC when the party is full), with one catch fx, 35% of the wild's EXP (`q.exp * CATCH.expShare`) granted through `gain` with one `Catch EXP!` text, and no KO or streak credit.
 - **Loss:** your active Pokémon faints. A healthy bench partner steps in if you have one; otherwise your trainer dies. The target is released.
 - **Timeout:** `t` passes `DUEL.time` (60 s) and the target is released.
 - **Leash:** the participants separate by more than `DUEL.leash` (360) and the target is released.
@@ -63,7 +66,7 @@ You cannot start a duel while dead, stunned, asleep or frozen, already in a duel
 ## UI and fx
 
 - The duel draws a dashed arena ring around each live pair and a `DUEL Ns` remaining-time label above it, and shows one start dialog line (`<name> challenges Wild <species> (LvN)!`) and a `DUEL` status badge. Under reduced motion the ring is static.
-- A successful catch plays one catch fx; a released duel shows one `duelEnd` dialog line (timeout, break-off, loss or end).
+- A successful catch plays one catch fx and, when EXP is granted, one `Catch EXP!` floating text; a released duel shows one `duelEnd` dialog line (timeout, break-off, loss or end).
 - The bag shows the PC count (`PC N`, from snapshot `pc`), and an empty party slot reads `C + attack` with a hover title explaining hold `C` + attack to start a 1v1 duel; win to catch it.
 
 ## Testing and determinism

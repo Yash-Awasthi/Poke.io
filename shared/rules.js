@@ -152,6 +152,14 @@ export const DUEL_RULE = 'Catch: hold C + attack a wild Pokémon to start a 1v1 
 export const ASSIST = Object.freeze({ tick: 0.5, chance: 0.25, cooldown: 3.0, range: 380, power: 0.5, cap: 0.12, supplement: 1.25 });
 export const ASSIST_RULE = 'Partner assist: benched partners occasionally add an own-type attack when they can supplement the active Pokemon; suppressed during catch duels.';
 
+// Melee lunge (user_requirement.md item 6 / BR-FUN-R1): melee casts dart forward before the slash resolves, so melee can close on ranged foes.
+export const MELEE = Object.freeze({ lunge: 96, step: 16 });
+export const MELEE_RULE = 'Melee moves lunge up to 96 px forward before striking.';
+
+// Catch reward (user_requirement.md item 6 / BR-FUN-R2): winning a catch duel grants a share of the wild EXP, with no kill or streak credit.
+export const CATCH = Object.freeze({ expShare: 0.35 });
+export const CATCH_RULE = 'Winning a catch duel grants 35% of the wild total EXP as bonus EXP; KO still pays orbs and streak credit.';
+
 // Own-party sustain (user_requirement.md item 12 / BR-AOE + BR-HOT): AOE attacks also touch your own bench
 // partners, and healing moves heal over time instead of instantly. HOT entries live on a player or bench
 // snapshot as { mv, t, tickT, heal, by }; movement ticks them.
@@ -208,3 +216,6 @@ export const BOT_TIERS = {
   hard: { react: [0.09, 0.05], aim: 0.04 },
 };
 export const BOT_TIER_NAMES = Object.keys(BOT_TIERS);
+// Smart-bot feel (user_requirement.md item 6 / BR-FUN-R3): trained bots and leaders lead moving targets, pop shields on a gap,
+// heal when low and value status moves deterministically; trained bots also roll away from incoming shots.
+export const BOT_FEEL = Object.freeze({ lead: 0.2, look: 0.25, pad: 12, shieldGap: 4, healBelow: 0.5 });

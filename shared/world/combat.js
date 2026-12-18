@@ -15,6 +15,7 @@ import {
   STAT_KEY,
   STREAK_TITLES,
   T,
+  TILE,
   WEATHER,
   WORLD,
   angDiff,
@@ -24,7 +25,7 @@ import {
   stageMul,
   typeMul,
 } from './util.js';
-import { HOT, OWN_AOE, SIGNATURE, sameTeam } from '../rules.js';
+import { CATCH, HOT, MELEE, OWN_AOE, SIGNATURE, sameTeam } from '../rules.js';
 import { signatureMoveId } from '../signatures.js';
 import { ENV, terrainReaction } from '../terrainCombat.js';
 import { TRAITS } from '../personality.js';
@@ -107,8 +108,9 @@ export function WorldCombat(Base) {
       const trainer = wild === p ? o : p;
       return this.endDuel(trainer || wild || p || o, 'lost');
     }
-    // Win path: the wild duel target is defeated, so it is caught instead of knocked out. One catch fx, no ko fx,
-    // no EXP, streak or kill credit. Uses makeMon/giveMon when present, with an inline party/PC fallback.
+    // Win path: the wild duel target is defeated, so it is caught instead of knocked out. One catch fx, the
+    // BR-FUN-R2 catch EXP share via gain (no kill or streak credit), then the caught mon is created. Uses
+    // makeMon/giveMon when present, with an inline party/PC fallback.
     winDuel(a, q) {
       if (!a || !q) return false;
       this.endDuel(a, 'win');
@@ -160,6 +162,13 @@ export function WorldCombat(Base) {
       }
       // BR-FRIENDSHIP: catching a wild duel partner builds the catcher's bond; deterministic, no RNG.
       if (typeof this.gainBond === 'function') this.gainBond(a, BOND.catchGain);
+      // BR-FUN-R2: winning a catch duel grants a share of the wild's EXP (no kill/streak credit, no RNG draws).
+      const catchExp = Number(q.exp);
+      const bonus = Number.isFinite(catchExp) ? catchExp * CATCH.expShare : 0;
+      if (bonus > 0 && typeof this.gain === 'function') {
+        this.gain(a, bonus);
+        this.fx.push({ k: 'txt', id: a.id, s: 'Catch EXP!' });
+      }
       q.hp = 0;
       q.dead = true;
       q.aggro = 0;
@@ -168,8 +177,21 @@ export function WorldCombat(Base) {
       this.fx.push({ k: 'catch', id: a.id, sp: q.sp, boss: 0, sh: q.shiny ? 1 : 0, x: Math.round(q.x), y: Math.round(q.y), s: `Gotcha! ${this.spName(q)} was caught!` });
       return true;
     }
+    // BR-FUN-R1: step forward along the aim line in MELEE.step increments up to MELEE.lunge px, stopping on the last
+    // open tile before solid ground, deep water for non-swimmers, or lava. Deterministic, zero RNG.
+    meleeLunge(p, ax, ay) {
+      const steps = Math.max(0, Math.floor(MELEE.lunge / MELEE.step));
+      for (let i = 0; i < steps; i++) {
+        const nx = clamp(p.x + ax * MELEE.step, TILE * 3, WORLD - TILE * 3);
+        const ny = clamp(p.y + ay * MELEE.step, TILE * 3, WORLD - TILE * 3);
+        const t = this.tile(nx, ny);
+        if (t === T.LAVA || this.solid(p, nx, ny)) break;
+        p.x = nx;
+        p.y = ny;
+      }
+    }
     assist(p, kind, wildOnly = false) {
-      const range = { melee: p.r + 110, beam: 430, proj: 500, multi: 460 }[kind];
+      const range = { melee: p.r + 110 + MELEE.lunge, beam: 430, proj: 500, multi: 460 }[kind];
       if (!range) return;
       let best = null,
         bs = 0.6;
@@ -316,9 +338,13 @@ export function WorldCombat(Base) {
         p.wx = { t: WEATHER[name], time: 20 };
         f.s = { water: 'Rain', fire: 'Harsh sun', rock: 'Sandstorm', ice: 'Snow' }[WEATHER[name]] || 'Terrain';
       } else if (kind === 'melee') {
-        p.dash = 0.12;
-        p.dx = ax;
-        p.dy = ay;
+        // BR-FUN-R1: dart forward along the aim line first; the slash resolves at the landing point.
+        this.meleeLunge(p, ax, ay);
+        if (p.roll <= 0) {
+          p.dash = 0;
+          p.dx = ax;
+          p.dy = ay;
+        }
         const cx = p.x + ax * (p.r + 40),
           cy = p.y + ay * (p.r + 40),
           rad = 45 + p.r * 0.6;
