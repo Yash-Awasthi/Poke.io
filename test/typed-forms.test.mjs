@@ -36,6 +36,7 @@ const eeveeEvo = item => data.species?.eevee?.evo?.find(e => e.item === item)?.t
 const EE_STONES = ['water-stone', 'thunder-stone', 'fire-stone'].map(item => [item, eeveeEvo(item)]);
 const HAS_EEVEE = !!data.pokemon?.eevee && EE_STONES.every(([, to]) => to && data.pokemon[to] && data.species[to]);
 const HAS_EEVEE_MIX = HAS_EEVEE && ['tackle', 'water-gun', 'swift', 'surf', 'disarming-voice', 'bite', 'charm'].every(m => !!data.moves[m]);
+const HAS_SURF = !!data.moves?.surf;
 
 test('stone evolutions retype every slot: Eevee -> Vaporeon / Jolteon / Flareon are all own-type', { skip: !HAS_EEVEE && 'eevee line absent from fixture data' }, () => {
   const expected = { 'water-stone': 'water', 'thunder-stone': 'electric', 'fire-stone': 'fire' };
@@ -319,7 +320,7 @@ test('startMoves(form, 100) is own-type for every form in the data', () => {
   assert.deepEqual(bad, [], `off-type or malformed L100 sets: ${bad.slice(0, 20).join('; ')}`);
 });
 
-test('tutor moves enter at their levels: Squirtle gets Surf at Lv 20 and Hydro Pump at Lv 32', () => {
+test('tutor moves enter at their levels: Squirtle gets Surf at Lv 20 and Hydro Pump at Lv 32', { skip: !HAS_SURF && 'surf absent from fixture data' }, () => {
   const base = new Set(data.pokemon.squirtle.m.map(([, mv]) => mv));
   const tutorOnly = TYPE_TUTOR.water.map(([, mv]) => mv).filter(mv => !base.has(mv) && data.moves[mv]);
   assert.ok(tutorOnly.includes('surf') && tutorOnly.includes('hydro-pump'), `water tutor supplies Surf and Hydro Pump (${tutorOnly})`);
@@ -338,7 +339,7 @@ test('tutor moves enter at their levels: Squirtle gets Surf at Lv 20 and Hydro P
   assert.ok(p32.moves.includes('surf') && p32.moves.includes('hydro-pump'), `L32 squirtle has Surf + Hydro Pump: ${p32.moves}`);
 });
 
-test('learn() at a tutor level replaces exactly one slot and zeroes only that cooldown', () => {
+test('learn() at a tutor level replaces exactly one slot and zeroes only that cooldown', { skip: !HAS_SURF && 'surf absent from fixture data' }, () => {
   const w = world();
   const p = w.addPlayer('t', 'squirtle', { lvl: 20 });
   const pre = ['water-gun', 'bubble-beam', 'aqua-ring', 'aqua-jet'];
@@ -395,8 +396,8 @@ test('Squirtle level-up 5 -> 100: every level is own-type, <=4, unique, no off-t
     while (p.lvl < target) w.gain(p, w.expAt(p.sp, p.lvl + 1) - p.exp);
     assertSet(w, p, `squirtle L${p.lvl} (${p.sp})`);
     for (const mv of offType) assert.ok(!p.moves.includes(mv), `L${p.lvl}: off-type ${mv} entered: ${p.moves}`);
-    if (target === 20) assert.ok(p.moves.includes('surf'), `L20 learns tutor Surf: ${p.moves}`);
-    if (target === 32) {
+    if (target === 20 && HAS_SURF) assert.ok(p.moves.includes('surf'), `L20 learns tutor Surf: ${p.moves}`);
+    if (target === 32 && data.moves['hydro-pump']) {
       assert.ok(p.moves.includes('hydro-pump'), `L32 learns tutor Hydro Pump: ${p.moves}`);
       const changed = p.moves.map((mv, i) => (mv !== before[i] ? i : -1)).filter(i => i >= 0);
       assert.ok(changed.length >= 1 && changed.length <= 2, `L32 replaces at least one slot: ${before} -> ${p.moves}`);
