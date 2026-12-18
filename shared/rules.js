@@ -1,4 +1,7 @@
 // Pure Pokémon math and move classification shared by sim, renderer and tests.
+import { TYPE_TUTOR } from './typedMoves.js';
+export { TYPE_TUTOR };
+
 export const TYPE_COLORS = {
   normal: '#a8a878',
   fire: '#f08030',
@@ -133,6 +136,7 @@ export const KIND = {
 export function prep(d) {
   if (d.prepped) return d;
   for (const [n, m] of Object.entries(d.moves)) {
+    m.id = n;
     m.k = moveKind(m, n);
     m.st = meleeStyle(n);
   }
@@ -154,6 +158,10 @@ export const ASSIST_RULE = 'Partner assist: benched partners occasionally add an
 export const HOT = Object.freeze({ time: 4.0, tick: 0.5, cap: 0.1, maxStacks: 3 });
 export const OWN_AOE = Object.freeze({ benchScale: 0.15 });
 export const SUSTAIN_RULE = 'AOE attacks also touch your own bench partners; healing moves heal over 4 s.';
+
+// Signature moves (user_requirement.md item 5 / BR-SIGNATURE): each species line has one own-type signature attack that is stronger and crits more often.
+export const SIGNATURE = Object.freeze({ power: 1.25, crit: 1 });
+export const SIGNATURE_RULE = 'Signature moves: each species line has one own-type signature attack that is stronger and crits more often.';
 
 // Team mode, the rule set in one place.
 // - Two sides, RED and BLUE. A trainer joins the side with fewer members; a tie goes to RED. Bots and wilds are
@@ -182,7 +190,7 @@ export function teamScores(players) {
     const t = out[p.team];
     if (!t) continue;
     t.members++;
-    t.l += p.l || 0;
+    t.l += p.lvl || 0;
     t.kos += p.kills || 0;
     if (!p.dead) t.alive++;
   }

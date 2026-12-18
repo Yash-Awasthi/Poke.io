@@ -1147,6 +1147,30 @@ label {
   opacity: 1;
 }
 
+/* BR-SIGNATURE: gold trim marks the active mon's signature move; the focus-visible rule (higher specificity via :is) still owns the focused shadow. */
+.move.sig {
+  box-shadow:
+    inset 0 -4px 0 var(--pk-gold),
+    inset 0 0 0 var(--pk-bw-2) var(--pk-gold),
+    inset 0 0 0 var(--pk-bw-3) var(--pk-ink),
+    var(--pk-shadow-dom);
+}
+
+.move .sigBadge {
+  display: inline-block;
+  margin-left: var(--pk-sp-1);
+  padding: 0 var(--pk-sp-1);
+  background: var(--pk-gold);
+  color: var(--pk-ink);
+  border: var(--pk-bw-1) solid var(--pk-ink);
+  border-radius: var(--pk-r-xs);
+  font-size: var(--pk-text);
+  line-height: var(--pk-leading);
+  text-shadow: none;
+  box-shadow: none;
+  vertical-align: middle;
+}
+
 #dodgeBtn {
   position: fixed;
   bottom: 10px;

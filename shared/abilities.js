@@ -1,4 +1,5 @@
 // Real abilities mapped to game effects. Flags are read by sim.js; unlisted abilities have no effect.
+// Keys are exact data ability ids (kebab-case, data/game.json abilities); pickAbility selects only entries listed here.
 const ALL = ['burn', 'poison', 'paralysis', 'sleep', 'freeze', 'confusion', 'trap', 'leech-seed'];
 
 export const ABIL = {
@@ -10,7 +11,8 @@ export const ABIL = {
   'flash-fire': { immune: ['fire'], absorb: 'fire' },
   'well-baked-body': { immune: ['fire'], absorb: 'def' },
   'water-absorb': { immune: ['water'], absorb: 'heal' },
-  'dry-skin': { immune: ['water'], absorb: 'heal' },
+  // Dry Skin: keeps water immunity/heal; movement.js heals 1/8 max HP/s in rain and takes 1/8 max HP/s in sun (Magic Guard ignores it); takeMul takes 1.25x from Fire.
+  'dry-skin': { immune: ['water'], absorb: 'heal', drySkin: 1 },
   'volt-absorb': { immune: ['electric'], absorb: 'heal' },
   'earth-eater': { immune: ['ground'], absorb: 'heal' },
   'storm-drain': { immune: ['water'], absorb: 'spa' },
@@ -64,11 +66,14 @@ export const ABIL = {
   'slush-rush': { wSpeed: 'ice' },
   'surge-surfer': { wSpeed: 'electric' },
   'solar-power': { solar: 1 },
-  'rain-dish': { regen: 0.01 },
-  'ice-body': { regen: 0.01 },
+  // Rain Dish / Ice Body: movement.js heals 1% max HP per second only in matching weather (rain; snow or hail sky, or personal p.wx 'ice').
+  'rain-dish': { rainDish: 1 },
+  'ice-body': { iceBody: 1 },
   regenerator: { regen: 0.025 },
   'poison-heal': { poisonHeal: 1 },
   intimidate: { intimidate: 1 },
+  // Arena Trap: movement.js slows foes within 260 px to 0.45x speed and refuses Fly while trapped.
+  'arena-trap': { arenaTrap: 1 },
   pressure: { pressure: 1 },
   prankster: { prankster: 1 },
   'magic-bounce': { magicBounce: 1 },
@@ -135,6 +140,8 @@ export const ABIL = {
   'hyper-cutter': { clearBody: 1 },
   'big-pecks': { clearBody: 1 },
   'guard-dog': { clearBody: 1, defiant: 1 },
+  // Unaware: combat.js ignores the foe's relevant stat stages (attacker Unaware drops defense stages; defender Unaware drops attack stages).
+  unaware: { unaware: 1 },
   simple: { simple: 1 },
   contrary: { contrary: 1 },
   defiant: { defiant: 1 },

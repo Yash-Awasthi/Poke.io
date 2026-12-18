@@ -23,6 +23,7 @@ data manifest.
 - Balance and dominance tables remain the iteration-10 measurements; catch-duel change is behavior-neutral for bot tournaments (bots carry no catch intent) and will be re-measured with the next balance iteration.
 - Partner assists (binding requirement item 11): benched party members no longer fire a fixed 2.5 s volley; every 0.5 s each living partner in range has a seeded 25% chance to add a damaging own-type move when it can supplement the active Pokemon (super-effective, a type the active lacks, or its matching slot on cooldown). Shots use the partner's move, STAB types and level-scaled power, have a 3 s per-partner cooldown, fire at most once per tick, pause during catch duels, and show a dashed ring, burst, own-assist message and ASSIST READY/CD badge.
 - Over-time healing and own-party AOE (binding requirement item 12): all 16 healing moves are now heal-over-time casts (4 s, two ticks per second, three stacks max, same-move refresh) that never heal instantly; self heals hit the caster, Life Dew/Jungle Healing cover the active Pokemon and every living bench partner, and Heal Pulse/Floral Healing/Purify mend the most-injured own-side member. Heal-over-time timers tick for active and benched Pokemon, survive swaps/pack/load and show as REGEN badges. Damaging AOE/quake moves also hit the caster's living bench partners for typed capped collateral (15% base, scaled by weakness/resistance, fainted at 0 with no EXP/KO/streak credit), skipped in quiet mode and when a cast starts inside a catch duel.
+- Signature moves and ability interactions (binding requirement item 5): every species line gets one deterministic own-type signature attack from its learnset/tutor pool (highest power, earliest level, id tie-break; alternate forms share their species signature) that deals 25% more damage and rolls crits one stage higher without extra RNG draws. Move buttons mark the active signature with a star, own casts are narrated, and casts show a token burst/plate. Four real ability interactions land: Unaware ignores the foe's relevant stat stages, Arena Trap slows nearby foes to 0.45x and blocks Fly, Rain Dish/Ice Body heal only in matching weather, and Dry Skin heals in rain, burns in sun and keeps its Fire weakness.
 
 ### Added
 
@@ -34,6 +35,7 @@ data manifest.
 - Type-matched moveset docs: `docs/loop/designs/type-matched-movesets.md` (design spec: rule, tutor table, fallback ladder, enforcement, tests) and `docs/TYPE_MATCHED_MOVESETS.md` (player and developer reference).
 - Catch duel docs: `docs/loop/designs/catch-duel.md` (design spec: trigger, isolation matrix, lifecycle, PC storage) and `docs/CATCH_DUEL.md` (player and developer reference).
 - Sustain reference docs: `docs/loop/designs/over-time-sustain.md` and `docs/SUSTAIN.md` (heal-over-time, own-party AOE, examples and tuning).
+- Signature docs: `docs/loop/designs/signature-moves.md` (selection rules, combat effects, ability interactions, tests).
 
 ## 1.0.0 - 2026-11-26
 

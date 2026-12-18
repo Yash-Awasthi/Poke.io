@@ -2,6 +2,10 @@
 import { DAY, DOT, FLY_COST, T, TILE, TREES, WORLD, angDiff, clamp, natureMul, stageMul, typeMul } from './util.js';
 import { ASSIST, DUEL, HOT, sameTeam } from '../rules.js';
 
+// Arena Trap (BR-SIGNATURE): a live opposing holder within TRAP_RANGE slows the victim and blocks Fly.
+const TRAP_RANGE = 260;
+const TRAP_SLOW = 0.45;
+
 /** @param {new (...args: any[]) => any} Base */
 export function WorldMovement(Base) {
   return class extends Base {
@@ -102,6 +106,7 @@ export function WorldMovement(Base) {
     fly(p, townId) {
       const t = this.towns[townId];
       if (!t || p.dead || p.wild || this.zone || p.calm < 4 || (p.flyCd ?? 0) > this.time) return this.fx.push({ k: 'txt', id: p.id, s: p.calm < 4 ? "Can't fly mid-battle!" : 'Fly is recharging' });
+      if (this.arenaTrapped(p)) return this.fx.push({ k: 'txt', id: p.id, s: "Can't fly while trapped!" });
       if (!((p.pts ?? 0) >= FLY_COST)) return this.fx.push({ k: 'txt', id: p.id, s: `Fly costs ${FLY_COST} upgrade point${FLY_COST === 1 ? '' : 's'}` });
       p.pts -= FLY_COST;
       if (p.duel) this.endDuel(p, 'gone');
@@ -124,6 +129,7 @@ export function WorldMovement(Base) {
       if (t === T.SNOW && !p.types.includes('ice')) k *= 0.9;
       if (t === T.PAVE) k *= 1.15;
       if (t === T.ICE && !p.types.includes('ice')) k *= 1.25;
+      if (this.arenaTrapped(p)) k *= TRAP_SLOW;
       return k * (A.speed || 1) * (this.held(p).speed || 1);
     }
     // C + attack aims a catch duel at the nearest eligible wild inside the aim cone.
@@ -195,6 +201,22 @@ export function WorldMovement(Base) {
       }
       if (A.regen && p.calm > 3) p.hp = Math.min(p.mh, p.hp + p.mh * A.regen * dt);
       if (I.regen) p.hp = Math.min(p.mh, p.hp + p.mh * I.regen * dt);
+      // Weather abilities (BR-SIGNATURE): regional sky or personal weather drives Rain Dish, Ice Body and Dry Skin without a calm gate.
+      if (A.rainDish || A.iceBody || A.drySkin) {
+        const sky = this.skyAt(p.x, p.y),
+          rain = sky === 'rain' || p.wx?.t === 'water',
+          snow = sky === 'snow' || sky === 'hail' || p.wx?.t === 'ice',
+          sun = sky === 'sun' || p.wx?.t === 'fire';
+        if (A.rainDish && rain) p.hp = Math.min(p.mh, p.hp + p.mh * 0.01 * dt);
+        if (A.iceBody && snow) p.hp = Math.min(p.mh, p.hp + p.mh * 0.01 * dt);
+        if (A.drySkin) {
+          if (rain) p.hp = Math.min(p.mh, p.hp + p.mh * 0.125 * dt);
+          else if (sun && !A.magicGuard) {
+            this.damage(p, p.mh * 0.125 * dt, p.id);
+            if (p.dead) return;
+          }
+        }
+      }
       // Heal over Time (BR-HOT): one tick per HOT.tick for HOT.time seconds; expired casts are dropped in place.
       if (Array.isArray(p.hots) && p.hots.length) {
         for (const h of p.hots) {
@@ -364,6 +386,17 @@ export function WorldMovement(Base) {
         // A duelist feels only its partner's Pressure; bystanders never slow a duel down.
         if (p.duel ? q.id !== p.duel.id : q.duel) continue;
         if (Math.hypot(q.x - p.x, q.y - p.y) < 260) return true;
+      }
+      return false;
+    }
+    arenaTrapped(p) {
+      if (!p || p.dead) return false;
+      for (const q of this.players.values()) {
+        if (q === p || q.dead || !(q.hp > 0) || !q.A?.arenaTrap) continue;
+        // Duel isolation mirrors pressured(): a duelist feels only its partner's trap; bystanders never trap a duelist.
+        if (p.duel ? q.id !== p.duel.id : q.duel) continue;
+        if (this.teamsOn && sameTeam(p, q)) continue;
+        if (Math.hypot(q.x - p.x, q.y - p.y) < TRAP_RANGE) return true;
       }
       return false;
     }
