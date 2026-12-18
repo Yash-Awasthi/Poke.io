@@ -14,6 +14,7 @@ import { setupCanvas, canvasScale } from './canvas.js';
 import { leader } from './spectate.js';
 import { newRun, step, metres, rank, label, parseRuns } from './runs.js';
 import { dailySeed, dailyStarters, dayKey } from '/shared/daily.js';
+import { signatureMoveId } from '/shared/signatures.js';
 import { moveRows } from './movelist.js';
 import { regionRows } from './worldmap.js';
 import { stampRows, composeShot } from './share.js';
@@ -150,6 +151,30 @@ let src = null,
 $('#name').value = store.get('name') || '';
 $('#controls').value = store.get('controls') || 'follow';
 
+// BR-SIGNATURE: signature move lookup for the move bar, Info card and cast narration. Form keys win over species keys,
+// results (misses included) are cached per key, and a missing, junk or throwing lookup yields null so the frame loop never stops.
+const SIG_TITLE = 'Signature move (+25% power, +crit)';
+const sigCache = new Map();
+function sigMove(key) {
+  if (typeof key !== 'string' || !key) return null;
+  if (sigCache.has(key)) return sigCache.get(key);
+  let id = null;
+  try {
+    if (typeof signatureMoveId === 'function') {
+      const got = signatureMoveId(data, key);
+      if (typeof got === 'string' && data.moves && Object.hasOwn(data.moves, got) && data.moves[got]) id = got;
+    }
+  } catch {
+    id = null;
+  }
+  sigCache.set(key, id);
+  return id;
+}
+function sigFor(p, me) {
+  const key = (typeof p?.f === 'string' && p.f) || (typeof me?.form === 'string' && me.form) || (typeof p?.sp === 'string' && p.sp) || (typeof me?.sp === 'string' && me.sp) || '';
+  return sigMove(key);
+}
+
 function card(form, live) {
   const p = data.pokemon[form],
     s = data.species[p.sp],
@@ -206,6 +231,9 @@ function card(form, live) {
     .sort((a, b) => data.moves[b[0]].p - data.moves[a[0]].p)
     .slice(0, 4);
   if (best.length) box.append(el('div', 'dim', `Signature moves: ${best.map(([mv, l]) => `${data.moves[mv].n} (Lv${l})`).join(', ')}`));
+  // BR-SIGNATURE: the line's real signature move from the shared lookup, shown next to the top-power list above.
+  const sigId = sigMove(form);
+  if (sigId) box.append(el('div', 'dim', `★ Signature move: ${data.moves[sigId].n} (+25% power, +crit stage)`));
   box.append(moveList(form, live));
   return box;
 }
@@ -589,9 +617,23 @@ function duelWho(e, players, nameKeys, idKeys) {
 // BR-HOT heal ticks fire every ~0.5 s and an ally AOE heal can emit several fx at once, so own-heal narration is coalesced.
 const HEAL_SAY_MS = 1500;
 let healFxAt = 0;
+// BR-SIGNATURE: own signature-move casts can arrive in bursts (multi-hit or AOE), so the sting and dialog line are coalesced like BR-HOT.
+const SIG_SAY_MS = 1200;
+let sigFxAt = 0;
 function onFx(e, players) {
   stats.fxEvents = (stats.fxEvents || 0) + 1;
   const mine = e.id === me?.id;
+  if (e.sg && mine && me?.id != null) {
+    // Signature casts keep their cueForEvent cue below; this own-cast block adds the impact sting and one coalesced dialog line.
+    const nowMs = performance.now();
+    if (nowMs - sigFxAt >= SIG_SAY_MS) {
+      sigFxAt = nowMs;
+      const m = typeof e.mv === 'string' ? data.moves?.[e.mv] : null;
+      const name = (typeof m?.n === 'string' && m.n.trim()) || (typeof e.s === 'string' && e.s.trim()) || '';
+      say(name ? `${name} ★` : 'Signature move!');
+      audio.play('super');
+    }
+  }
   const sound = cueForEvent(e);
   if (sound && e.k !== 'dmg' && near(e, players)) {
     audio.play(sound, e.t);
@@ -939,18 +981,24 @@ function hud(players, now) {
   });
   setOnce('party', JSON.stringify(me.party) + (p?.f || '') + me.swapCd, () => renderParty(p));
 
+  const sig = sigFor(p, me);
   moveBtns.forEach((b, i) => {
     const mv = me.moves[i],
-      m = data.moves[mv];
-    setOnce('mv' + i, mv, () => {
+      m = data.moves[mv],
+      isSig = !!m && !!sig && mv === sig;
+    b.classList.toggle('sig', isSig);
+    setOnce('mv' + i, `${mv}|${isSig ? 1 : 0}`, () => {
       b.textContent = '';
       b.classList.toggle('empty', !m);
       if (m && TYPE_UI[m.t]) paintType(b, m.t);
       else clearType(b);
-      b.append(el('span', 'k', `${i + 1}`), m ? m.n : '—', el('span', 'ty', m ? `${KIND[m.k]?.label || String(m.k || '').toUpperCase()} · ${m.t}${m.p ? ' ' + m.p : ''}` : ''), el('div', 'cd'));
-      b.title = m
+      b.append(el('span', 'k', `${i + 1}`), m ? m.n : '—');
+      if (isSig) b.append(el('span', 'sigBadge', '★'));
+      b.append(el('span', 'ty', m ? `${KIND[m.k]?.label || String(m.k || '').toUpperCase()} · ${m.t}${m.p ? ' ' + m.p : ''}` : ''), el('div', 'cd'));
+      const desc = m
         ? `${m.n}: ${KIND_HELP[m.k] || 'Move'}. ${m.c} ${m.t}, power ${m.p || '-'}, PP ${m.pp}${m.ail !== 'none' ? `, may cause ${m.ail}` : ''}${m.mh[1] > 1 ? `, hits ${m.mh[0]}-${m.mh[1]}x` : ''}`
         : '';
+      b.title = isSig ? `${desc} ★ ${SIG_TITLE}` : desc;
     });
     const cd = b.querySelector('.cd');
     if (m && cd) cd.style.height = `${Math.min(1, me.cd[i] / cooldown(m.pp, m.p)) * 100}%`;

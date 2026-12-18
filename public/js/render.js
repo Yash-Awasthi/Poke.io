@@ -87,6 +87,10 @@ const FORM_BURST = [fxColors('psychic').fill, FX_TOKENS.level, fxColors('water')
 // BR-HOT: kind 'heal' has no FX_LIFE/textStyle entry in fx-theme.js (not owned here), so the renderer supplies its own lifetime and label.
 const HEAL_FX_LIFE = 0.9;
 const HEAL_LABELS_MAX = 8;
+// BR-SIGNATURE: kind 'sig' is a renderer-only marker (not in fx-theme.js), so it gets its own lifetime, plate cap and coalesce radius.
+const SIG_FX_LIFE = 1;
+const SIG_LABELS_MAX = 6;
+const SIG_MARK_RADIUS = 120;
 
 export class Renderer {
   constructor(canvas, mini, data) {
@@ -378,7 +382,33 @@ export class Renderer {
     }
     const life = lifeFor(ev) || (ev.k === 'heal' ? HEAL_FX_LIFE : 0);
     if (life > 0 && ev.x !== undefined) this.pushFx({ ...ev, t0: now, life });
+    if (ev.sg) {
+      const ax = Number.isFinite(ev.x) ? ev.x : Number.isFinite(p?.x) ? p.x : NaN;
+      const ay = Number.isFinite(ev.y) ? ev.y : Number.isFinite(p?.y) ? p.y - (Number.isFinite(p?.r) ? p.r : 0) : NaN;
+      if (Number.isFinite(ax) && Number.isFinite(ay)) {
+        // BR-SIGNATURE: gold star burst at the cast point plus a dedicated marker plate; emit() applies the particle budget and reduced-motion tier.
+        emit(ax, ay, 14, [FX_TOKENS.level, FX_TOKENS.white, FX_TOKENS.capture], { spd: 170, up: 70, life: 0.75, size: 4, shape: 'star', jit: 18 });
+        this.pushSigMarker(ax, ay, now);
+      }
+    }
     void M;
+  }
+
+  // BR-SIGNATURE: refresh a fresh marker within SIG_MARK_RADIUS so recasts share one fx slot; otherwise push a new evictable marker.
+  pushSigMarker(x, y, now) {
+    const fx = this.fx;
+    for (let i = fx.length - 1; i >= 0; i--) {
+      const m = fx[i];
+      if (!m || m.k !== 'sig') continue;
+      if (!Number.isFinite(m.x) || !Number.isFinite(m.y) || !Number.isFinite(m.t0) || !Number.isFinite(m.life)) continue;
+      if (!(now - m.t0 < m.life) || Math.hypot(m.x - x, m.y - y) > SIG_MARK_RADIUS) continue;
+      m.x = Math.round(x);
+      m.y = Math.round(y);
+      m.t0 = now;
+      m.life = SIG_FX_LIFE;
+      return m;
+    }
+    return this.pushFx({ k: 'sig', x: Math.round(x), y: Math.round(y), t0: now, life: SIG_FX_LIFE });
   }
 
   // Bounded in-place insert: shape cap 48, evicting the oldest non-priority effect first.
@@ -629,6 +659,8 @@ export class Renderer {
     }
     // BR-HOT: textStyle has no 'heal' entry, so drawLabels skips heal fx; draw their REGEN plate here instead.
     this.drawHealLabels(g, now, M, screen, rect);
+    // BR-SIGNATURE: 'sig' markers are renderer-only, so their gold SIGNATURE plate is drawn here too.
+    this.drawSigLabels(g, now, M, screen, rect);
 
     // 12. Reticle, touch stick, minimap.
     if (input && mp && !mp.d) this.drawAim(input, snap, now, M);
@@ -686,6 +718,31 @@ export class Renderer {
       const sp = screen(f.x, f.y);
       if (!sp || !Number.isFinite(sp[0]) || !Number.isFinite(sp[1])) continue;
       const rise = motion ? 0 : 14 * (1 - Math.pow(1 - Math.min(1, prog / 0.45), 3));
+      const alpha = prog < 0.6 ? 1 : Math.max(0, 1 - (prog - 0.6) / 0.4);
+      const y = Math.round(sp[1]) - 24 - Math.round(rise);
+      if (labelPlate(g, Math.round(sp[0]), y, style, { alpha, rect, measure })) drawn++;
+    }
+    return drawn;
+  }
+
+  // BR-SIGNATURE: gold SIGNATURE plate for each live sig marker, capped per frame; zero rise under reduced motion, plate still drawn.
+  drawSigLabels(g, now, M, screen, rect) {
+    if (!g || !Number.isFinite(now) || typeof screen !== 'function') return 0;
+    const fx = this.fx;
+    if (!Array.isArray(fx) || !fx.length) return 0;
+    const motion = !!M?.motion;
+    const style = { kind: 'sig', text: '★ SIGNATURE', main: '★ SIGNATURE', tags: [], tier: 8, px: 8, fill: FX_TOKENS.level };
+    const measure = (text, px) => this.measureLabel(text, px);
+    let drawn = 0;
+    for (let i = 0; i < fx.length && drawn < SIG_LABELS_MAX; i++) {
+      const f = fx[i];
+      if (!f || f.k !== 'sig') continue;
+      if (!Number.isFinite(f.x) || !Number.isFinite(f.y) || !Number.isFinite(f.t0) || !Number.isFinite(f.life) || f.life <= 0) continue;
+      const prog = (now - f.t0) / f.life;
+      if (!(prog >= 0 && prog < 1)) continue;
+      const sp = screen(f.x, f.y);
+      if (!sp || !Number.isFinite(sp[0]) || !Number.isFinite(sp[1])) continue;
+      const rise = motion ? 0 : 16 * (1 - Math.pow(1 - Math.min(1, prog / 0.45), 3));
       const alpha = prog < 0.6 ? 1 : Math.max(0, 1 - (prog - 0.6) / 0.4);
       const y = Math.round(sp[1]) - 24 - Math.round(rise);
       if (labelPlate(g, Math.round(sp[0]), y, style, { alpha, rect, measure })) drawn++;

@@ -23,7 +23,8 @@ import {
   stageMul,
   typeMul,
 } from './util.js';
-import { HOT, OWN_AOE, sameTeam } from '../rules.js';
+import { HOT, OWN_AOE, SIGNATURE, sameTeam } from '../rules.js';
+import { signatureMoveId } from '../signatures.js';
 
 // Single-target ally heals pick the most-injured living own-side member; party heals touch the whole own side.
 const HEAL_ONE = new Set(['heal-pulse', 'floral-healing', 'purify']);
@@ -211,10 +212,31 @@ export function WorldCombat(Base) {
     moveType(a, m) {
       return m.t === 'normal' && a.A.ate ? a.A.ate : m.t;
     }
+    // BR-SIGNATURE: resolves the signature move id for a player's current species line. Pure read, no RNG.
+    signatureMove(p) {
+      if (!p) return null;
+      try {
+        return signatureMoveId(this.d, p.form || p.sp) ?? null;
+      } catch {
+        return null;
+      }
+    }
+    // True when m is a's species-line signature: compare stamped move id, or fall back to data identity / display name for manual test moves.
+    isSignature(a, m) {
+      if (!m) return false;
+      const sid = this.signatureMove(a);
+      if (!sid) return false;
+      if (m.id !== undefined && m.id !== null) return m.id === sid;
+      const dm = this.d?.moves?.[sid];
+      if (!dm) return false;
+      if (dm === m) return true;
+      return typeof m.n === 'string' && m.n !== '' && typeof dm.n === 'string' && dm.n !== '' && m.n === dm.n;
+    }
     useMove(p, slot) {
       const name = p.moves[slot],
         m = this.d.moves[name];
       if (!m || p.cd[slot] > 0) return;
+      const sg = this.isSignature(p, m);
       let cd = cooldown(m.pp, m.p) * (p.boss ? 1.5 : 1) * (p.A.truant ? 1.5 : 1) * (this.held(p).cd || 1);
       if (m.c === 'status' && p.A.prankster) cd *= 0.5;
       if (this.pressured(p)) cd *= 1.25;
@@ -229,6 +251,7 @@ export function WorldCombat(Base) {
         ay = Math.sin(p.aim),
         type = this.moveType(p, m);
       const f = { k: kind, mv: name, t: type, id: p.id, x: Math.round(p.x), y: Math.round(p.y), a: +p.aim.toFixed(2), r: Math.round(p.r) };
+      if (sg) f.sg = 1;
       const hitIn = (cx, cy, rad, o) => {
         const locked = !!p.duel;
         for (const q of this.players.values()) {
@@ -508,6 +531,7 @@ export function WorldCombat(Base) {
       if (A.ate && m.t === 'normal' && !o.stabTypes) k *= 1.2;
       if (A.tintedLens && eff < 1) k *= 2;
       if (a.ffire && type === 'fire') k *= 1.5;
+      if (this.isSignature(a, m)) k *= SIGNATURE.power;
       return k;
     }
     takeMul(q, a, type, eff, o) {
@@ -517,7 +541,7 @@ export function WorldCombat(Base) {
       if (A.multiscale && q.hp >= q.mh) k *= 0.5;
       if (A.filter && eff > 1) k *= 0.75;
       if (A.fluffy) k *= (o.contact ? 0.5 : 1) * (type === 'fire' ? 2 : 1);
-      if (q.ab === 'dry-skin' && type === 'fire') k *= 1.25;
+      if ((q.A?.drySkin || q.ab === 'dry-skin') && type === 'fire') k *= 1.25;
       return k;
     }
     // Combos reward setting up: soak then shock, exploit a disabled target, keep hitting the same foe.
@@ -574,13 +598,18 @@ export function WorldCombat(Base) {
       if (m.c !== 'status' || o.pw) {
         const phys = m.c === 'physical',
           wasWet = q.wet > 0;
-        let atk = a.stat[phys ? 0 : 2] * stageMul(a.st[phys ? 0 : 2]) * this.atkMul(a, phys);
-        const def = q.stat[phys ? 1 : 3] * stageMul(q.st[phys ? 1 : 3]) * this.defMul(q, phys);
+        // Unaware (BR-SIGNATURE slice): attacker Unaware ignores the target's defensive stages; defender Unaware (already Mold-Breaker-suppressed in qA) ignores the attacker's offensive stages.
+        const ai = phys ? 0 : 2,
+          di = phys ? 1 : 3;
+        let atk = a.stat[ai] * stageMul(qA.unaware ? 0 : a.st[ai]) * this.atkMul(a, phys);
+        const def = q.stat[di] * stageMul(a.A.unaware ? 0 : q.st[di]) * this.defMul(q, phys);
         if (phys && a.status === 'burn' && !a.A.guts) atk /= 2;
         let eff = typeMul(this.d.types, type, q.types);
         if (eff === 0 && a.A.scrappy && (type === 'normal' || type === 'fighting')) eff = 1;
         if (qA.wonderGuard && eff <= 1) return this.fx.push({ k: 'dmg', id: q.id, x: Math.round(q.x), y: Math.round(q.y - q.r), v: 0, e: 0 });
-        const crit = !qA.noCrit && this.rand() < CRIT[Math.min(3, m.cr + (a.A.superLuck ? 1 : 0) + (I.crit || 0))];
+        // BR-SIGNATURE: a species-line signature move adds one crit stage; same single crit draw as before.
+        const sig = this.isSignature(a, m);
+        const crit = !qA.noCrit && this.rand() < CRIT[Math.min(3, (m.cr || 0) + (sig ? SIGNATURE.crit : 0) + (a.A.superLuck ? 1 : 0) + (I.crit || 0))];
         // Partner shots use the partner's own types for STAB and ignore the owner's Protean/Adaptability.
         const stabTypes = o.stabTypes || a.types,
           stab = stabTypes.includes(type) || (!o.stabTypes && a.A.protean) ? (!o.stabTypes && a.A.adaptability ? 2 : 1.5) : 1;
