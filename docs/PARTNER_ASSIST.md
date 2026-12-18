@@ -6,7 +6,7 @@ Status: landed on branch `loop/iter-12-br-assist` (BR-ASSIST, `user_requirement.
 ## How partners help now
 
 - Your party list holds benched Pokémon only. `PARTY_MAX` is 2 in `shared/world/util.js`, so you field one active Pokémon plus up to two benched partners (three in total).
-- The benched partners follow your trail. Bench slot 0 sits 6 trail marks behind you and slot 1 sits 9 marks behind (`followerPos(p, i + 1)` in `shared/world/movement.js`; a trail mark is recorded every 14 px you travel, up to 30 marks).
+- The benched partners follow your trail. Bench slot 0 sits 6 trail marks behind you and slot 1 sits 9 marks behind (`followerPos(p, i + 1)` in `shared/world/movement.js`; a trail mark is recorded each time you move more than 14 px from the last one, up to 30 marks).
 - One assist tick runs every 0.5 s (`ASSIST.tick`). On each tick, ready and healthy partners are checked in bench order, each gets at most one chance roll, and at most one partner can assist per tick.
 - An assist is the partner's own attack, not a copy of your shot. It uses the partner's damaging move of its own type, that move's type, and the partner's own types for same-type bonus (STAB).
 - The shot starts at the partner's trail position and flies at the nearest eligible target. Its power is scaled by the partner's level relative to yours and capped at 12% of the target's maximum HP. The damage formula still uses your level and attacking stats; the partner contributes its move, type, STAB types and scaled power.
@@ -17,7 +17,7 @@ At each assist tick, a bench partner assists only if every condition below holds
 
 - **Ready:** the cooldown for its bench slot has reached 0. A partner that just assisted waits `ASSIST.cooldown` (3.0 s) before it is ready again.
 - **Healthy:** the partner is not `fainted` and has HP above 0. A knocked-out bench partner is skipped until it recovers.
-- **Owner able:** you are alive, not in a catch duel, and have at least one benched partner. During a duel `followers()` returns before anything else, so the tick timer and cooldowns freeze and resume when the duel ends.
+- **Owner able:** you are alive, not in a catch duel, and have at least one benched partner. During a duel `followers()` returns at its duel guard before the tick timer and cooldowns are updated, so they freeze and resume when the duel ends.
 - **Target in range:** the nearest target within `ASSIST.range` (380) of the partner's trail position is taken. A target is eligible when it is alive, not spawn-protected, not in a duel, and in team mode not on your team. Any non-teammate counts (wilds, bosses, bots, NPCs, other players); your aim is ignored and distance is measured to the target's centre, with no target radius added. Ties keep the first in entity order.
 - **Own-type damaging move:** the partner must have a damaging move (`c !== 'status'`) whose type is one of the partner form's own types (`pokemon[form].t`) and that is not immune against the chosen target. Among those moves the partner takes the best score: power × effectiveness ÷ cooldown^0.35, where cooldown is `0.35 + 9 / PP + power / 110`; ties keep the earlier move. The target is picked first, so a partner with no move that can hit it skips this tick without trying another target. A partner with only status or off-type moves never assists.
 - **Supplement:** at least one of these must hold for the chosen move:
@@ -70,4 +70,4 @@ No roll is drawn when a check before the chance roll fails (no target, no own-ty
 ## Tuning
 
 - Change the values of `ASSIST` in `shared/rules.js`; `followers()` in `shared/world/movement.js` reads every number from that object. Update `ASSIST_RULE` only if the rule text itself changes.
-- Tuning is a balance change: rerun the balance tools (`node tools/tournament.mjs --matches 1000 --seed 20260815 --level 20 --md docs/BALANCE.md` and `node tools/dominance.mjs`, both described in `docs/BALANCE.md`) before treating new numbers as settled, and let the BR-FUN play-feel work confirm the change.
+- Tuning is a balance change: rerun the balance tools (`node tools/tournament.mjs --matches 1000 --seed 20260815 --level 20 --md docs/BALANCE.md` and `node tools/dominance.mjs`; see `docs/BALANCE.md` and `docs/DOMINANCE.md`) before treating new numbers as settled, and let the BR-FUN play-feel work confirm the change.
