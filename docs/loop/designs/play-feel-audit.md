@@ -37,6 +37,8 @@ Status: design tick + harness landed in iteration 20; iteration 21 landed R1 mel
 
 ## Baseline and measured register
 
+Iteration-21 reruns after R1-R3: `docs/BALANCE.md` digest `3c45d059...` (1000 matches, 866 decided / 134 draws, Position A 0.484 [0.451, 0.517], 4 moves flagged dominant: bubble 0.797, bubble-beam 0.769, water-pulse 0.741 and one more) and `docs/DOMINANCE.md` (600 games / 150 draws, Position A 0.509, orb-farm 0.728, ranged-kite 0.539, melee-chase 0.299; melee vs ranged 0.524, vs farm 0.512). The iteration-20 baseline column below remains the pre-redesign snapshot for comparison.
+
 Baseline source column cites docs from before iteration 20 (`docs/BALANCE.md` digest `e4e33109`, 1000 matches, 861 decided / 139 draws, Position A 0.491; `docs/DOMINANCE.md` 600 games / 113 draws, Position A 0.466, orb-farm 0.751, ranged-kite 0.624, melee-chase 0.185, no dominant move, strongest tested bubble-beam 0.695). Harness column cites `docs/PLAYTEST.md` at seed 20261219, dt 0.05, digest `7b92532...`; the observed column is the iteration-21 after-run (R1-R3 plus the corrected harness) and the previous run was `86bb67cc...`. Sign-off: `[ ]` until the owner accepts a redesign.
 
 | id    | flat spot                                                             | scenario.metric (falsifier)                                      | baseline observed                                          | harness observed (seed 20261219, dt 0.05)                                                                                                                                                                 | proposed target                                                                      | owner BR       | status      | sign-off |
