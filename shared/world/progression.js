@@ -2,6 +2,7 @@
 import { TRAITS, traitFor } from '../personality.js';
 import { isOwnType, tutorAtLevel, tutorEntries } from '../typedMoves.js';
 import { ABIL, HELD, HELD_NAMES, MON_KEYS, PARTY_MAX, PC_MAX, SPAWN_PROT, UPGRADE_MAX, UPGRADE_STEP, WEATHER, bodySize, calcStat, clamp, cooldown, natureMul, pickAbility } from './util.js';
+import { BOND, bondTier, clampBond } from '../friendship.js';
 
 const LEARNSET_SRC = 0,
   TUTOR_SRC = 1;
@@ -117,6 +118,8 @@ export function WorldProgression(Base) {
         townT: 0,
         town: null,
       });
+      p.bd = p.wild ? (p.bd ?? BOND.wildStart) : clampBond(p.bd ?? BOND.start);
+      p.bdDist = p.bdDist ?? 0;
       // Trait comes from a pure hash (no main RNG draw), so it leaves the shiny/iv/nat draw order above untouched.
       p.tr = traitFor(this.seed, p.sp, p.iv, p.id, p.rf);
       p.exp = this.expAt(sp, lvl);
@@ -132,14 +135,16 @@ export function WorldProgression(Base) {
       p.hy = p.y;
     }
     /**
-     * Build a plain Pokémon snapshot (MON_KEYS keys in order plus tr after nat and a final fainted flag) without touching world state,
+     * Build a plain Pokémon snapshot (MON_KEYS keys in order plus tr and bd after nat, and a final fainted flag) without touching world state,
      * mutating the extra arrays, or emitting fx.
      * `tr` is the personality trait, computed by the pure hash traitFor(seed, sp, iv, id, rf) with no main RNG draw;
      * extra.id salts the hash and extra.tr overrides it only when it is one of TRAITS.
+     * `bd` is the bond value, clamped via clampBond and defaulting to BOND.start when extra.bd is undefined; it draws no main RNG.
      * RNG draws: 6 for iv only when extra.iv is not a 6-element array; 1 for nat only when extra.nat is not an integer in [0,24]; 0 otherwise (shiny is never rolled; startMoves is deterministic).
      * @param {string} sp Species id; unknown ids fall back to the first starter.
      * @param {number} [lvl=5] Level, rounded and clamped to [1, 100].
-     * @param {any} [extra] Optional overrides: rf, form, iv (6 numbers), nat (0..24), shiny, up (6 numbers), moves, hp, tr (one of TRAITS), id (hash salt).
+     * @param {any} [extra] Optional overrides: rf, form, iv (6 numbers), nat (0..24), shiny, up (6 numbers), moves, hp, tr (one of TRAITS), id (hash salt),
+     *   bd (bond clamped via clampBond; defaults to BOND.start; no main RNG draw).
      * @returns {object|null} Plain mon snapshot, or null when neither the form nor the base form has Pokémon data.
      */
     makeMon(sp, lvl = 5, extra = {}) {
@@ -153,11 +158,13 @@ export function WorldProgression(Base) {
       const up = Array.isArray(extra.up) && extra.up.length === 6 ? extra.up.map(v => clamp(Math.floor(Number(v)) || 0, 0, UPGRADE_MAX)) : [0, 0, 0, 0, 0, 0];
       // Pure hash over the normalised sp/rf and computed iv: no main RNG draw. extra.tr is honoured only when it is a known trait.
       const tr = extra.tr && TRAITS.includes(extra.tr) ? extra.tr : traitFor(this.seed, sp, iv, extra.id ?? 0, rf);
+      const bd = extra.bd !== undefined ? clampBond(extra.bd) : BOND.start;
       const given = Array.isArray(extra.moves) ? extra.moves.filter(mv => this.d.moves[mv]).slice(0, 4) : [];
       const moves = given.length ? given : this.startMoves(form, lvl);
       const pk = this.d.pokemon[form] || this.d.pokemon[this.d.species[sp]?.base];
       if (!pk) return null;
-      const mh = Math.round(calcStat(pk.s[0], lvl, true, iv[0]) * (1 + up[0] * UPGRADE_STEP));
+      let mh = Math.round(calcStat(pk.s[0], lvl, true, iv[0]) * (1 + up[0] * UPGRADE_STEP));
+      if (bd >= BOND.friendly) mh = Math.round(mh * BOND.hpBonus);
       const hp = extra.hp !== undefined && Number.isFinite(extra.hp) ? clamp(Math.round(extra.hp), 1, mh) : mh;
       return {
         rf,
@@ -172,6 +179,7 @@ export function WorldProgression(Base) {
         iv,
         nat,
         tr,
+        bd,
         up,
         pts: 0,
         status: null,
@@ -310,6 +318,7 @@ export function WorldProgression(Base) {
       p.kg *= p.A.heavy || 1;
       const upMul = i => 1 + p.up[i] * UPGRADE_STEP;
       p.mh = Math.round(calcStat(s[0], p.lvl, true, p.iv[0]) * upMul(0) * (p.npc ? 1.6 : 1)) * (gmax ? 2 : 1) * (p.boss ? 3 : 1);
+      if (clampBond(p.bd ?? 0) >= BOND.friendly) p.mh = Math.round(p.mh * BOND.hpBonus);
       p.stat = [1, 2, 3, 4, 5].map(i => Math.round(calcStat(s[i], p.lvl, false, p.iv[i]) * natureMul(p.nat, i - 1) * upMul(i)));
       p.hp = old ? clamp(p.hp + p.mh - old, 1, p.mh) : p.mh;
       // Size follows the current form's actual PokeAPI height only (user_requirement.md items 1-3):
@@ -374,6 +383,8 @@ export function WorldProgression(Base) {
       m.hots = Array.isArray(p.hots) ? p.hots.map(h => ({ ...h })) : [];
       // tr is not in MON_KEYS (shared util list), so carry it explicitly so bench snapshots keep their trait.
       m.tr = p.tr;
+      m.bd = clampBond(p.bd ?? BOND.start);
+      m.bdDist = p.bdDist ?? 0;
       return m;
     }
     load(p, m) {
@@ -381,6 +392,8 @@ export function WorldProgression(Base) {
       p.hots = Array.isArray(m.hots) ? m.hots.map(h => ({ ...h })) : [];
       // Keep a valid stored trait; legacy snapshots without one (or with an unknown value) recompute it by pure hash.
       p.tr = typeof m.tr === 'string' && TRAITS.includes(m.tr) ? m.tr : traitFor(this.seed, p.sp || m.sp, p.iv || m.iv, p.id, p.rf || m.rf);
+      p.bd = clampBond(m.bd ?? BOND.start);
+      p.bdDist = m.bdDist ?? 0;
       p.temp = null;
       p.wet = 0;
       p.chain = { id: 0, n: 0, t: 0 };
@@ -475,7 +488,40 @@ export function WorldProgression(Base) {
         this.levelUp(p);
       }
     }
+    /**
+     * Add (or subtract) bond on a player or mon snapshot, clamped to [0, 255] by clampBond; non-finite amounts count as 0.
+     * Draws no main RNG. A tier change recalculates a living, initialised Pokemon (to apply the friendly max-HP bonus),
+     * and a tier-up on a human pushes one `{ k: 'txt', id, s }` fx announcement.
+     * @param {any} p Player or mon object; falsy or non-object values are ignored.
+     * @param {number} amt Bond delta; negative values are allowed.
+     * @returns {number} New clamped integer bond value (0 when p is ignored).
+     */
+    gainBond(p, amt) {
+      if (!p || typeof p !== 'object') return 0;
+      const before = clampBond(p.bd ?? 0);
+      const add = Number.isFinite(amt) ? amt : 0;
+      const after = clampBond(before + add);
+      const was = bondTier(before);
+      const tier = bondTier(after);
+      p.bd = after;
+      if (tier.min !== was.min) {
+        if (!p.dead && p.form && Array.isArray(p.iv) && Array.isArray(p.up) && typeof this.recalc === 'function') this.recalc(p);
+        if (tier.min > was.min && !p.bot && !p.wild && Array.isArray(this.fx)) {
+          let who = p.name || 'Partner';
+          if (typeof this.spName === 'function') {
+            try {
+              who = this.spName(p) || who;
+            } catch {
+              who = p.name || 'Partner';
+            }
+          }
+          this.fx.push({ k: 'txt', id: p.id, s: `${who} became ${tier.n}!` });
+        }
+      }
+      return after;
+    }
     levelUp(p) {
+      this.gainBond(p, BOND.lvlGain);
       p.pts++;
       if (p.bot) this.autoUpgrade(p);
       this.learn(p, p.lvl);

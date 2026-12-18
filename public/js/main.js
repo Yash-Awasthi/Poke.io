@@ -16,6 +16,7 @@ import { newRun, step, metres, rank, label, parseRuns } from './runs.js';
 import { dailySeed, dailyStarters, dayKey } from '/shared/daily.js';
 import { signatureMoveId } from '/shared/signatures.js';
 import { traitInfo } from '/shared/personality.js';
+import { bondInfo } from '/shared/friendship.js';
 import { moveRows } from './movelist.js';
 import { regionRows } from './worldmap.js';
 import { stampRows, composeShot } from './share.js';
@@ -197,6 +198,68 @@ function traitText(tr) {
   return t.desc ? `Trait: ${t.name} — ${t.desc}` : `Trait: ${t.name}`;
 }
 
+// BR-FRIENDSHIP: bond display read for the Info card, HUD badge and party slot tooltips. shared/friendship.js
+// bondValue accepts only finite numbers and clamps them to an integer 0..255 (floor, like clampBond); anything else
+// is null so legacy snapshots without bd leave the HUD badge, party title and setOnce keys exactly as before.
+function bondValue(bd) {
+  if (typeof bd !== 'number' || !Number.isFinite(bd)) return null;
+  return Math.max(0, Math.min(255, Math.floor(bd)));
+}
+// Landed bondInfo(value) returns { bd, id, n, d, next, perks }; the reader also tolerates { tier/name/label/title,
+// desc/perks/reward/r/e } and ignores the 'unknown' sentinel. A missing, throwing or 'unknown' lookup still yields a
+// readable Bond: <value>/255 line (name and perks empty).
+function bondRead(bd) {
+  const value = bondValue(bd);
+  if (value === null) return null;
+  const fallback = { value, key: 'bond', name: '', perks: '' };
+  let info = null;
+  try {
+    if (typeof bondInfo === 'function') info = bondInfo(value);
+  } catch {
+    info = null;
+  }
+  if (!info) return fallback;
+  if (typeof info === 'string') {
+    const name = info.trim();
+    return name && name.toLowerCase() !== 'unknown' ? { value, key: name, name, perks: '' } : fallback;
+  }
+  if (typeof info !== 'object') return fallback;
+  try {
+    if (info.id === 'unknown' || info.tier === 'unknown') return fallback;
+    const pick = keys => {
+      for (const k of keys) {
+        const v = info[k];
+        if (typeof v === 'string' && v.trim()) return v.trim();
+        if (Array.isArray(v)) {
+          const list = v
+            .filter(x => typeof x === 'string')
+            .map(x => x.trim())
+            .filter(Boolean);
+          if (list.length) return list.join(', ');
+        }
+      }
+      return '';
+    };
+    const name = pick(['n', 'name', 'label', 'title']),
+      perks = pick(['d', 'desc', 'perks', 'reward', 'r', 'e']);
+    if (!name && !perks) return fallback;
+    const id = typeof info.id === 'string' && info.id.trim() ? info.id.trim() : '';
+    return { value, key: id || name || 'bond', name, perks };
+  } catch {
+    return fallback;
+  }
+}
+// Info line wording: Bond: <bd>/255 — <Tier> (<perks>); a non-numeric bd (e.g. NaN) reads as 0 like an old snapshot.
+function bondLine(bd) {
+  const b = bondRead(bd) ?? bondRead(0);
+  if (!b.name) return `Bond: ${b.value}/255`;
+  return b.perks ? `Bond: ${b.value}/255 — ${b.name} (${b.perks})` : `Bond: ${b.value}/255 — ${b.name}`;
+}
+// HUD badge and party slot tooltips repeat the same wording as the Info line.
+function bondTip(bd) {
+  return bondLine(bd);
+}
+
 function card(form, live) {
   const p = data.pokemon[form],
     s = data.species[p.sp],
@@ -239,6 +302,8 @@ function card(form, live) {
     box.append(el('div', 'dim', `Nature: ${NATURES[n]}${plus !== undefined ? ` (+${STAT_NAMES[plus + 1]} −${STAT_NAMES[minus + 1]})` : ' (neutral)'} · IVs ${live.iv.join('/')}`));
     const tr = traitRead(live.tr);
     if (tr) box.append(el('div', 'dim', traitText(live.tr)));
+    // BR-FRIENDSHIP: every live Pokémon shows its bond; legacy snapshots without bd read as 0/255
+    box.append(el('div', 'dim', bondLine(live.bd ?? 0)));
     box.append(el('div', 'dim', `Upgrades: ${live.up.map((u, i) => `${STAT_NAMES[i]} ${u}`).join(' · ')}`));
     if (live.item) box.append(el('div', 'dim', `Holding ${HELD[live.item].n}: ${HELD[live.item].e}`));
   } else {
@@ -939,9 +1004,11 @@ function hud(players, now) {
     const hot = hotStatus(me);
     const env = envZoneAt(snap?.z, p.x, p.y); // BR-ENVCOMBAT: only appends to the key when inside a known env zone, so env-free snapshots keep the old key
     const tr = traitRead(me.tr ?? p.tr); // BR-PERSONALITY: active trait from mine(p).tr with p.tr fallback; null hides the trait badge and leaves every key below unchanged
+    const rawBond = me.bd ?? p.bd; // BR-FRIENDSHIP: active bond from mine(p).bd with p.bd fallback; non-numeric hides the badge and leaves every key below unchanged
+    const bond = bondValue(rawBond) !== null ? bondRead(rawBond) : null;
     setOnce(
       'st',
-      `${p.s}|${me.temp?.k}|${me.temp?.t}|${me.wx?.t}|${me.wx?.s}|${p.pt}|${me.streak}|${me.duel ? 1 : 0}|${p.dl ? 1 : 0}|${assist ? `${assist.cls}:${assist.text}` : ''}${hot ? '|' + hot.key : ''}${env ? '|' + env.kind : ''}${tr ? '|' + tr.name : ''}`,
+      `${p.s}|${me.temp?.k}|${me.temp?.t}|${me.wx?.t}|${me.wx?.s}|${p.pt}|${me.streak}|${me.duel ? 1 : 0}|${p.dl ? 1 : 0}|${assist ? `${assist.cls}:${assist.text}` : ''}${hot ? '|' + hot.key : ''}${env ? '|' + env.kind : ''}${tr ? '|' + tr.name : ''}${bond ? '|bd:' + bond.value + ':' + bond.key : ''}`,
       () => {
         const box = $('#meStatus');
         if (!box) return;
@@ -995,11 +1062,17 @@ function hud(players, now) {
           b.title = 'Trait: ' + tr.name + (tr.desc ? ' — ' + tr.desc : '');
           box.append(b, ' ');
         }
+        if (bond) {
+          // BR-FRIENDSHIP: token-painted bond badge; the tier name (or value when unnamed) is the state, the title repeats the full bond line
+          const b = el('span', 'badge bond', bond.name ? '♥ ' + bond.name.toUpperCase() : '♥ ' + bond.value);
+          b.title = bondTip(bond.value);
+          box.append(b, ' ');
+        }
         if (me.temp) box.append(`${me.temp.k === 'mega' ? 'MEGA' : 'DMAX'} ${me.temp.t}s `);
         if (p.pt) box.append('SAFE');
       },
     );
-    setOnce('ab', `${p.f}|${me.ab}${tr ? '|' + tr.name : ''}`, () => {
+    setOnce('ab', `${p.f}|${me.ab}${tr ? '|' + tr.name : ''}${bond ? '|bd:' + bond.value + ':' + bond.key : ''}`, () => {
       const a = data.abilities[me.ab];
       setText('#meAb', `${a?.n || me.ab}${ABIL[me.ab] ? '' : ' (no effect yet)'}`);
       const ab = $('#meAb');
@@ -1047,7 +1120,9 @@ function hud(players, now) {
       box.title = 'Pick up held items on the map';
     }
   });
-  setOnce('party', JSON.stringify(me.party) + (p?.f || '') + me.swapCd + (p?.tr || ''), () => renderParty(p));
+  // BR-FRIENDSHIP: append the raw active and bench bd values so party slot bond tooltips refresh when they change
+  const partyBd = [me.bd ?? p?.bd ?? null, ...(Array.isArray(me.party) ? me.party : []).map(m => m?.bd ?? null)];
+  setOnce('party', JSON.stringify(me.party) + (p?.f || '') + me.swapCd + (p?.tr || '') + '|' + JSON.stringify(partyBd), () => renderParty(p));
 
   const sig = sigFor(p, me);
   const trAct = me.tr ?? p?.tr,
@@ -1197,7 +1272,7 @@ function renderParty(p) {
   const box = $('#party');
   if (!box) return;
   box.textContent = '';
-  const slot = (form, lvl, hp, mh, sh, label, onClick, cls, trait) => {
+  const slot = (form, lvl, hp, mh, sh, label, onClick, cls, trait, bond) => {
     const b = el('button', `slot ${cls}`),
       img = el('img'),
       bar = el('i'),
@@ -1208,12 +1283,15 @@ function renderParty(p) {
     wrap.append(bar);
     b.append(img, el('span', 'lv', `Lv${lvl}`), wrap, el('span', 'key', label));
     const tip = traitText(trait); // BR-PERSONALITY: active and bench trait on the slot tooltip; empty when the trait is missing or unknown
-    if (tip) b.title = tip;
+    // BR-FRIENDSHIP: numeric bond joins the trait tooltip with ' · '; a missing or non-numeric bd keeps the old title unchanged
+    const bdTip = bondValue(bond) !== null ? bondTip(bond) : '';
+    const title = tip && bdTip ? `${tip} · ${bdTip}` : tip || bdTip;
+    if (title) b.title = title;
     if (onClick) b.onclick = onClick;
     box.append(b);
   };
-  if (p) slot(p.f, p.l, p.hp, p.mh, p.sh, 'ACTIVE', null, 'active', p.tr);
-  me.party.forEach((m, i) => slot(m.form, m.lvl, m.hp, m.mh, m.sh, m.fainted ? 'FAINTED' : me.swapCd > 0 ? '...' : i ? 'R×2' : 'R', () => src.swap(i), m.fainted ? 'fainted' : '', m.tr));
+  if (p) slot(p.f, p.l, p.hp, p.mh, p.sh, 'ACTIVE', null, 'active', p.tr, me.bd ?? p.bd);
+  me.party.forEach((m, i) => slot(m.form, m.lvl, m.hp, m.mh, m.sh, m.fainted ? 'FAINTED' : me.swapCd > 0 ? '...' : i ? 'R×2' : 'R', () => src.swap(i), m.fainted ? 'fainted' : '', m.tr, m.bd));
   for (let i = me.party.length; i < 2; i++) {
     const empty = el('div', 'slot empty', 'C + attack');
     empty.title = 'Hold C + attack a wild Pokémon to start a 1v1 duel; win to catch it';

@@ -108,6 +108,8 @@ On phones, drag anywhere to move and tap the move buttons. Aiming is automatic.
 - See [`docs/SUSTAIN.md`](docs/SUSTAIN.md) for the healing-over-time and own-party AOE rules.
 - **Terrain reactions**: Electric moves conduct on water (1.25x damage and wet on a water tile, then arc to up to 2 nearby targets at half power); Fire moves leave a burning patch on grass, Route, Forest and Volcano (8% max HP per 0.5 s plus burn, no knockout credit); Ice moves freeze water and Snowfield into a patch that slows non-Ice types to 0.5x speed.
 - See [`docs/ENVIRONMENT.md`](docs/ENVIRONMENT.md) for the terrain reaction rules.
+- **Personalities**: every individual has one of six traits that change how it fights and moves. Timid moves 12% faster below half HP, and wilds and bots below 35% HP flee. Aggressive deals 8% more damage, and aggressive bots and boss wilds spot foes 15% farther and hunt the weakest foe in reach. Curious picks up orbs from 25% farther, and wandering wilds and bots head for orbs within 400 px. Protective takes 8% less damage. Bold adds 1 crit stage at or above half HP. Calm makes bots and boss wilds spot foes 25% closer.
+- See [`docs/PERSONALITIES.md`](docs/PERSONALITIES.md) for the personality trait rules.
 
 ## World and progression
 

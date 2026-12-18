@@ -292,6 +292,11 @@ label {
   color: var(--pk-on-dark);
 }
 
+.badge.bond {
+  background: var(--pk-red);
+  color: var(--pk-on-dark);
+}
+
 /* ---------- start screen ---------- */
 #menu {
   position: fixed;

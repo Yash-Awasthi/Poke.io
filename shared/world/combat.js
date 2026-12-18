@@ -28,6 +28,7 @@ import { HOT, OWN_AOE, SIGNATURE, sameTeam } from '../rules.js';
 import { signatureMoveId } from '../signatures.js';
 import { ENV, terrainReaction } from '../terrainCombat.js';
 import { TRAITS } from '../personality.js';
+import { BOND, clampBond } from '../friendship.js';
 
 // BR-PERSONALITY: readonly string view of TRAITS so includes() takes a plain string under checkJs.
 const TRAIT_LIST = /** @type {readonly string[]} */ (TRAITS);
@@ -117,9 +118,10 @@ export function WorldCombat(Base) {
         moves = q.temp ? this.startMoves(form, q.lvl) : [...q.moves],
         hp = Math.max(1, Math.round(q.mh / (q.boss ? 3 : 1) / (q.temp?.k === 'gmax' ? 2 : 1))),
         up = [...(q.up || [0, 0, 0, 0, 0, 0])],
-        tr = this.persona(q); // BR-PERSONALITY: the caught individual keeps the trait it fought with
+        tr = this.persona(q), // BR-PERSONALITY: the caught individual keeps the trait it fought with
+        bd = clampBond(q.bd ?? BOND.wildStart); // BR-FRIENDSHIP: the caught wild keeps its bond progress (untracked wilds start at BOND.wildStart)
       let mon = null;
-      if (typeof this.makeMon === 'function') mon = this.makeMon(q.sp, q.lvl, { form, rf: q.rf, moves, hp, iv: [...q.iv], nat: q.nat, up, shiny: q.shiny, tr });
+      if (typeof this.makeMon === 'function') mon = this.makeMon(q.sp, q.lvl, { form, rf: q.rf, moves, hp, iv: [...q.iv], nat: q.nat, up, shiny: q.shiny, tr, bd });
       if (!mon) {
         mon = {
           rf: q.rf,
@@ -140,6 +142,7 @@ export function WorldCombat(Base) {
           st: [0, 0, 0, 0, 0],
           shiny: q.shiny,
           tr,
+          bd,
           item: null,
           pending: null,
           fainted: false,
@@ -155,6 +158,8 @@ export function WorldCombat(Base) {
           while (a.pc.length > PC_MAX) a.pc.shift();
         }
       }
+      // BR-FRIENDSHIP: catching a wild duel partner builds the catcher's bond; deterministic, no RNG.
+      if (typeof this.gainBond === 'function') this.gainBond(a, BOND.catchGain);
       q.hp = 0;
       q.dead = true;
       q.aggro = 0;
@@ -626,6 +631,8 @@ export function WorldCombat(Base) {
       if (this.isSignature(a, m)) k *= SIGNATURE.power;
       // BR-PERSONALITY: aggressive boosts own outgoing damage; partner assist shots carry o.stabTypes, so the owner's trait skips them.
       if (this.persona(a) === 'aggressive' && !o.stabTypes) k *= 1.08;
+      // BR-FRIENDSHIP: a friendly-or-better attacker deals bonus damage on own attacks; partner assist shots (o.stabTypes) skip it.
+      if (!o.stabTypes && clampBond(a.bd ?? 0) >= BOND.friendly) k *= BOND.dmgBonus;
       return k;
     }
     takeMul(q, a, type, eff, o) {
@@ -707,10 +714,22 @@ export function WorldCombat(Base) {
         if (qA.wonderGuard && eff <= 1) return this.fx.push({ k: 'dmg', id: q.id, x: Math.round(q.x), y: Math.round(q.y - q.r), v: 0, e: 0 });
         // BR-SIGNATURE: a species-line signature move adds one crit stage; same single crit draw as before.
         // BR-PERSONALITY: a bold attacker adds one crit stage while at or above half HP (capped at 3 with the other stages).
+        // BR-FRIENDSHIP: a bonded-or-better attacker adds one crit stage, stacked with the other terms and capped at 3 by the same single crit draw.
         const sig = this.isSignature(a, m);
         const crit =
           !qA.noCrit &&
-          this.rand() < CRIT[Math.min(3, (m.cr || 0) + (sig ? SIGNATURE.crit : 0) + (a.A.superLuck ? 1 : 0) + (I.crit || 0) + (this.persona(a) === 'bold' && a.hp >= a.mh * 0.5 ? 1 : 0))];
+          this.rand() <
+            CRIT[
+              Math.min(
+                3,
+                (m.cr || 0) +
+                  (sig ? SIGNATURE.crit : 0) +
+                  (a.A.superLuck ? 1 : 0) +
+                  (I.crit || 0) +
+                  (this.persona(a) === 'bold' && a.hp >= a.mh * 0.5 ? 1 : 0) +
+                  (clampBond(a.bd ?? 0) >= BOND.bonded ? BOND.critBonus : 0),
+              )
+            ];
         // Partner shots use the partner's own types for STAB and ignore the owner's Protean/Adaptability.
         const stabTypes = o.stabTypes || a.types,
           stab = stabTypes.includes(type) || (!o.stabTypes && a.A.protean) ? (!o.stabTypes && a.A.adaptability ? 2 : 1.5) : 1;
@@ -900,6 +919,8 @@ export function WorldCombat(Base) {
       const killer = k && k !== p ? k : null;
       if (killer) {
         killer.kills++;
+        // BR-FRIENDSHIP: a non-wild killer builds bond on a KO of someone else; deterministic, includes bots, no RNG or fx.
+        if (!killer.wild && p !== killer && typeof this.gainBond === 'function') this.gainBond(killer, BOND.koGain);
         if (!killer.wild) {
           killer.streak++;
           if (STREAK_TITLES[killer.streak]) this.fx.push({ k: 'feed', s: `${killer.name} is ${STREAK_TITLES[killer.streak]}! (${killer.streak} KOs)`, streak: killer.streak });
