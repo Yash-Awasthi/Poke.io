@@ -85,21 +85,23 @@ Every iteration lands on GitHub as its own green PR, then merges to `master`.
 6. When checks are green: `gh pr merge <n> --squash --delete-branch`, then fast-forward local `master` (`git switch master`, `git pull --ff-only`) and record the merge commit hash in `.loop/state.md`.
 7. Before releasing the lock, arm the next wake-up: create the one-shot `pokeio-loop-next` automation with `at: "in 1 minute"` and the `LOOP TICK` prompt targeting this session (same text as the watchdog prompt, see `.loop/tick-prompt.txt`). This applies to every tick that reached step 3, including failed and reverted ones; a tick that exited at step 1 or 2 must not create one. Then delete `.loop/lock`, stop.
 
-## Swarm protocol
+## Swarm protocol (quality-first, aligned with `/swarm-it`)
 
-Use swarms only when the task splits into two or three independent slices with disjoint file ownership (for example: renderer/HUD, simulation/mechanics, tests/docs). If slices touch the same file, they belong to the same worker.
+The canonical fan-out protocol is `C:\Users\Yash\.config\opencode\commands\swarm-it.md` ("Swarm Orchestrator"). When a task is larger than a single-file fix, the director follows it: optimise for maximum quality, breadth, depth and parallelism; cost, token efficiency and saving tokens are irrelevant. Never pick a cheaper or smaller approach, never skip a check, never trim verification to finish sooner. Take the time the work needs.
 
-1. **Director** writes a slice brief per lead: goal, owned paths, forbidden paths, acceptance command, relevant invariants, and the list of skill ids the lead expects to need. The director keeps `plan.md`, `BACKLOG.md`, `.loop/state.md` and the git commit for itself.
-2. **Lead** (`swarmN`) starts by inspecting its slice and writing `.loop/swarm/<iteration>/<slice>/SKILLS.md`: every required skill id, why it is needed, and which leaf gets it. Pick only ids from the available skill catalog. If a needed capability has no matching skill, say so instead of inventing an id.
-3. **Lead spawns leaves** (two to three `leaf` workers, in parallel when independent). Each leaf prompt is self-contained:
-   - the slice goal and exact owned files;
+Use swarms for every task that splits into independent, non-overlapping workstreams (most T1–T7 items, multi-file features, balance/visual/mechanics passes). A one-file crash fix with a single test may be done directly.
+
+1. **Director** inspects the workspace and task context, then decomposes the task into independent workstreams with explicit file/module ownership boundaries. It uses **all ten leads** `swarm1` through `swarm10` (one per TokenRouter key) when there is meaningful parallel work; no key is left idle if it can add quality or coverage. Every lead gets a complete self-contained prompt: exact slice, relevant paths/context, constraints, acceptance criteria, required evidence, and the instruction to read `C:\Users\Yash\.config\opencode\commands\swarm-it.md`. Launch all selected leads in parallel in the same turn. The director keeps `plan.md`, `BACKLOG.md`, `.loop/state.md` and the git commit for itself.
+2. **Lead** (`swarmN`) starts by inspecting its slice and the available skills list, then writes `.loop/swarm/<iteration>/<slice>/SKILLS.md`: every required skill id, why it is needed, and which leaf gets it. Pick only ids from the live skill catalog; never invent an id. If a needed capability has no matching skill, say so.
+3. **Lead spawns leaves**: divide the slice among **0, 2 or 3** `leaf` workers — exactly 1 leaf is forbidden (adds nothing); use 0 only for a tiny or truly indivisible slice, otherwise 2–3 leaves in parallel. Never run one leaf per lead when more can help. Each leaf prompt is self-contained:
+   - the slice goal, exact owned files and forbidden paths;
    - the constraints and invariants that apply;
-   - the acceptance command and expected result;
-   - an explicit instruction: "First invoke each required skill with the skill tool: `<ids>`. Follow their guidance before editing. Do not edit files outside your ownership. Report changed files and exact commands with results."
-   - When a leaf cannot load a skill, the lead inlines the essential rules in the prompt.
-4. **Lead verifies** the combined slice: reads the diff, runs the slice acceptance command, fixes integration only inside its ownership, writes `.loop/swarm/<iteration>/<slice>/REPORT.md` (changed files, commands, results, anything left open), and returns that summary. Leads never commit, push, or tick plan boxes; they report evidence to the director.
-5. **Director** reviews all reports, runs the full gates, ticks the plan/backlog box with combined evidence, and makes the single commit through the PR flow above.
-6. Limits: at most five leads and five leaves each per iteration for a large frontier track; three by three for ordinary work. Small fixes are done directly without a swarm. Split by file ownership and keep every slice's acceptance command independent so parallel leaves do not wait on each other.
+   - acceptance criteria, evidence required and the instruction to prioritise correctness/depth/verification over token conservation;
+   - the exact skill ids and usage instructions: "First invoke each required skill with the skill tool: `<ids>`. Follow their guidance before editing. Do not edit files outside your ownership. Report changed files and exact commands with results."
+   - If a leaf cannot load a skill, the lead inlines the essential rules in the prompt.
+4. **Lead verifies** the combined slice: waits for all leaves, reads the full diff, runs the slice acceptance commands, fixes integration inside its ownership, writes `.loop/swarm/<iteration>/<slice>/REPORT.md` (files changed, commands, results, unresolved issues), and returns that summary. Leads never commit, push, or tick plan boxes.
+5. **Director** waits for all leads, verifies their combined work against the original task, runs integration checks, resolves conflicts or gaps with follow-up work (another swarm round if needed), runs the full gates, ticks plan/backlog boxes with combined evidence, and lands one PR per iteration.
+6. Do not skip parallel fan-out for ambitious tasks. Push as wide and deep as the work supports while keeping file ownership disjoint. Prefer all ten leads over a narrow fan-out whenever the task has enough distinct slices; combine slices into ten workstreams if needed (e.g. one lead per module/file area, test suite, docs/evidence, cross-repo research, visual QA, balance measurement).
 
 ### Skill routing hints (director and leads choose from the live catalog)
 
