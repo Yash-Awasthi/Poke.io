@@ -287,6 +287,11 @@ label {
   color: var(--pk-ink);
 }
 
+.badge.trait {
+  background: var(--pk-purple);
+  color: var(--pk-on-dark);
+}
+
 /* ---------- start screen ---------- */
 #menu {
   position: fixed;

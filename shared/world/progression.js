@@ -1,4 +1,5 @@
 ﻿// WorldProgression: progression methods, mixed into World by sim.js.
+import { TRAITS, traitFor } from '../personality.js';
 import { isOwnType, tutorAtLevel, tutorEntries } from '../typedMoves.js';
 import { ABIL, HELD, HELD_NAMES, MON_KEYS, PARTY_MAX, PC_MAX, SPAWN_PROT, UPGRADE_MAX, UPGRADE_STEP, WEATHER, bodySize, calcStat, clamp, cooldown, natureMul, pickAbility } from './util.js';
 
@@ -116,6 +117,8 @@ export function WorldProgression(Base) {
         townT: 0,
         town: null,
       });
+      // Trait comes from a pure hash (no main RNG draw), so it leaves the shiny/iv/nat draw order above untouched.
+      p.tr = traitFor(this.seed, p.sp, p.iv, p.id, p.rf);
       p.exp = this.expAt(sp, lvl);
       // Mastery (from catching this line) pre-unlocks moves from later in the learnset.
       const mastery = p.bot ? 0 : clamp(p.opts?.mastery | 0, 0, 5);
@@ -129,12 +132,14 @@ export function WorldProgression(Base) {
       p.hy = p.y;
     }
     /**
-     * Build a plain Pokémon snapshot (MON_KEYS keys in order plus fainted) without touching world state,
+     * Build a plain Pokémon snapshot (MON_KEYS keys in order plus tr after nat and a final fainted flag) without touching world state,
      * mutating the extra arrays, or emitting fx.
+     * `tr` is the personality trait, computed by the pure hash traitFor(seed, sp, iv, id, rf) with no main RNG draw;
+     * extra.id salts the hash and extra.tr overrides it only when it is one of TRAITS.
      * RNG draws: 6 for iv only when extra.iv is not a 6-element array; 1 for nat only when extra.nat is not an integer in [0,24]; 0 otherwise (shiny is never rolled; startMoves is deterministic).
      * @param {string} sp Species id; unknown ids fall back to the first starter.
      * @param {number} [lvl=5] Level, rounded and clamped to [1, 100].
-     * @param {any} [extra] Optional overrides: rf, form, iv (6 numbers), nat (0..24), shiny, up (6 numbers), moves, hp.
+     * @param {any} [extra] Optional overrides: rf, form, iv (6 numbers), nat (0..24), shiny, up (6 numbers), moves, hp, tr (one of TRAITS), id (hash salt).
      * @returns {object|null} Plain mon snapshot, or null when neither the form nor the base form has Pokémon data.
      */
     makeMon(sp, lvl = 5, extra = {}) {
@@ -146,6 +151,8 @@ export function WorldProgression(Base) {
       const iv = Array.isArray(extra.iv) && extra.iv.length === 6 ? extra.iv.map(v => clamp(Math.floor(Number(v)) || 0, 0, 31)) : Array.from({ length: 6 }, () => (this.rand() * 32) | 0);
       const nat = Number.isInteger(extra.nat) && extra.nat >= 0 && extra.nat < 25 ? extra.nat : (this.rand() * 25) | 0;
       const up = Array.isArray(extra.up) && extra.up.length === 6 ? extra.up.map(v => clamp(Math.floor(Number(v)) || 0, 0, UPGRADE_MAX)) : [0, 0, 0, 0, 0, 0];
+      // Pure hash over the normalised sp/rf and computed iv: no main RNG draw. extra.tr is honoured only when it is a known trait.
+      const tr = extra.tr && TRAITS.includes(extra.tr) ? extra.tr : traitFor(this.seed, sp, iv, extra.id ?? 0, rf);
       const given = Array.isArray(extra.moves) ? extra.moves.filter(mv => this.d.moves[mv]).slice(0, 4) : [];
       const moves = given.length ? given : this.startMoves(form, lvl);
       const pk = this.d.pokemon[form] || this.d.pokemon[this.d.species[sp]?.base];
@@ -164,6 +171,7 @@ export function WorldProgression(Base) {
         cd: [0, 0, 0, 0],
         iv,
         nat,
+        tr,
         up,
         pts: 0,
         status: null,
@@ -364,11 +372,15 @@ export function WorldProgression(Base) {
       for (const k of MON_KEYS) m[k] = p[k];
       m.fainted = p.hp <= 0;
       m.hots = Array.isArray(p.hots) ? p.hots.map(h => ({ ...h })) : [];
+      // tr is not in MON_KEYS (shared util list), so carry it explicitly so bench snapshots keep their trait.
+      m.tr = p.tr;
       return m;
     }
     load(p, m) {
       for (const k of MON_KEYS) p[k] = m[k];
       p.hots = Array.isArray(m.hots) ? m.hots.map(h => ({ ...h })) : [];
+      // Keep a valid stored trait; legacy snapshots without one (or with an unknown value) recompute it by pure hash.
+      p.tr = typeof m.tr === 'string' && TRAITS.includes(m.tr) ? m.tr : traitFor(this.seed, p.sp || m.sp, p.iv || m.iv, p.id, p.rf || m.rf);
       p.temp = null;
       p.wet = 0;
       p.chain = { id: 0, n: 0, t: 0 };

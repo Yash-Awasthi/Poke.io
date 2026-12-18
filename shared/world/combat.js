@@ -27,6 +27,10 @@ import {
 import { HOT, OWN_AOE, SIGNATURE, sameTeam } from '../rules.js';
 import { signatureMoveId } from '../signatures.js';
 import { ENV, terrainReaction } from '../terrainCombat.js';
+import { TRAITS } from '../personality.js';
+
+// BR-PERSONALITY: readonly string view of TRAITS so includes() takes a plain string under checkJs.
+const TRAIT_LIST = /** @type {readonly string[]} */ (TRAITS);
 
 // Single-target ally heals pick the most-injured living own-side member; party heals touch the whole own side.
 const HEAL_ONE = new Set(['heal-pulse', 'floral-healing', 'purify']);
@@ -112,9 +116,10 @@ export function WorldCombat(Base) {
       const form = this.formFor(q.sp, q.rf),
         moves = q.temp ? this.startMoves(form, q.lvl) : [...q.moves],
         hp = Math.max(1, Math.round(q.mh / (q.boss ? 3 : 1) / (q.temp?.k === 'gmax' ? 2 : 1))),
-        up = [...(q.up || [0, 0, 0, 0, 0, 0])];
+        up = [...(q.up || [0, 0, 0, 0, 0, 0])],
+        tr = this.persona(q); // BR-PERSONALITY: the caught individual keeps the trait it fought with
       let mon = null;
-      if (typeof this.makeMon === 'function') mon = this.makeMon(q.sp, q.lvl, { form, rf: q.rf, moves, hp, iv: [...q.iv], nat: q.nat, up, shiny: q.shiny });
+      if (typeof this.makeMon === 'function') mon = this.makeMon(q.sp, q.lvl, { form, rf: q.rf, moves, hp, iv: [...q.iv], nat: q.nat, up, shiny: q.shiny, tr });
       if (!mon) {
         mon = {
           rf: q.rf,
@@ -134,6 +139,7 @@ export function WorldCombat(Base) {
           statusT: 0,
           st: [0, 0, 0, 0, 0],
           shiny: q.shiny,
+          tr,
           item: null,
           pending: null,
           fainted: false,
@@ -585,6 +591,12 @@ export function WorldCombat(Base) {
         evio = I.evio && this.d.species[q.sp].evo?.length ? 1.5 : 1;
       return (A.def || 1) * evio * (phys ? (A.furCoat ? 2 : 1) * (A.marvel && q.status ? 1.5 : 1) : (A.iceScales ? 2 : 1) * (I.spd || 1));
     }
+    // BR-PERSONALITY: returns p's trait when it is a known TRAITS id, else null. Pure read, no RNG.
+    // Fails closed on missing entities, non-string/unknown traits and Object.prototype names (toString, __proto__, constructor).
+    persona(p) {
+      const t = p?.tr;
+      return typeof t === 'string' && TRAIT_LIST.includes(t) ? t : null;
+    }
     powMul(a, m, type, o, eff) {
       const A = a.A,
         I = this.held(a),
@@ -612,6 +624,8 @@ export function WorldCombat(Base) {
       if (A.tintedLens && eff < 1) k *= 2;
       if (a.ffire && type === 'fire') k *= 1.5;
       if (this.isSignature(a, m)) k *= SIGNATURE.power;
+      // BR-PERSONALITY: aggressive boosts own outgoing damage; partner assist shots carry o.stabTypes, so the owner's trait skips them.
+      if (this.persona(a) === 'aggressive' && !o.stabTypes) k *= 1.08;
       return k;
     }
     takeMul(q, a, type, eff, o) {
@@ -622,6 +636,8 @@ export function WorldCombat(Base) {
       if (A.filter && eff > 1) k *= 0.75;
       if (A.fluffy) k *= (o.contact ? 0.5 : 1) * (type === 'fire' ? 2 : 1);
       if ((q.A?.drySkin || q.ab === 'dry-skin') && type === 'fire') k *= 1.25;
+      // BR-PERSONALITY: protective cuts incoming damage; it is a personality trait, not an ability, so a.A.moldBreaker does not suppress it.
+      if (this.persona(q) === 'protective') k *= 0.92;
       return k;
     }
     // Combos reward setting up: soak then shock, exploit a disabled target, keep hitting the same foe.
@@ -690,8 +706,11 @@ export function WorldCombat(Base) {
         if (eff === 0 && a.A.scrappy && (type === 'normal' || type === 'fighting')) eff = 1;
         if (qA.wonderGuard && eff <= 1) return this.fx.push({ k: 'dmg', id: q.id, x: Math.round(q.x), y: Math.round(q.y - q.r), v: 0, e: 0 });
         // BR-SIGNATURE: a species-line signature move adds one crit stage; same single crit draw as before.
+        // BR-PERSONALITY: a bold attacker adds one crit stage while at or above half HP (capped at 3 with the other stages).
         const sig = this.isSignature(a, m);
-        const crit = !qA.noCrit && this.rand() < CRIT[Math.min(3, (m.cr || 0) + (sig ? SIGNATURE.crit : 0) + (a.A.superLuck ? 1 : 0) + (I.crit || 0))];
+        const crit =
+          !qA.noCrit &&
+          this.rand() < CRIT[Math.min(3, (m.cr || 0) + (sig ? SIGNATURE.crit : 0) + (a.A.superLuck ? 1 : 0) + (I.crit || 0) + (this.persona(a) === 'bold' && a.hp >= a.mh * 0.5 ? 1 : 0))];
         // Partner shots use the partner's own types for STAB and ignore the owner's Protean/Adaptability.
         const stabTypes = o.stabTypes || a.types,
           stab = stabTypes.includes(type) || (!o.stabTypes && a.A.protean) ? (!o.stabTypes && a.A.adaptability ? 2 : 1.5) : 1;

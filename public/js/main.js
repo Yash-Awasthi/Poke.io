@@ -15,6 +15,7 @@ import { leader } from './spectate.js';
 import { newRun, step, metres, rank, label, parseRuns } from './runs.js';
 import { dailySeed, dailyStarters, dayKey } from '/shared/daily.js';
 import { signatureMoveId } from '/shared/signatures.js';
+import { traitInfo } from '/shared/personality.js';
 import { moveRows } from './movelist.js';
 import { regionRows } from './worldmap.js';
 import { stampRows, composeShot } from './share.js';
@@ -175,6 +176,27 @@ function sigFor(p, me) {
   return sigMove(key);
 }
 
+// BR-PERSONALITY: trait display read for the Info card, HUD badge, party slots and move tips. shared/personality.js
+// traitInfo(tr) returns a fresh { id, n, d } and answers unknown or prototype keys with id 'unknown'; anything that
+// does not resolve to a named trait is null here so legacy snapshots without tr render exactly as before.
+function traitRead(tr) {
+  if (typeof tr !== 'string' || !tr) return null;
+  try {
+    const info = traitInfo(tr);
+    if (!info || info.id === 'unknown') return null;
+    const name = typeof info.n === 'string' ? info.n.trim() : '',
+      desc = typeof info.d === 'string' ? info.d.trim() : '';
+    return name ? { name, desc } : null;
+  } catch {
+    return null;
+  }
+}
+function traitText(tr) {
+  const t = traitRead(tr);
+  if (!t) return '';
+  return t.desc ? `Trait: ${t.name} — ${t.desc}` : `Trait: ${t.name}`;
+}
+
 function card(form, live) {
   const p = data.pokemon[form],
     s = data.species[p.sp],
@@ -215,6 +237,8 @@ function card(form, live) {
       plus = [0, 1, 2, 3, 4].find(i => natureMul(n, i) > 1),
       minus = [0, 1, 2, 3, 4].find(i => natureMul(n, i) < 1);
     box.append(el('div', 'dim', `Nature: ${NATURES[n]}${plus !== undefined ? ` (+${STAT_NAMES[plus + 1]} −${STAT_NAMES[minus + 1]})` : ' (neutral)'} · IVs ${live.iv.join('/')}`));
+    const tr = traitRead(live.tr);
+    if (tr) box.append(el('div', 'dim', traitText(live.tr)));
     box.append(el('div', 'dim', `Upgrades: ${live.up.map((u, i) => `${STAT_NAMES[i]} ${u}`).join(' · ')}`));
     if (live.item) box.append(el('div', 'dim', `Holding ${HELD[live.item].n}: ${HELD[live.item].e}`));
   } else {
@@ -865,12 +889,13 @@ function hotStatus(me) {
   return { key: `${own ? own.text : ''}|${party ? party.text : ''}`, own, party };
 }
 // BR-ENVCOMBAT: env-zone badges for the local player standing inside a snapshot zone carrying env (z.env from shared/world/snapshot.js).
-// Titles stay rules-light: only the Ice slow in shared/world/movement.js is verified; fire/water/grass wording makes no numeric claims.
+// Titles match the landed sim rules in shared/terrainCombat.js, shared/world/combat.js and shared/world/movement.js.
+// Only ice and fire zones are emitted today (water/grass stay as forward-compatible entries; Electric-on-water is a hit-time effect).
 const ENV_ZONES = Object.freeze({
-  ice: { label: 'ICE FIELD', type: 'ice', title: 'Frozen water: non-Ice types move slower inside' },
-  fire: { label: 'EMBER FIELD', type: 'fire', title: 'Burning grass: Fire moves set this ground alight' },
-  water: { label: 'WATER', type: 'water', title: 'Water: Electric moves spread through it' },
-  grass: { label: 'GRASS', type: 'grass', title: 'Grass: Fire moves can burn it' },
+  ice: { label: 'ICE FIELD', type: 'ice', title: 'Frozen ground: non-Ice types move slower inside' },
+  fire: { label: 'EMBER FIELD', type: 'fire', title: 'Burning patch: scorches and burns everything inside except the caster' },
+  water: { label: 'WATER', type: 'water', title: 'Water: Electric moves conduct through it and hit harder' },
+  grass: { label: 'GRASS', type: 'grass', title: 'Grass: Fire moves set it alight' },
 });
 // BR-ENVCOMBAT: nearest containing env zone (smallest r - dist, first in array order on ties); malformed zones and non-finite coords are skipped.
 function envZoneAt(zones, x, y) {
@@ -913,9 +938,10 @@ function hud(players, now) {
     const assist = duel ? null : assistStatus(me);
     const hot = hotStatus(me);
     const env = envZoneAt(snap?.z, p.x, p.y); // BR-ENVCOMBAT: only appends to the key when inside a known env zone, so env-free snapshots keep the old key
+    const tr = traitRead(me.tr ?? p.tr); // BR-PERSONALITY: active trait from mine(p).tr with p.tr fallback; null hides the trait badge and leaves every key below unchanged
     setOnce(
       'st',
-      `${p.s}|${me.temp?.k}|${me.temp?.t}|${me.wx?.t}|${me.wx?.s}|${p.pt}|${me.streak}|${me.duel ? 1 : 0}|${p.dl ? 1 : 0}|${assist ? `${assist.cls}:${assist.text}` : ''}${hot ? '|' + hot.key : ''}${env ? '|' + env.kind : ''}`,
+      `${p.s}|${me.temp?.k}|${me.temp?.t}|${me.wx?.t}|${me.wx?.s}|${p.pt}|${me.streak}|${me.duel ? 1 : 0}|${p.dl ? 1 : 0}|${assist ? `${assist.cls}:${assist.text}` : ''}${hot ? '|' + hot.key : ''}${env ? '|' + env.kind : ''}${tr ? '|' + tr.name : ''}`,
       () => {
         const box = $('#meStatus');
         if (!box) return;
@@ -963,11 +989,17 @@ function hud(players, now) {
           paintType(b, env.type);
           box.append(b, ' ');
         }
+        if (tr) {
+          // BR-PERSONALITY: token-painted trait badge; the uppercase name is the state, the title repeats the trait rule
+          const b = el('span', 'badge trait', tr.name.toUpperCase());
+          b.title = 'Trait: ' + tr.name + (tr.desc ? ' — ' + tr.desc : '');
+          box.append(b, ' ');
+        }
         if (me.temp) box.append(`${me.temp.k === 'mega' ? 'MEGA' : 'DMAX'} ${me.temp.t}s `);
         if (p.pt) box.append('SAFE');
       },
     );
-    setOnce('ab', `${p.f}|${me.ab}`, () => {
+    setOnce('ab', `${p.f}|${me.ab}${tr ? '|' + tr.name : ''}`, () => {
       const a = data.abilities[me.ab];
       setText('#meAb', `${a?.n || me.ab}${ABIL[me.ab] ? '' : ' (no effect yet)'}`);
       const ab = $('#meAb');
@@ -1015,15 +1047,18 @@ function hud(players, now) {
       box.title = 'Pick up held items on the map';
     }
   });
-  setOnce('party', JSON.stringify(me.party) + (p?.f || '') + me.swapCd, () => renderParty(p));
+  setOnce('party', JSON.stringify(me.party) + (p?.f || '') + me.swapCd + (p?.tr || ''), () => renderParty(p));
 
   const sig = sigFor(p, me);
+  const trAct = me.tr ?? p?.tr,
+    trTip = traitText(trAct),
+    trKey = traitRead(trAct)?.name || '';
   moveBtns.forEach((b, i) => {
     const mv = me.moves[i],
       m = data.moves[mv],
       isSig = !!m && !!sig && mv === sig;
     b.classList.toggle('sig', isSig);
-    setOnce('mv' + i, `${mv}|${isSig ? 1 : 0}`, () => {
+    setOnce('mv' + i, `${mv}|${isSig ? 1 : 0}${trKey ? '|' + trKey : ''}`, () => {
       b.textContent = '';
       b.classList.toggle('empty', !m);
       if (m && TYPE_UI[m.t]) paintType(b, m.t);
@@ -1034,7 +1069,8 @@ function hud(players, now) {
       const desc = m
         ? `${m.n}: ${KIND_HELP[m.k] || 'Move'}. ${m.c} ${m.t}, power ${m.p || '-'}, PP ${m.pp}${m.ail !== 'none' ? `, may cause ${m.ail}` : ''}${m.mh[1] > 1 ? `, hits ${m.mh[0]}-${m.mh[1]}x` : ''}`
         : '';
-      b.title = isSig ? `${desc} ★ ${SIG_TITLE}` : desc;
+      const tip = isSig ? `${desc} ★ ${SIG_TITLE}` : desc;
+      b.title = tip && trTip ? `${tip} · ${trTip}` : tip || trTip;
     });
     const cd = b.querySelector('.cd');
     if (m && cd) cd.style.height = `${Math.min(1, me.cd[i] / cooldown(m.pp, m.p)) * 100}%`;
@@ -1161,7 +1197,7 @@ function renderParty(p) {
   const box = $('#party');
   if (!box) return;
   box.textContent = '';
-  const slot = (form, lvl, hp, mh, sh, label, onClick, cls) => {
+  const slot = (form, lvl, hp, mh, sh, label, onClick, cls, trait) => {
     const b = el('button', `slot ${cls}`),
       img = el('img'),
       bar = el('i'),
@@ -1171,11 +1207,13 @@ function renderParty(p) {
     bar.style.width = `${Math.max(0, hp / mh) * 100}%`;
     wrap.append(bar);
     b.append(img, el('span', 'lv', `Lv${lvl}`), wrap, el('span', 'key', label));
+    const tip = traitText(trait); // BR-PERSONALITY: active and bench trait on the slot tooltip; empty when the trait is missing or unknown
+    if (tip) b.title = tip;
     if (onClick) b.onclick = onClick;
     box.append(b);
   };
-  if (p) slot(p.f, p.l, p.hp, p.mh, p.sh, 'ACTIVE', null, 'active');
-  me.party.forEach((m, i) => slot(m.form, m.lvl, m.hp, m.mh, m.sh, m.fainted ? 'FAINTED' : me.swapCd > 0 ? '...' : i ? 'R×2' : 'R', () => src.swap(i), m.fainted ? 'fainted' : ''));
+  if (p) slot(p.f, p.l, p.hp, p.mh, p.sh, 'ACTIVE', null, 'active', p.tr);
+  me.party.forEach((m, i) => slot(m.form, m.lvl, m.hp, m.mh, m.sh, m.fainted ? 'FAINTED' : me.swapCd > 0 ? '...' : i ? 'R×2' : 'R', () => src.swap(i), m.fainted ? 'fainted' : '', m.tr));
   for (let i = me.party.length; i < 2; i++) {
     const empty = el('div', 'slot empty', 'C + attack');
     empty.title = 'Hold C + attack a wild Pokémon to start a 1v1 duel; win to catch it';
