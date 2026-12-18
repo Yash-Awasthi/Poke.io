@@ -18,7 +18,7 @@
     "loaded": true,
     "fallback": false
   },
-  "capturedAt": "2026-12-18T15:39:11.331Z",
+  "capturedAt": "2026-12-18T17:08:51.289Z",
   "chrome": {
     "bin": "C:/Users/Yash/AppData/Local/ms-playwright/chromium-1255/chrome-win64/chrome.exe",
     "version": "Chrome/159.0.8154.6"
@@ -52,11 +52,11 @@
       "seed": null,
       "rngSeed": 28972,
       "virtualStepMs": 15.625,
-      "bytes": 392172,
-      "sha256": "04f2f93d9e5acdea9a31e16275680a8903cce2496d299cbec601997f60ea6bb6",
+      "bytes": 392431,
+      "sha256": "c865ac77964376523ae23549d09866a178ca90b1c1a4ba072ca9b1bc0569c3ee",
       "colourType": 2,
       "bitDepth": 8,
-      "exactColours": 4820,
+      "exactColours": 4795,
       "distinctIdatBytes": 256,
       "font": {
         "family": "Press Start 2P",
@@ -141,7 +141,7 @@
         "failures": [],
         "warnings": [
           {
-            "url": "http://127.0.0.1:63296/favicon.ico",
+            "url": "http://127.0.0.1:58484/favicon.ico",
             "why": "HTTP 404"
           }
         ]
@@ -267,11 +267,11 @@
       "seed": null,
       "rngSeed": 28972,
       "virtualStepMs": 15.625,
-      "bytes": 61427,
-      "sha256": "370a0f0103e42965cb1725623d0bf4717d71da47e40c33af78fd2870a680aba6",
+      "bytes": 61620,
+      "sha256": "793bd599056d480d56c70fa90d5c84a005b0c64e3c7c997eb4ab61315ab9d81b",
       "colourType": 2,
       "bitDepth": 8,
-      "exactColours": 2781,
+      "exactColours": 2777,
       "distinctIdatBytes": 256,
       "font": {
         "family": "Press Start 2P",
@@ -469,17 +469,17 @@
       "frames": 200,
       "vcFrame": 216,
       "nowMs": 3375,
-      "playableMs": 1561,
-      "sprites": 37,
+      "playableMs": 2507,
+      "sprites": 45,
       "starter": "popplio",
       "seed": 2106302080,
       "rngSeed": 28972,
       "virtualStepMs": 15.625,
-      "bytes": 206537,
-      "sha256": "f201e6ee126a147a5600ff6216e2193a3004789efac68f0bc7543e335f27bd4b",
+      "bytes": 166453,
+      "sha256": "9345f7378e8f99214178665c01c6afed30b44e2a1e2e2953d203b66dd337f256",
       "colourType": 2,
       "bitDepth": 8,
-      "exactColours": 13935,
+      "exactColours": 8890,
       "distinctIdatBytes": 256,
       "font": {
         "family": "Press Start 2P",
@@ -560,7 +560,7 @@
         "whereMatchesScan": true
       },
       "network": {
-        "requests": 628,
+        "requests": 630,
         "bad": [],
         "failures": [],
         "warnings": []
@@ -682,7 +682,7 @@
           },
           {
             "selector": "#lb li",
-            "text": "Cooltrainer Mary · Seviper Lv23",
+            "text": "Cooltrainer Mary · Seviper Lv22",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -698,14 +698,6 @@
           },
           {
             "selector": "#lb li",
-            "text": "Super Nerd Jovan · Magikarp Lv9",
-            "fg": "rgb(43, 35, 56)",
-            "bg": "rgba(251, 246, 228, 1)",
-            "fontSizePx": 8,
-            "fontWeight": 400
-          },
-          {
-            "selector": "#lb li",
             "text": "Tamer Phil · Scraggy Lv9",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
@@ -714,7 +706,7 @@
           },
           {
             "selector": "#lb li",
-            "text": "Bird Keeper Sebastian · Phantump Lv8",
+            "text": "Engineer Baily · Magikarp Lv7",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -722,7 +714,7 @@
           },
           {
             "selector": "#lb li",
-            "text": "Engineer Baily · Magikarp Lv7",
+            "text": "Bird Keeper Sebastian · Phantump Lv7",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -754,7 +746,15 @@
           },
           {
             "selector": "#lb li",
-            "text": "Sailor Edmond · Piplup Lv7",
+            "text": "Super Nerd Jovan · Magikarp Lv6",
+            "fg": "rgb(106, 96, 120)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Sailor Edmond · Piplup Lv6",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -762,7 +762,7 @@
           },
           {
             "selector": "#myRank",
-            "text": "You: #15",
+            "text": "You: #13",
             "fg": "rgb(74, 65, 89)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -838,17 +838,17 @@
       "frames": 200,
       "vcFrame": 216,
       "nowMs": 3375,
-      "playableMs": 1484,
-      "sprites": 37,
+      "playableMs": 2590,
+      "sprites": 44,
       "starter": "popplio",
       "seed": 2106302080,
       "rngSeed": 28972,
       "virtualStepMs": 15.625,
-      "bytes": 69152,
-      "sha256": "24ac92c6174f15a6b5797b688ebf157f7b549e5911b89706218f326cce96b4d7",
+      "bytes": 56579,
+      "sha256": "7b2cbafc7156300ef45bc3c7c090880e992d97adce600a71c8debd286ce87876",
       "colourType": 2,
       "bitDepth": 8,
-      "exactColours": 6772,
+      "exactColours": 4229,
       "distinctIdatBytes": 256,
       "font": {
         "family": "Press Start 2P",
@@ -929,7 +929,7 @@
         "whereMatchesScan": true
       },
       "network": {
-        "requests": 628,
+        "requests": 630,
         "bad": [],
         "failures": [],
         "warnings": []
@@ -1051,7 +1051,7 @@
           },
           {
             "selector": "#lb li",
-            "text": "Cooltrainer Mary · Seviper Lv23",
+            "text": "Cooltrainer Mary · Seviper Lv22",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -1067,14 +1067,6 @@
           },
           {
             "selector": "#lb li",
-            "text": "Super Nerd Jovan · Magikarp Lv9",
-            "fg": "rgb(43, 35, 56)",
-            "bg": "rgba(251, 246, 228, 1)",
-            "fontSizePx": 8,
-            "fontWeight": 400
-          },
-          {
-            "selector": "#lb li",
             "text": "Tamer Phil · Scraggy Lv9",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
@@ -1083,7 +1075,15 @@
           },
           {
             "selector": "#lb li",
-            "text": "Bird Keeper Sebastian · Phantump Lv8",
+            "text": "Engineer Baily · Magikarp Lv7",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Bird Keeper Sebastian · Phantump Lv7",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -1091,7 +1091,7 @@
           },
           {
             "selector": "#myRank",
-            "text": "You: #15",
+            "text": "You: #13",
             "fg": "rgb(74, 65, 89)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -1167,17 +1167,17 @@
       "frames": 205,
       "vcFrame": 221,
       "nowMs": 3453.125,
-      "playableMs": 1472,
-      "sprites": 38,
+      "playableMs": 2721,
+      "sprites": 46,
       "starter": "popplio",
       "seed": 2106302080,
       "rngSeed": 28972,
       "virtualStepMs": 15.625,
-      "bytes": 220692,
-      "sha256": "c10b6cd1fa75cffe811e2a79bfa01e7aaf18e2f03560283e7e38f28d8e47d131",
+      "bytes": 168313,
+      "sha256": "43143a6f732cdf1dbafeee8fcd6a014c5475e2d8e3ba2193d665e105eeb60de4",
       "colourType": 2,
       "bitDepth": 8,
-      "exactColours": 14692,
+      "exactColours": 9161,
       "distinctIdatBytes": 256,
       "font": {
         "family": "Press Start 2P",
@@ -1271,8 +1271,8 @@
           "framesAtCapture": 205,
           "cdHeight": 94.0728,
           "cdInline": "94.0728%",
-          "fxBefore": 106,
-          "fxAfter": 116,
+          "fxBefore": 110,
+          "fxAfter": 118,
           "slot1Label": "BEAM · water 40",
           "kind": "BEAM",
           "beam": true
@@ -1282,7 +1282,7 @@
         "whereMatchesScan": true
       },
       "network": {
-        "requests": 629,
+        "requests": 631,
         "bad": [],
         "failures": [],
         "warnings": []
@@ -1404,7 +1404,7 @@
           },
           {
             "selector": "#lb li",
-            "text": "Cooltrainer Mary · Seviper Lv23",
+            "text": "Cooltrainer Mary · Seviper Lv22",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -1420,14 +1420,6 @@
           },
           {
             "selector": "#lb li",
-            "text": "Super Nerd Jovan · Magikarp Lv9",
-            "fg": "rgb(43, 35, 56)",
-            "bg": "rgba(251, 246, 228, 1)",
-            "fontSizePx": 8,
-            "fontWeight": 400
-          },
-          {
-            "selector": "#lb li",
             "text": "Tamer Phil · Scraggy Lv9",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
@@ -1436,7 +1428,7 @@
           },
           {
             "selector": "#lb li",
-            "text": "Bird Keeper Sebastian · Phantump Lv8",
+            "text": "Engineer Baily · Magikarp Lv7",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -1444,7 +1436,7 @@
           },
           {
             "selector": "#lb li",
-            "text": "Engineer Baily · Magikarp Lv7",
+            "text": "Bird Keeper Sebastian · Phantump Lv7",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -1476,7 +1468,15 @@
           },
           {
             "selector": "#lb li",
-            "text": "Sailor Edmond · Piplup Lv7",
+            "text": "Super Nerd Jovan · Magikarp Lv6",
+            "fg": "rgb(106, 96, 120)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Sailor Edmond · Piplup Lv6",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -1484,7 +1484,7 @@
           },
           {
             "selector": "#myRank",
-            "text": "You: #15",
+            "text": "You: #13",
             "fg": "rgb(74, 65, 89)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -1560,17 +1560,17 @@
       "frames": 200,
       "vcFrame": 216,
       "nowMs": 3375,
-      "playableMs": 1431,
-      "sprites": 44,
+      "playableMs": 2866,
+      "sprites": 42,
       "starter": "popplio",
       "seed": 935129797,
       "rngSeed": 33966,
       "virtualStepMs": 15.625,
-      "bytes": 230263,
-      "sha256": "014589c4dade13f80bf44d0fd3d622a2c2f21c23ec0a54153d0bbcb993ed8b47",
+      "bytes": 169264,
+      "sha256": "fec3227621c222d6cd68f7f0aaf7bc131aec32b1cff50a01315276b168a4ff33",
       "colourType": 2,
       "bitDepth": 8,
-      "exactColours": 13553,
+      "exactColours": 6405,
       "distinctIdatBytes": 256,
       "font": {
         "family": "Press Start 2P",
@@ -1651,7 +1651,7 @@
         "whereMatchesScan": true
       },
       "network": {
-        "requests": 632,
+        "requests": 630,
         "bad": [],
         "failures": [],
         "warnings": []
@@ -1773,7 +1773,7 @@
           },
           {
             "selector": "#lb li",
-            "text": "Engineer Baily · Mantyke Lv14",
+            "text": "Engineer Baily · Mantyke Lv13",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -1781,7 +1781,7 @@
           },
           {
             "selector": "#lb li",
-            "text": "Cooltrainer Mary · Bombirdier Lv13",
+            "text": "Bug Catcher Rick · Pidgey Lv15",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -1789,7 +1789,7 @@
           },
           {
             "selector": "#lb li",
-            "text": "Bug Catcher Rick · Pidgey Lv12",
+            "text": "Cooltrainer Mary · Bombirdier Lv12",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -1797,7 +1797,7 @@
           },
           {
             "selector": "#lb li",
-            "text": "Rocket Grunt · Ferroseed Lv10",
+            "text": "Rocket Grunt · Ferroseed Lv12",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -1805,7 +1805,7 @@
           },
           {
             "selector": "#lb li",
-            "text": "Biker Jaren · Roaring Moon Lv8",
+            "text": "Hiker Marcos · Happiny Lv12",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -1813,7 +1813,15 @@
           },
           {
             "selector": "#lb li",
-            "text": "Hiker Marcos · Happiny Lv9",
+            "text": "Biker Jaren · Roaring Moon Lv7",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Lass Janice · Cramorant Lv7",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -1844,16 +1852,8 @@
             "fontWeight": 400
           },
           {
-            "selector": "#lb li",
-            "text": "Black Belt Koichi · Passimian Lv6",
-            "fg": "rgb(106, 96, 120)",
-            "bg": "rgba(251, 246, 228, 1)",
-            "fontSizePx": 8,
-            "fontWeight": 400
-          },
-          {
             "selector": "#myRank",
-            "text": "You: #17",
+            "text": "You: #16",
             "fg": "rgb(74, 65, 89)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -1929,17 +1929,17 @@
       "frames": 202,
       "vcFrame": 218,
       "nowMs": 3406.25,
-      "playableMs": 1459,
-      "sprites": 37,
+      "playableMs": 2785,
+      "sprites": 45,
       "starter": "popplio",
       "seed": 2106302080,
       "rngSeed": 28972,
       "virtualStepMs": 15.625,
-      "bytes": 148284,
-      "sha256": "a89970abee7dc88d2fa288913fff5b88327da0af047711e91102a6c38cb2abd1",
+      "bytes": 124206,
+      "sha256": "0931714aa7a84951cd616f2fa265fff2b2468d6cdc60d94c30ed2f0c792f4e3d",
       "colourType": 2,
       "bitDepth": 8,
-      "exactColours": 5375,
+      "exactColours": 3826,
       "distinctIdatBytes": 256,
       "font": {
         "family": "Press Start 2P",
@@ -2026,7 +2026,7 @@
         "whereMatchesScan": true
       },
       "network": {
-        "requests": 628,
+        "requests": 630,
         "bad": [],
         "failures": [],
         "warnings": []
@@ -2148,7 +2148,7 @@
           },
           {
             "selector": "#lb li",
-            "text": "Cooltrainer Mary · Seviper Lv23",
+            "text": "Cooltrainer Mary · Seviper Lv22",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -2164,14 +2164,6 @@
           },
           {
             "selector": "#lb li",
-            "text": "Super Nerd Jovan · Magikarp Lv9",
-            "fg": "rgb(43, 35, 56)",
-            "bg": "rgba(251, 246, 228, 1)",
-            "fontSizePx": 8,
-            "fontWeight": 400
-          },
-          {
-            "selector": "#lb li",
             "text": "Tamer Phil · Scraggy Lv9",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
@@ -2180,7 +2172,7 @@
           },
           {
             "selector": "#lb li",
-            "text": "Bird Keeper Sebastian · Phantump Lv8",
+            "text": "Engineer Baily · Magikarp Lv7",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -2188,7 +2180,7 @@
           },
           {
             "selector": "#lb li",
-            "text": "Engineer Baily · Magikarp Lv7",
+            "text": "Bird Keeper Sebastian · Phantump Lv7",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -2220,7 +2212,15 @@
           },
           {
             "selector": "#lb li",
-            "text": "Sailor Edmond · Piplup Lv7",
+            "text": "Super Nerd Jovan · Magikarp Lv6",
+            "fg": "rgb(106, 96, 120)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Sailor Edmond · Piplup Lv6",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -2228,7 +2228,7 @@
           },
           {
             "selector": "#myRank",
-            "text": "You: #15",
+            "text": "You: #13",
             "fg": "rgb(74, 65, 89)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -2392,17 +2392,17 @@
       "frames": 200,
       "vcFrame": 216,
       "nowMs": 3375,
-      "playableMs": 1476,
-      "sprites": 37,
+      "playableMs": 2590,
+      "sprites": 45,
       "starter": "popplio",
       "seed": 2106302080,
       "rngSeed": 28972,
       "virtualStepMs": 15.625,
-      "bytes": 208195,
-      "sha256": "929a6b1e493471c54ace032f1b9e9071255a5ea1045f1203493a5ecf9da0139a",
+      "bytes": 166779,
+      "sha256": "bcdcbd269c4a4676f8e97cdee3b09ed6b295b2c56fffd5f4e1a6bec213dabc78",
       "colourType": 2,
       "bitDepth": 8,
-      "exactColours": 14081,
+      "exactColours": 8944,
       "distinctIdatBytes": 256,
       "font": {
         "family": "Press Start 2P",
@@ -2483,7 +2483,7 @@
         "whereMatchesScan": true
       },
       "network": {
-        "requests": 628,
+        "requests": 630,
         "bad": [],
         "failures": [],
         "warnings": []
@@ -2605,7 +2605,7 @@
           },
           {
             "selector": "#lb li",
-            "text": "Cooltrainer Mary · Seviper Lv23",
+            "text": "Cooltrainer Mary · Seviper Lv22",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -2621,14 +2621,6 @@
           },
           {
             "selector": "#lb li",
-            "text": "Super Nerd Jovan · Magikarp Lv9",
-            "fg": "rgb(43, 35, 56)",
-            "bg": "rgba(251, 246, 228, 1)",
-            "fontSizePx": 8,
-            "fontWeight": 400
-          },
-          {
-            "selector": "#lb li",
             "text": "Tamer Phil · Scraggy Lv9",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
@@ -2637,7 +2629,7 @@
           },
           {
             "selector": "#lb li",
-            "text": "Bird Keeper Sebastian · Phantump Lv8",
+            "text": "Engineer Baily · Magikarp Lv7",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -2645,7 +2637,7 @@
           },
           {
             "selector": "#lb li",
-            "text": "Engineer Baily · Magikarp Lv7",
+            "text": "Bird Keeper Sebastian · Phantump Lv7",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -2677,7 +2669,15 @@
           },
           {
             "selector": "#lb li",
-            "text": "Sailor Edmond · Piplup Lv7",
+            "text": "Super Nerd Jovan · Magikarp Lv6",
+            "fg": "rgb(106, 96, 120)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Sailor Edmond · Piplup Lv6",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -2685,7 +2685,7 @@
           },
           {
             "selector": "#myRank",
-            "text": "You: #15",
+            "text": "You: #13",
             "fg": "rgb(74, 65, 89)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -2761,17 +2761,17 @@
       "frames": 200,
       "vcFrame": 216,
       "nowMs": 3375,
-      "playableMs": 1459,
-      "sprites": 37,
+      "playableMs": 2565,
+      "sprites": 45,
       "starter": "popplio",
       "seed": 2106302080,
       "rngSeed": 28972,
       "virtualStepMs": 15.625,
-      "bytes": 102235,
-      "sha256": "e14085eb01f095ab122feb450a399a86936a64ec1a5b53522233f2bcd9a3653f",
+      "bytes": 85965,
+      "sha256": "b137e7530a960cfbbd3ee612727a0db9bd823c067a0e9275907dbbc3bfd96067",
       "colourType": 2,
       "bitDepth": 8,
-      "exactColours": 8610,
+      "exactColours": 6093,
       "distinctIdatBytes": 256,
       "font": {
         "family": "Press Start 2P",
@@ -2852,7 +2852,7 @@
         "whereMatchesScan": true
       },
       "network": {
-        "requests": 628,
+        "requests": 630,
         "bad": [],
         "failures": [],
         "warnings": []
@@ -2974,7 +2974,7 @@
           },
           {
             "selector": "#lb li",
-            "text": "Cooltrainer Mary · Seviper Lv23",
+            "text": "Cooltrainer Mary · Seviper Lv22",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -2990,14 +2990,6 @@
           },
           {
             "selector": "#lb li",
-            "text": "Super Nerd Jovan · Magikarp Lv9",
-            "fg": "rgb(43, 35, 56)",
-            "bg": "rgba(251, 246, 228, 1)",
-            "fontSizePx": 8,
-            "fontWeight": 400
-          },
-          {
-            "selector": "#lb li",
             "text": "Tamer Phil · Scraggy Lv9",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
@@ -3006,7 +2998,7 @@
           },
           {
             "selector": "#lb li",
-            "text": "Bird Keeper Sebastian · Phantump Lv8",
+            "text": "Engineer Baily · Magikarp Lv7",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -3014,7 +3006,7 @@
           },
           {
             "selector": "#lb li",
-            "text": "Engineer Baily · Magikarp Lv7",
+            "text": "Bird Keeper Sebastian · Phantump Lv7",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -3046,7 +3038,15 @@
           },
           {
             "selector": "#lb li",
-            "text": "Sailor Edmond · Piplup Lv7",
+            "text": "Super Nerd Jovan · Magikarp Lv6",
+            "fg": "rgb(106, 96, 120)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#lb li",
+            "text": "Sailor Edmond · Piplup Lv6",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -3054,7 +3054,7 @@
           },
           {
             "selector": "#myRank",
-            "text": "You: #15",
+            "text": "You: #13",
             "fg": "rgb(74, 65, 89)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,

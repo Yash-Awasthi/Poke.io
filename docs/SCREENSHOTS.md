@@ -178,17 +178,17 @@ Exit codes: 0 PASS, 1 FAIL (assertion), 2 ERROR (usage, unreadable input, decode
 - Before-set contrast failures are recorded baseline evidence and never gate: `sets.before.contrast` = 224 pass /
   31 fail, `sets.after.contrast` = 254 pass / 0 fail; the `VISUAL-CHECK` summary counts are the after (gating) set
   (`contrast_pass=254 contrast_fail=0`), `summary.contrastBefore` keeps the before counts. (After set re-captured at
-  iteration 8 after the Cries slider was added; the before set remains at base `1261963`.)
+  iterations 8/9 after the Cries slider and body-size normalization; the before set remains at base `1261963`.)
 - `R1` palette coverage and `R4` outline share are recorded non-gating (PNG centre-box probes cannot isolate
   terrain from third-party sprites, actor ink/shadow blends and anti-aliased labels). Thresholds were calibrated
-  from the V1 after measurements: R1 `nearShare >= 0.70 && exactShare >= 0.45 && clusters <= 80` (after measured
-  near 0.8066–0.8368, exact 0.5616–0.5996, clusters 29–61; before near ≤ 0.1608, exact ≤ 0.0001); R4 outlineShare
-  in `[0.003, 0.15]` (after 0.0589–0.1409, before 0; the original 0.04 design floor predated outlined sprites and
-  inked props filling dense scenes).
+  from the V1 after measurements: R1 `nearShare >= 0.70 && exactShare >= 0.45 && clusters <= 80` (latest after measured
+  near 0.8139–0.8885, exact 0.5477–0.7232, clusters 18–43; before near ≤ 0.1608, exact ≤ 0.0001); R4 outlineShare
+  in `[0.003, 0.15]` (latest after 0.0584–0.1295, before 0; the original 0.04 design floor predated outlined sprites
+  and inked props filling dense scenes).
 - Browser audits on the final tree: `node tools/ui-audit.mjs` → `verdict=PASS` (overlap 0, offscreen 0, phone
   under-44 0, focus/reduce/fonts PASS, min play band 30.3%; 9 landscape controls recorded as U4 under-44 warnings);
-  `node tools/ui-audit.mjs --allow-fallback-font` → `verdict=PASS`; `node tools/contrast-audit.mjs` → 358 pairs,
-  `fail=0`, min ratio 4.68; `node --test` → 398 pass / 0 fail / 0 skipped; `node tools/frame-budget.mjs --compare
+  `node tools/ui-audit.mjs --allow-fallback-font` → `verdict=PASS`; `node tools/contrast-audit.mjs` → 357 pairs,
+  `fail=0`, min ratio 4.68; `node --test` → 438 pass / 0 fail / 0 skipped; `node tools/frame-budget.mjs --compare
 .cache/v1/frame-before.json` → PASS at V1 landing (harness p95 3.1 ms, live work p95 9.5 ms, deltas -0.4 / +2.7 ms);
   a later G2 re-run under heavier machine load still passed absolute budgets (frame 6.2 ms, work 15.3 ms < 16 ms) while
   the compare delta failed, with clean-master control at 18.1 ms work p95 under the same load.
