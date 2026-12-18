@@ -335,6 +335,7 @@ export function WorldCore(Base = class {}) {
       // Only human trainers discover sites; wilds, NPCs and bots never trigger discovery rewards or hazards.
       if (!p || p.dead || p.wild || p.npc || p.bot || this.over || this.mode === 'br') return;
       if (!Array.isArray(this.sites) || !this.sites.length) return;
+      if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) return;
       if (!Array.isArray(p.disc)) p.disc = [];
       // Spawn protection or a duel pauses discovery: the site waits at full strength until the trainer is exposed again.
       if (p.prot > 0 || p.duel) return;
@@ -421,15 +422,18 @@ export function WorldCore(Base = class {}) {
         const push = Number.isFinite(SITE_TYPES?.underwater?.push) ? SITE_TYPES.underwater.push : 120;
         p.wet = 4;
         const a = p.x === s.x && p.y === s.y ? (((hash32(this.seed, 'rw', s.id, 9) >>> 0) % 360) * Math.PI) / 180 : Math.atan2(p.y - s.y, p.x - s.x);
-        // Push in strides, stopping at the last open tile so the current never shoves a trainer into walls or lava.
-        // Water is allowed: underwater grottoes mostly sit on water tiles, and a swimmer can be pushed across them.
+        // Take the largest open stride from the pre-push position, so the current never shoves a trainer into walls
+        // or lava and never moves them farther than push. Water is allowed: underwater grottoes mostly sit on water tiles.
+        const x0 = p.x,
+          y0 = p.y;
         for (const step of [push, push * 0.5, push * 0.25]) {
-          const nx = clamp(p.x + Math.cos(a) * step, TILE * 3, WORLD - TILE * 3);
-          const ny = clamp(p.y + Math.sin(a) * step, TILE * 3, WORLD - TILE * 3);
+          const nx = clamp(x0 + Math.cos(a) * step, TILE * 3, WORLD - TILE * 3),
+            ny = clamp(y0 + Math.sin(a) * step, TILE * 3, WORLD - TILE * 3);
           const t = this.tile(nx, ny);
-          if (SOLID.has(t) || t === T.LAVA) break;
+          if (SOLID.has(t) || t === T.LAVA) continue;
           p.x = nx;
           p.y = ny;
+          break;
         }
         this.fx.push({ k: 'txt', id: p.id, s: 'The current sweeps you back!' });
       } else if (s.type === 'island') {
