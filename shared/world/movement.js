@@ -84,7 +84,7 @@ export function WorldMovement(Base) {
     // C + attack aims a catch duel at the nearest eligible wild inside the aim cone.
     duelTarget(p) {
       let best = null,
-        bd = DUEL.range;
+        bd = /** @type {number} */ (DUEL.range);
       for (const q of this.players.values()) {
         if (q === p || !q.wild || q.boss || q.npc || q.dead || q.duel) continue;
         const dx = q.x - p.x,

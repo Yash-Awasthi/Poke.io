@@ -204,7 +204,7 @@ const PAGE_LIB = `
     const animationOk = animationName === 'none' || animationMaxMs <= 0.05;
     return { transitionDuration: cs.transitionDuration, transitionProperty: cs.transitionProperty, animationName, animationDuration: cs.animationDuration, transitionMaxMs: __r2(transitionMaxMs), animationMaxMs: __r2(animationMaxMs), transitionOk, animationOk, neutralised: transitionOk && animationOk };
   };
-  const __TARGET_SEL = '.btn, .move, #dodgeBtn, #tools button, #touchBar .btn, #ballBtn, #moves .move, label.chk, input, select';
+  const __TARGET_SEL = '.btn, .move, #dodgeBtn, #tools button, #touchBar .btn, #catchBtn, #moves .move, label.chk, input, select';
   const __targets = (root, coarse) => {
     const out = { checked: 0, offenders: [] };
     if (!root) return out;

@@ -131,7 +131,7 @@ export function WorldProgression(Base) {
      * RNG draws: 6 for iv only when extra.iv is not a 6-element array; 1 for nat only when extra.nat is not an integer in [0,24]; 0 otherwise (shiny is never rolled; startMoves is deterministic).
      * @param {string} sp Species id; unknown ids fall back to the first starter.
      * @param {number} [lvl=5] Level, rounded and clamped to [1, 100].
-     * @param {object} [extra] Optional overrides: rf, form, iv (6 numbers), nat (0..24), shiny, up (6 numbers), moves, hp.
+     * @param {any} [extra] Optional overrides: rf, form, iv (6 numbers), nat (0..24), shiny, up (6 numbers), moves, hp.
      * @returns {object|null} Plain mon snapshot, or null when neither the form nor the base form has Pokémon data.
      */
     makeMon(sp, lvl = 5, extra = {}) {

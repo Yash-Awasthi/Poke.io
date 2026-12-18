@@ -645,7 +645,7 @@ function onFx(e, players) {
     audio.play('caught');
     say(e.s);
     const sp = e.sp && data.species[e.sp] ? e.sp : null,
-      sh = snap.p.find(p => p.id === e.id)?.sh ?? e.sh ?? 0;
+      sh = e.sh ?? snap.p.find(p => p.id === e.id)?.sh ?? 0;
     if (sp) {
       for (const m of profile.caught(sp, sh)) say(m);
       audio.cry(dex(sp), evolutionStage(sp, data.species));

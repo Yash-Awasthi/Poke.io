@@ -535,7 +535,7 @@ export function WorldCombat(Base) {
         }
         if (type === 'water' && dmg > 0) q.wet = 4;
         if (q.boss && !a.wild) (q.raid ??= {})[a.id] = (q.raid[a.id] || 0) + dmg;
-        if (q.duel && a.duel && String(q.duel.id) === String(a.id) && String(a.duel.id) === String(q.id)) {
+        if (q.wild && q.duel && a.duel && String(q.duel.id) === String(a.id) && String(a.duel.id) === String(q.id)) {
           q.hp -= dmg;
           if (q.hp <= 0) {
             this.winDuel(a, q);
