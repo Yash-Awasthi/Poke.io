@@ -304,6 +304,9 @@ function card(form, live) {
     if (tr) box.append(el('div', 'dim', traitText(live.tr)));
     // BR-FRIENDSHIP: every live Pokémon shows its bond; legacy snapshots without bd read as 0/255
     box.append(el('div', 'dim', bondLine(live.bd ?? 0)));
+    // BR-EXPLORE: discovered site count; legacy snapshots without disc/ds append nothing
+    const sites = siteCount(live);
+    if (sites !== null) box.append(el('div', 'dim', `Sites discovered: ${sites}`));
     box.append(el('div', 'dim', `Upgrades: ${live.up.map((u, i) => `${STAT_NAMES[i]} ${u}`).join(' · ')}`));
     if (live.item) box.append(el('div', 'dim', `Holding ${HELD[live.item].n}: ${HELD[live.item].e}`));
   } else {
@@ -710,6 +713,10 @@ let healFxAt = 0;
 // The gate is at least the 2200 ms dialog cadence, so even a fast signature move (cooldown ~1.7 s) cannot grow the dialog queue.
 const SIG_SAY_MS = 2400;
 let sigFxAt = -Infinity;
+// BR-EXPLORE: a site discovery is one-shot per site (fx carries e.site); only an exact duplicate delivery within 1 s is dropped so a replayed fx cannot flood the dialog queue.
+const DISC_SAY_MS = 1000;
+let discFxAt = -Infinity,
+  discFxKey = '';
 function onFx(e, players) {
   stats.fxEvents = (stats.fxEvents || 0) + 1;
   const mine = e.id === me?.id;
@@ -833,6 +840,20 @@ function onFx(e, players) {
         audio.play('lvl');
       }
     }
+  } else if (e.k === 'disc') {
+    // BR-EXPLORE: only the local player's own site discovery narrates and plays a cue; other players' discoveries stay silent.
+    const own = me?.id != null && (mine || e.id === me.id || e.by === me.id || e.owner === me.id);
+    if (own) {
+      const msg = typeof e.s === 'string' && e.s.trim() ? e.s : 'Discovered a site!';
+      const key = `${e.site ?? ''}|${msg}`;
+      const nowMs = performance.now();
+      if (!(nowMs - discFxAt < DISC_SAY_MS && key === discFxKey)) {
+        discFxAt = nowMs;
+        discFxKey = key;
+        say(msg);
+        audio.play('lvl');
+      }
+    }
   }
 }
 
@@ -898,6 +919,14 @@ function pcCount(pc) {
   if (typeof pc?.n === 'number') return pc.n;
   if (typeof pc?.count === 'number') return pc.count;
   return 0;
+}
+// BR-EXPLORE: discovered site count for the Info card. mine(p).disc is the discovered-id list; a finite non-negative
+// numeric disc (player row / legacy count) wins, then a disc or ds id list; anything else is null for legacy snapshots.
+function siteCount(live) {
+  if (typeof live?.disc === 'number' && Number.isFinite(live.disc) && live.disc >= 0) return Math.floor(live.disc);
+  if (Array.isArray(live?.disc)) return live.disc.length;
+  if (Array.isArray(live?.ds)) return live.ds.length;
+  return null;
 }
 // Partner-assist HUD state from me.sup (per bench-partner cooldown in seconds, 0 = ready) and me.party.
 // Missing or malformed sup/party yields no badge; a missing/short cd array reads as ready, so old snapshots and empty parties leave #meStatus unchanged.
@@ -1077,6 +1106,12 @@ function hud(players, now) {
       setText('#meAb', `${a?.n || me.ab}${ABIL[me.ab] ? '' : ' (no effect yet)'}`);
       const ab = $('#meAb');
       if (ab) ab.title = a?.e || '';
+      const info = $('#info');
+      if (info && !info.hidden) showInfo(info, p.f, me);
+    });
+    // BR-EXPLORE: refresh an open Info panel when the discovered site count changes; legacy snapshots without disc/ds keep the key at ''.
+    const sites = siteCount(me);
+    setOnce('disc', sites === null ? '' : sites, () => {
       const info = $('#info');
       if (info && !info.hidden) showInfo(info, p.f, me);
     });

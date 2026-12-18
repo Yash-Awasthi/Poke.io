@@ -108,7 +108,7 @@ On phones, drag anywhere to move and tap the move buttons. Aiming is automatic.
 - See [`docs/SUSTAIN.md`](docs/SUSTAIN.md) for the healing-over-time and own-party AOE rules.
 - **Terrain reactions**: Electric moves conduct on water (1.25x damage and wet on a water tile, then arc to up to 2 nearby targets at half power); Fire moves leave a burning patch on grass, Route, Forest and Volcano (8% max HP per 0.5 s plus burn, no knockout credit); Ice moves freeze water and Snowfield into a patch that slows non-Ice types to 0.5x speed.
 - See [`docs/ENVIRONMENT.md`](docs/ENVIRONMENT.md) for the terrain reaction rules.
-- **Personalities**: every individual has one of six traits that change how it fights and moves. Timid moves 12% faster below half HP, and wilds and bots below 35% HP flee. Aggressive deals 8% more damage, and aggressive bots and boss wilds spot foes 15% farther and hunt the weakest foe in reach. Curious picks up orbs from 25% farther, and wandering wilds and bots head for orbs within 400 px. Protective takes 8% less damage. Bold adds 1 crit stage at or above half HP. Calm makes bots and boss wilds spot foes 25% closer.
+- **Personalities**: every individual has one of six traits that change how it fights and moves. Timid moves 12% faster below half HP, and timid bots and aggroed wilds below 35% HP flee. Aggressive deals 8% more damage with its own hits (partner assists are unchanged), and aggressive bots and boss wilds spot foes 15% farther and hunt the weakest foe in reach. Curious picks up orbs from 25% farther (wild Pokémon do not pick up orbs), and wandering wilds and bots head for orbs within 400 px. Protective takes 8% less damage from hits. Bold adds 1 crit stage at or above half HP. Calm makes bots and boss wilds spot foes 25% closer.
 - See [`docs/PERSONALITIES.md`](docs/PERSONALITIES.md) for the personality trait rules.
 
 ## World and progression
@@ -124,6 +124,8 @@ On phones, drag anywhere to move and tap the move buttons. Aiming is automatic.
   - Each region has its own mix of biomes: route, forest, hills, city, beach, islands, volcano, snowfield with slippery ice, marsh, cave and haunted grounds.
   - Towns have Pokémon Centers that heal your party.
   - Wild Pokémon are natives of their region and biome, including regional forms in Alola, Galar and Paldea. Legendary raid bosses reward everyone who fought them.
+- **Exploration sites**: each of the 25 regions hides 2 sites, 50 per world: hidden caves, ancient ruins, underwater grottoes and secret islands, placed from the world seed. Walk within 70 px to discover one; the map marks every site and dims the ones you have found. Each site pays a one-time reward and has a hazard: cave rockfall (8% max HP), ruin sleep, an underwater current that soaks and pushes you, or an island ambush. The Info card (`I`) counts your discoveries.
+- See [`docs/EXPLORATION.md`](docs/EXPLORATION.md) for the exploration site rules.
 - **Foraging:** running through grass, surfing, or bumping into trees can drop berries and Rare Candy, or ambush you with a low-level wild Pokémon.
 - **Catching:**
   - Hold `C` and attack a nearby wild Pokémon to start a 1v1 duel; `C` alone does nothing. No other Pokémon can interrupt it. Defeat the target in the duel to catch it.

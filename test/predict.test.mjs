@@ -58,6 +58,7 @@ test('the local player is predicted, corrections blend without a teleport, and a
   globalThis.location = { protocol: 'http:', host: 'virtual' };
 
   const world = new World(data, { seed: 9, wilds: 0, quiet: true });
+  world.sites = []; // BR-EXPLORE: keep seeded discovery sites out of the prediction stability run
   const room = createRoom({ world, bots: 0, now: () => clock * 1000, log: { log() {}, warn() {} } });
 
   // One wire: a FIFO that delays every message by ONE_WAY and drops a share of the state stream. Join and init are

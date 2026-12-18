@@ -98,6 +98,22 @@ const ENV_ZONE_STYLE = Object.freeze({
   water: Object.freeze({ tint: fxColors('water').fill, core: fxColors('water').core, outerDash: Object.freeze([12, 6]), innerDash: Object.freeze([4, 8]), marks: 4 }),
   grass: Object.freeze({ tint: fxColors('grass').fill, core: fxColors('grass').core, outerDash: Object.freeze([6, 7]), innerDash: null, marks: 6 }),
 });
+// BR-EXPLORE: hidden sites keyed by snapshot `sites[].t`; labels and fills come only from typeColor()/FX_TOKENS, and the marker stays static while opts.motion (reduced motion) is set.
+const SITE_DEFAULT_R = 48;
+const SITE_MIN_R = 24;
+const SITE_MAX_R = 160;
+const SITE_CULL_PAD = 160;
+const SITE_DRAW_MAX = 48;
+const SITE_LABELS_MAX = 8;
+const SITE_FADE_ALPHA = 0.5;
+const SITE_PLATE_ALPHA = 0.8;
+const SITE_RING_DASH = Object.freeze([12, 7]);
+const SITE_STYLE = Object.freeze({
+  cave: Object.freeze({ label: 'CAVE', fill: typeColor('rock'), glyph: 'arch' }),
+  ruin: Object.freeze({ label: 'RUIN', fill: typeColor('psychic'), glyph: 'pillar' }),
+  underwater: Object.freeze({ label: 'GROTTO', fill: typeColor('water'), glyph: 'wave' }),
+  island: Object.freeze({ label: 'ISLAND', fill: typeColor('grass'), glyph: 'palm' }),
+});
 
 export class Renderer {
   constructor(canvas, mini, data) {
@@ -533,6 +549,24 @@ export class Renderer {
       zoneDrawn++;
     }
 
+    // 3b. BR-EXPLORE: hidden site markers (cave / ruin / underwater / island) on the ground under entities.
+    const siteList = Array.isArray(snap.sites) && snap.sites.length ? snap.sites : null;
+    const siteSeen = siteList ? siteDiscovered(me, snap) : null;
+    let siteDrawn = 0;
+    if (siteList) {
+      for (let i = 0; i < siteList.length && siteDrawn < SITE_DRAW_MAX; i++) {
+        const s = siteList[i];
+        if (!s || typeof s !== 'object' || !Number.isFinite(s.x) || !Number.isFinite(s.y)) continue;
+        const st = typeof s.t === 'string' && Object.hasOwn(SITE_STYLE, s.t) ? SITE_STYLE[s.t] : null;
+        if (!st) continue;
+        const r = siteRadius(s);
+        if (!vis(s.x, s.y, SITE_CULL_PAD + r)) continue;
+        // motionPolicy() carries no `motion` flag; opts.motion is true under reduced motion (same flag drawEnvZoneFx reads), so animate only when it is false.
+        drawSiteMarker(g, s.x, s.y, r, st, { z, now, animate: !this.opts?.motion, seen: siteIsDiscovered(siteSeen, s.id), seed: siteSeed(s.id, i) });
+        siteDrawn++;
+      }
+    }
+
     // 4. Battle-royale ring floor decal (moved before orbs/entities).
     if (snap.br) this.drawZone2(snap.br, cx, cy, z, now, M);
     // 4b. BR-CATCH duels: dashed arena ring around each live pair, under orbs/entities.
@@ -676,6 +710,8 @@ export class Renderer {
     this.drawHealLabels(g, now, M, screen, rect);
     // BR-SIGNATURE: 'sig' markers are renderer-only, so their gold SIGNATURE plate is drawn here too.
     this.drawSigLabels(g, now, M, screen, rect);
+    // BR-EXPLORE: static site name plates (CAVE / RUIN / GROTTO / ISLAND) above their markers.
+    this.drawSiteLabels(g, now, M, screen, rect, siteList, siteSeen, vis);
 
     // 12. Reticle, touch stick, minimap.
     if (input && mp && !mp.d) this.drawAim(input, snap, now, M);
@@ -761,6 +797,40 @@ export class Renderer {
       const alpha = prog < 0.6 ? 1 : Math.max(0, 1 - (prog - 0.6) / 0.4);
       const y = Math.round(sp[1]) - 24 - Math.round(rise);
       if (labelPlate(g, Math.round(sp[0]), y, style, { alpha, rect, measure })) drawn++;
+    }
+    return drawn;
+  }
+
+  // BR-EXPLORE: static name plate above each in-view site marker, capped per frame; discovered sites dim the plate and add a check tag.
+  drawSiteLabels(g, now, M, screen, rect, sites, discovered, vis) {
+    void now;
+    void M;
+    if (!g || typeof screen !== 'function' || !Array.isArray(sites) || !sites.length) return 0;
+    const measure = (text, px) => this.measureLabel(text, px);
+    const zz = Number.isFinite(this.cam?.z) && this.cam.z > 0 ? this.cam.z : 1;
+    let drawn = 0;
+    for (let i = 0; i < sites.length && drawn < SITE_LABELS_MAX; i++) {
+      const s = sites[i];
+      if (!s || typeof s !== 'object' || !Number.isFinite(s.x) || !Number.isFinite(s.y)) continue;
+      const st = typeof s.t === 'string' && Object.hasOwn(SITE_STYLE, s.t) ? SITE_STYLE[s.t] : null;
+      if (!st) continue;
+      const r = siteRadius(s);
+      if (typeof vis === 'function' && !vis(s.x, s.y, SITE_CULL_PAD + r)) continue;
+      const sp = screen(s.x, s.y);
+      if (!sp || !Number.isFinite(sp[0]) || !Number.isFinite(sp[1])) continue;
+      const seen = siteIsDiscovered(discovered, s.id);
+      const markerPx = Math.min(96, Math.max(8, Math.round(r * zz)));
+      const y = Math.round(sp[1]) - markerPx - 10;
+      const style = {
+        kind: 'site',
+        text: st.label,
+        main: st.label,
+        tags: seen ? [{ text: '✓', fill: FX_TOKENS.heal }] : [],
+        tier: 8,
+        px: 8,
+        fill: st.fill,
+      };
+      if (labelPlate(g, Math.round(sp[0]), y, style, { alpha: seen ? SITE_PLATE_ALPHA : 1, rect, measure })) drawn++;
     }
     return drawn;
   }
@@ -1707,6 +1777,189 @@ function drawEnvZoneFx(g, zn, now, z, reduced) {
       g.lineTo(tx + h * 0.2 + sway, ty - h * 0.45);
       g.stroke();
     }
+  }
+
+  g.globalAlpha = 1;
+  g.setLineDash([]);
+  g.lineDashOffset = 0;
+  g.restore();
+}
+
+// BR-EXPLORE: clamp a site radius into a sane world range (missing or non-finite falls back to SITE_DEFAULT_R).
+function siteRadius(s) {
+  const r = Number.isFinite(s?.r) ? s.r : SITE_DEFAULT_R;
+  return Math.max(SITE_MIN_R, Math.min(SITE_MAX_R, r));
+}
+
+// BR-EXPLORE: deterministic seed from a site id (finite number kept, non-empty string hashed, otherwise the list index).
+function siteSeed(id, index) {
+  if (typeof id === 'number' && Number.isFinite(id)) return id;
+  if (typeof id === 'string' && id !== '') {
+    let h = 0;
+    for (let i = 0; i < id.length; i++) h = (Math.imul(h, 31) + id.charCodeAt(i)) >>> 0;
+    return h;
+  }
+  return Number.isFinite(index) ? index : 0;
+}
+
+// BR-EXPLORE: per-frame discovered id set from me.ds, else a disc id list (mine(p).disc is the id array), else the own snapshot row's ds; tolerates Sets and missing data.
+function siteDiscovered(me, snap) {
+  const out = new Set();
+  const asList = v => (Array.isArray(v) || v instanceof Set ? v : null);
+  let list = asList(me?.ds) || asList(me?.disc);
+  if (!list && Array.isArray(snap?.p)) {
+    const own = snap.p.find(p => p && p.id === me?.id);
+    list = asList(own?.ds) || asList(own?.disc);
+  }
+  if (list) {
+    for (const id of list) {
+      if (typeof id === 'string' || (typeof id === 'number' && Number.isFinite(id))) out.add(id);
+    }
+  }
+  return out;
+}
+
+// BR-EXPLORE: raw id membership with string/number tolerance when the id is finite.
+function siteIsDiscovered(set, id) {
+  if (!set || set.size === 0) return false;
+  if (set.has(id)) return true;
+  if (typeof id === 'number' && Number.isFinite(id)) return set.has(String(id));
+  if (typeof id === 'string' && id !== '' && Number.isFinite(Number(id))) return set.has(Number(id));
+  return false;
+}
+
+// BR-EXPLORE: world-space site marker: ground ring, token-fill disc with ink keyline and paper highlight, per-type glyph, check badge when discovered.
+// animate is !opts.motion (true only when motion is allowed); when false the marker never reads `now`, so geometry and alpha stay static.
+function drawSiteMarker(g, x, y, r, st, { z = 1, now = 0, animate = false, seen = false, seed = 0 } = {}) {
+  if (!g || !st || !Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(r) || r <= 0) return;
+  const zz = Number.isFinite(z) && z > 0 ? z : 1;
+  const t = animate && Number.isFinite(now) ? now : 0;
+  const phase = ((((Number.isFinite(seed) ? seed : 0) % 31) + 31) % 31) * 0.2;
+  const ink = FX_TOKENS.ink;
+  const tr = Math.max(8, Math.min(64, r * 0.38));
+  const gs = tr * 0.6;
+  g.save();
+  g.globalAlpha = seen ? SITE_FADE_ALPHA : 1;
+  g.lineCap = 'butt';
+  g.lineJoin = 'miter';
+  g.setLineDash([]);
+  g.lineDashOffset = 0;
+
+  // Faint token-tinted ground wash inside the ring (alpha carried by rgbaCss, never a raw colour).
+  g.fillStyle = rgbaCss(st.fill, seen ? 0.1 : 0.18);
+  g.beginPath();
+  g.arc(x, y, r, 0, TWO_PI);
+  g.fill();
+
+  if (seen) {
+    fxRing(g, x, y, r, { ink, color: st.fill, inkPx: 6, colorPx: 3, z: zz, alpha: 0.86 });
+  } else {
+    // Undiscovered sites carry a dashed ground ring plus, only when animation is allowed, a gentle pulse ring.
+    fxRing(g, x, y, r, { ink, color: st.fill, inkPx: 6, colorPx: 3, z: zz, alpha: 0.86, dash: SITE_RING_DASH, dashOffset: 0 });
+    if (animate) {
+      const pulse = 0.5 + 0.5 * Math.sin(t * 2.2 + phase);
+      fxRing(g, x, y, r * (1.05 + 0.14 * pulse), { ink, color: FX_TOKENS.level, inkPx: 4, colorPx: 2, z: zz, alpha: 0.4 + 0.35 * pulse });
+    }
+  }
+
+  // Centre token disc: type fill, ink keyline, paper highlight arc (top-left light).
+  g.beginPath();
+  g.arc(x, y, tr, 0, TWO_PI);
+  g.fillStyle = st.fill;
+  g.fill();
+  g.strokeStyle = ink;
+  g.lineWidth = 4 / zz;
+  g.stroke();
+  g.strokeStyle = rgbaCss(FX_TOKENS.paper, 0.85);
+  g.lineWidth = 2 / zz;
+  g.beginPath();
+  g.arc(x, y, tr * 0.72, Math.PI * 1.08, Math.PI * 1.42);
+  g.stroke();
+
+  // Per-type vector glyph in ink (shape cue, not colour-only).
+  g.fillStyle = ink;
+  g.strokeStyle = ink;
+  g.lineWidth = 2.5 / zz;
+  if (st.glyph === 'arch') {
+    // Cave: stone arch with a paper doorway.
+    g.beginPath();
+    g.moveTo(x - gs * 0.85, y + gs * 0.7);
+    g.quadraticCurveTo(x - gs * 0.85, y - gs * 0.4, x, y - gs * 0.9);
+    g.quadraticCurveTo(x + gs * 0.85, y - gs * 0.4, x + gs * 0.85, y + gs * 0.7);
+    g.closePath();
+    g.fill();
+    g.fillStyle = FX_TOKENS.paper;
+    g.beginPath();
+    g.moveTo(x - gs * 0.42, y + gs * 0.7);
+    g.quadraticCurveTo(x - gs * 0.42, y - gs * 0.08, x, y - gs * 0.45);
+    g.quadraticCurveTo(x + gs * 0.42, y - gs * 0.08, x + gs * 0.42, y + gs * 0.7);
+    g.closePath();
+    g.fill();
+    g.fillStyle = ink;
+  } else if (st.glyph === 'pillar') {
+    // Ruin: broken columns on a base slab.
+    g.fillRect(x - gs * 0.9, y + gs * 0.68, gs * 1.8, gs * 0.22);
+    g.fillRect(x - gs * 0.82, y - gs * 0.12, gs * 0.38, gs * 0.8);
+    g.beginPath();
+    g.moveTo(x - gs * 0.26, y + gs * 0.68);
+    g.lineTo(x - gs * 0.26, y - gs * 0.45);
+    g.lineTo(x + gs * 0.02, y - gs * 0.92);
+    g.lineTo(x + gs * 0.24, y + gs * 0.68);
+    g.closePath();
+    g.fill();
+    g.fillRect(x + gs * 0.4, y + gs * 0.22, gs * 0.38, gs * 0.46);
+  } else if (st.glyph === 'wave') {
+    // Underwater: three wave lines.
+    g.lineCap = 'round';
+    for (let k = -1; k <= 1; k++) {
+      const yy = y + k * gs * 0.42;
+      g.beginPath();
+      g.moveTo(x - gs * 0.82, yy);
+      g.quadraticCurveTo(x - gs * 0.41, yy - gs * 0.36, x, yy);
+      g.quadraticCurveTo(x + gs * 0.41, yy + gs * 0.36, x + gs * 0.82, yy);
+      g.stroke();
+    }
+  } else if (st.glyph === 'palm') {
+    // Island: mound with a palm trunk and fronds.
+    g.beginPath();
+    g.moveTo(x - gs * 0.9, y + gs * 0.72);
+    g.quadraticCurveTo(x, y + gs * 0.2, x + gs * 0.9, y + gs * 0.72);
+    g.closePath();
+    g.fill();
+    g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(x, y + gs * 0.5);
+    g.quadraticCurveTo(x - gs * 0.18, y - gs * 0.08, x + gs * 0.06, y - gs * 0.48);
+    g.stroke();
+    g.beginPath();
+    g.moveTo(x + gs * 0.06, y - gs * 0.48);
+    g.quadraticCurveTo(x - gs * 0.6, y - gs * 0.95, x - gs * 0.85, y - gs * 0.38);
+    g.moveTo(x + gs * 0.06, y - gs * 0.48);
+    g.quadraticCurveTo(x + gs * 0.62, y - gs * 0.95, x + gs * 0.88, y - gs * 0.34);
+    g.moveTo(x + gs * 0.06, y - gs * 0.48);
+    g.quadraticCurveTo(x + gs * 0.12, y - gs * 1.02, x + gs * 0.46, y - gs * 0.98);
+    g.stroke();
+  }
+
+  // Discovered: check badge in heal green with an ink check (shape cue independent of colour).
+  if (seen) {
+    const bx = x + tr * 0.78;
+    const by = y + tr * 0.78;
+    const br = Math.max(7, tr * 0.46);
+    g.beginPath();
+    g.arc(bx, by, br, 0, TWO_PI);
+    g.fillStyle = FX_TOKENS.heal;
+    g.fill();
+    g.strokeStyle = ink;
+    g.lineWidth = 3 / zz;
+    g.stroke();
+    g.lineWidth = 2.5 / zz;
+    g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(bx - br * 0.46, by + br * 0.04);
+    g.lineTo(bx - br * 0.1, by + br * 0.4);
+    g.lineTo(bx + br * 0.5, by - br * 0.36);
+    g.stroke();
   }
 
   g.globalAlpha = 1;
