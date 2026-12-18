@@ -1,4 +1,4 @@
-// Type-matched movesets (BR-TYPEMOVES, user_requirement.md items 4+12): strict own-type sets at every entry point.
+// Type-matched movesets (BR-TYPEMOVES, BR-EARLYDEPTH, user_requirement.md items 4+12): strict own-type sets at every entry point and 4-slot early-depth sets from the expanded tutor pool.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
@@ -120,6 +120,62 @@ test('startMoves: full data 453 starters at Lv 5/20/50 and all 1351 forms at Lv 
   assert.equal(zeroOwn, 0, 'forms with no own-type move at L50');
   assert.equal(zeroDmg, 0, 'forms with no own-type damaging move at L50');
   assert.ok(slots50 > 0, 'full check was not vacuous');
+});
+
+test('BR-EARLYDEPTH: full data all 1351 forms fill exactly 4 own-type slots with a damaging move at Lv 5/20/50', { skip: !HAS_FULL }, () => {
+  const w = fresh(data);
+  const forms = Object.keys(data.pokemon);
+  const levels = [5, 20, 50];
+  const stats = Object.fromEntries(levels.map(lvl => [lvl, { under4: 0, off: 0, zeroDmg: 0, dup: 0, unknown: 0 }]));
+  const under4Ex = [];
+  const offEx = [];
+  const zeroDmgEx = [];
+  let slots = 0;
+  for (const lvl of levels) {
+    const st = stats[lvl];
+    for (const form of forms) {
+      const ms = w.startMoves(form, lvl);
+      if (ms.length !== 4) {
+        st.under4++;
+        if (under4Ex.length < 8) under4Ex.push(`${form} L${lvl}: ${JSON.stringify(ms)}`);
+      }
+      if (new Set(ms).size !== ms.length) st.dup++;
+      let ownDmg = false;
+      for (const mv of ms) {
+        slots++;
+        const m = data.moves[mv];
+        if (!m) {
+          st.unknown++;
+          st.off++;
+          if (offEx.length < 8) offEx.push(`${form} L${lvl}: unknown move ${mv}`);
+          continue;
+        }
+        if (!isOwn(data, form, mv)) {
+          st.off++;
+          if (offEx.length < 8) offEx.push(`${form} L${lvl}: ${mv} (${m.t}) for ${data.pokemon[form].t.join('/')}`);
+        } else if (isDamaging(data, mv)) {
+          ownDmg = true;
+        }
+      }
+      if (!ownDmg) {
+        st.zeroDmg++;
+        if (zeroDmgEx.length < 8) zeroDmgEx.push(`${form} L${lvl}: ${JSON.stringify(ms)}`);
+      }
+    }
+  }
+  console.log(
+    `BR-EARLYDEPTH startMoves full: forms=${forms.length} levels=${levels.join('/')} slots=${slots} under4=${levels.map(l => `${l}:${stats[l].under4}`).join(',')} off=${levels.map(l => `${l}:${stats[l].off}`).join(',')} zeroDmg=${levels.map(l => `${l}:${stats[l].zeroDmg}`).join(',')} dup=${levels.map(l => `${l}:${stats[l].dup}`).join(',')} unknown=${levels.map(l => `${l}:${stats[l].unknown}`).join(',')}`,
+  );
+  assert.equal(forms.length, 1351, 'pokemon form count');
+  assert.equal(slots, forms.length * levels.length * 4, `expected 4 slots for every form at every level, got ${slots}`);
+  for (const lvl of levels) {
+    const st = stats[lvl];
+    assert.equal(st.under4, 0, `L${lvl} forms with fewer than 4 moves: ${under4Ex.join(' | ')}`);
+    assert.equal(st.off, 0, `L${lvl} off-type or unknown move slots: ${offEx.join(' | ')}`);
+    assert.equal(st.zeroDmg, 0, `L${lvl} forms without an own-type damaging move: ${zeroDmgEx.join(' | ')}`);
+    assert.equal(st.dup, 0, `L${lvl} forms with duplicate moves`);
+    assert.equal(st.unknown, 0, `L${lvl} unknown move ids`);
+  }
 });
 
 test('startMoves: unknown form returns [] and empty data guards return [] without throwing', () => {

@@ -3,26 +3,27 @@
 // build type-matched learnsets. Pure data plus pure lookups: no imports, no DOM, no Node builtins, no side effects.
 //
 // Table (type: [level, moveId]):
-//   normal:   [1, 'tackle'], [4, 'quick-attack'], [8, 'growl'], [16, 'headbutt'], [24, 'body-slam'], [36, 'take-down']
-//   fire:     [1, 'ember'], [4, 'fire-spin'], [12, 'flame-wheel'], [24, 'flamethrower'], [36, 'fire-blast']
-//   water:    [1, 'water-gun'], [8, 'bubble-beam'], [20, 'surf'], [32, 'hydro-pump']
-//   electric: [1, 'thunder-shock'], [8, 'spark'], [20, 'thunderbolt'], [36, 'thunder']
-//   grass:    [1, 'vine-whip'], [8, 'razor-leaf'], [20, 'seed-bomb'], [32, 'energy-ball']
-//   ice:      [1, 'powder-snow'], [8, 'icy-wind'], [20, 'ice-beam'], [36, 'blizzard']
-//   fighting: [1, 'karate-chop'], [12, 'brick-break'], [24, 'aura-sphere'], [36, 'close-combat']
-//   poison:   [1, 'poison-sting'], [8, 'acid'], [20, 'sludge-bomb'], [36, 'gunk-shot']
-//   ground:   [1, 'mud-slap'], [12, 'bulldoze'], [24, 'earth-power'], [36, 'earthquake']
-//   flying:   [1, 'gust'], [8, 'wing-attack'], [20, 'air-slash'], [36, 'hurricane']
-//   psychic:  [1, 'confusion'], [12, 'psybeam'], [24, 'psychic'], [36, 'future-sight']
-//   bug:      [1, 'struggle-bug'], [8, 'bug-bite'], [20, 'x-scissor'], [36, 'megahorn']
-//   rock:     [1, 'rock-throw'], [12, 'rock-slide'], [24, 'power-gem'], [36, 'stone-edge']
-//   ghost:    [1, 'lick'], [12, 'shadow-punch'], [20, 'shadow-ball'], [32, 'phantom-force']
-//   dragon:   [1, 'twister'], [12, 'dragon-breath'], [24, 'dragon-pulse'], [40, 'draco-meteor']
-//   dark:     [1, 'bite'], [8, 'snarl'], [20, 'crunch'], [32, 'dark-pulse']
-//   steel:    [1, 'metal-claw'], [10, 'magnet-bomb'], [20, 'flash-cannon'], [32, 'iron-head']
-//   fairy:    [1, 'fairy-wind'], [8, 'disarming-voice'], [20, 'dazzling-gleam'], [32, 'moonblast']
+//   normal:    [1, 'tackle'], [2, 'pound'], [4, 'quick-attack'], [5, 'scratch'], [8, 'growl'], [16, 'headbutt'], [24, 'body-slam'], [36, 'take-down']
+//   fire:      [1, 'ember'], [2, 'flame-charge'], [4, 'fire-spin'], [5, 'incinerate'], [12, 'flame-wheel'], [24, 'flamethrower'], [36, 'fire-blast']
+//   water:     [1, 'water-gun'], [2, 'bubble'], [3, 'aqua-jet'], [5, 'water-pulse'], [8, 'bubble-beam'], [20, 'surf'], [32, 'hydro-pump']
+//   electric:  [1, 'thunder-shock'], [2, 'nuzzle'], [3, 'thunder-fang'], [5, 'charge-beam'], [8, 'spark'], [20, 'thunderbolt'], [36, 'thunder']
+//   grass:     [1, 'vine-whip'], [2, 'absorb'], [3, 'mega-drain'], [5, 'bullet-seed'], [8, 'razor-leaf'], [20, 'seed-bomb'], [32, 'energy-ball']
+//   ice:       [1, 'powder-snow'], [2, 'ice-shard'], [3, 'ice-ball'], [5, 'avalanche'], [8, 'icy-wind'], [20, 'ice-beam'], [36, 'blizzard']
+//   fighting:  [1, 'karate-chop'], [2, 'double-kick'], [3, 'mach-punch'], [5, 'rock-smash'], [12, 'brick-break'], [24, 'aura-sphere'], [36, 'close-combat']
+//   poison:    [1, 'poison-sting'], [2, 'smog'], [3, 'acid-spray'], [5, 'poison-fang'], [8, 'acid'], [20, 'sludge-bomb'], [36, 'gunk-shot']
+//   ground:    [1, 'mud-slap'], [2, 'sand-tomb'], [3, 'bone-rush'], [5, 'mud-shot'], [12, 'bulldoze'], [24, 'earth-power'], [36, 'earthquake']
+//   flying:    [1, 'gust'], [2, 'peck'], [3, 'dual-wingbeat'], [5, 'acrobatics'], [8, 'wing-attack'], [20, 'air-slash'], [36, 'hurricane']
+//   psychic:   [1, 'confusion'], [2, 'stored-power'], [3, 'twin-beam'], [5, 'heart-stamp'], [12, 'psybeam'], [24, 'psychic'], [36, 'future-sight']
+//   bug:       [1, 'struggle-bug'], [2, 'infestation'], [3, 'pin-missile'], [5, 'fury-cutter'], [8, 'bug-bite'], [20, 'x-scissor'], [36, 'megahorn']
+//   rock:      [1, 'rock-throw'], [2, 'rock-blast'], [3, 'rollout'], [5, 'accelerock'], [12, 'rock-slide'], [24, 'power-gem'], [36, 'stone-edge']
+//   ghost:     [1, 'lick'], [2, 'astonish'], [3, 'shadow-sneak'], [5, 'last-respects'], [12, 'shadow-punch'], [20, 'shadow-ball'], [32, 'phantom-force']
+//   dragon:    [1, 'twister'], [2, 'scale-shot'], [3, 'dual-chop'], [5, 'dragon-darts'], [12, 'dragon-breath'], [24, 'dragon-pulse'], [40, 'draco-meteor']
+//   dark:      [1, 'bite'], [2, 'power-trip'], [3, 'pursuit'], [5, 'payback'], [8, 'snarl'], [20, 'crunch'], [32, 'dark-pulse']
+//   steel:     [1, 'metal-claw'], [2, 'bullet-punch'], [3, 'gear-grind'], [5, 'tachyon-cutter'], [10, 'magnet-bomb'], [20, 'flash-cannon'], [32, 'iron-head']
+//   fairy:     [1, 'fairy-wind'], [2, 'draining-kiss'], [3, 'spirit-break'], [5, 'alluring-voice'], [8, 'disarming-voice'], [20, 'dazzling-gleam'], [32, 'moonblast']
 //
-// `growl` (normal, level 8) is the single own-type status entry; every other table entry is a damaging move.
+// Every type has at least four damaging own-type moves at level <= 5 (power <= 80) so early sets fill four slots;
+// `growl` (normal, level 8) is the single own-type status entry, every other table entry is a damaging move.
 
 /** @typedef {[number, string]} TutorEntry */
 
@@ -67,7 +68,9 @@ export const TYPE_NAMES = Object.freeze([
 export const TYPE_TUTOR = Object.freeze({
   normal: freezeRows([
     [1, 'tackle'],
+    [2, 'pound'],
     [4, 'quick-attack'],
+    [5, 'scratch'],
     [8, 'growl'],
     [16, 'headbutt'],
     [24, 'body-slam'],
@@ -75,103 +78,153 @@ export const TYPE_TUTOR = Object.freeze({
   ]),
   fire: freezeRows([
     [1, 'ember'],
+    [2, 'flame-charge'],
     [4, 'fire-spin'],
+    [5, 'incinerate'],
     [12, 'flame-wheel'],
     [24, 'flamethrower'],
     [36, 'fire-blast'],
   ]),
   water: freezeRows([
     [1, 'water-gun'],
+    [2, 'bubble'],
+    [3, 'aqua-jet'],
+    [5, 'water-pulse'],
     [8, 'bubble-beam'],
     [20, 'surf'],
     [32, 'hydro-pump'],
   ]),
   electric: freezeRows([
     [1, 'thunder-shock'],
+    [2, 'nuzzle'],
+    [3, 'thunder-fang'],
+    [5, 'charge-beam'],
     [8, 'spark'],
     [20, 'thunderbolt'],
     [36, 'thunder'],
   ]),
   grass: freezeRows([
     [1, 'vine-whip'],
+    [2, 'absorb'],
+    [3, 'mega-drain'],
+    [5, 'bullet-seed'],
     [8, 'razor-leaf'],
     [20, 'seed-bomb'],
     [32, 'energy-ball'],
   ]),
   ice: freezeRows([
     [1, 'powder-snow'],
+    [2, 'ice-shard'],
+    [3, 'ice-ball'],
+    [5, 'avalanche'],
     [8, 'icy-wind'],
     [20, 'ice-beam'],
     [36, 'blizzard'],
   ]),
   fighting: freezeRows([
     [1, 'karate-chop'],
+    [2, 'double-kick'],
+    [3, 'mach-punch'],
+    [5, 'rock-smash'],
     [12, 'brick-break'],
     [24, 'aura-sphere'],
     [36, 'close-combat'],
   ]),
   poison: freezeRows([
     [1, 'poison-sting'],
+    [2, 'smog'],
+    [3, 'acid-spray'],
+    [5, 'poison-fang'],
     [8, 'acid'],
     [20, 'sludge-bomb'],
     [36, 'gunk-shot'],
   ]),
   ground: freezeRows([
     [1, 'mud-slap'],
+    [2, 'sand-tomb'],
+    [3, 'bone-rush'],
+    [5, 'mud-shot'],
     [12, 'bulldoze'],
     [24, 'earth-power'],
     [36, 'earthquake'],
   ]),
   flying: freezeRows([
     [1, 'gust'],
+    [2, 'peck'],
+    [3, 'dual-wingbeat'],
+    [5, 'acrobatics'],
     [8, 'wing-attack'],
     [20, 'air-slash'],
     [36, 'hurricane'],
   ]),
   psychic: freezeRows([
     [1, 'confusion'],
+    [2, 'stored-power'],
+    [3, 'twin-beam'],
+    [5, 'heart-stamp'],
     [12, 'psybeam'],
     [24, 'psychic'],
     [36, 'future-sight'],
   ]),
   bug: freezeRows([
     [1, 'struggle-bug'],
+    [2, 'infestation'],
+    [3, 'pin-missile'],
+    [5, 'fury-cutter'],
     [8, 'bug-bite'],
     [20, 'x-scissor'],
     [36, 'megahorn'],
   ]),
   rock: freezeRows([
     [1, 'rock-throw'],
+    [2, 'rock-blast'],
+    [3, 'rollout'],
+    [5, 'accelerock'],
     [12, 'rock-slide'],
     [24, 'power-gem'],
     [36, 'stone-edge'],
   ]),
   ghost: freezeRows([
     [1, 'lick'],
+    [2, 'astonish'],
+    [3, 'shadow-sneak'],
+    [5, 'last-respects'],
     [12, 'shadow-punch'],
     [20, 'shadow-ball'],
     [32, 'phantom-force'],
   ]),
   dragon: freezeRows([
     [1, 'twister'],
+    [2, 'scale-shot'],
+    [3, 'dual-chop'],
+    [5, 'dragon-darts'],
     [12, 'dragon-breath'],
     [24, 'dragon-pulse'],
     [40, 'draco-meteor'],
   ]),
   dark: freezeRows([
     [1, 'bite'],
+    [2, 'power-trip'],
+    [3, 'pursuit'],
+    [5, 'payback'],
     [8, 'snarl'],
     [20, 'crunch'],
     [32, 'dark-pulse'],
   ]),
   steel: freezeRows([
     [1, 'metal-claw'],
+    [2, 'bullet-punch'],
+    [3, 'gear-grind'],
+    [5, 'tachyon-cutter'],
     [10, 'magnet-bomb'],
     [20, 'flash-cannon'],
     [32, 'iron-head'],
   ]),
   fairy: freezeRows([
     [1, 'fairy-wind'],
+    [2, 'draining-kiss'],
+    [3, 'spirit-break'],
+    [5, 'alluring-voice'],
     [8, 'disarming-voice'],
     [20, 'dazzling-gleam'],
     [32, 'moonblast'],

@@ -18,6 +18,13 @@ The code is split in three places:
 - **Temporary forms snapshot and restore.** Entering Mega/Dynamax/Gigantamax snapshots the base moves and cooldowns and enforces the temporary form's types; reverting restores the snapshot.
 - **Deterministic repair.** `enforceTypes(p)` strips off-type moves and refills from the own-type pool without RNG and without setting `p.pending`.
 
+### Early-depth revision (BR-EARLYDEPTH)
+
+- **Early tutor rows.** `TYPE_TUTOR` grew from 75 rows to 127 rows (52 new move ids, 72 new rows) so every type has four damaging own-type tutor moves at level <= 5. All 75 earlier rows keep their original levels; `growl` (normal, Lv8) is still the only status entry; every type still teaches a damaging own-type move at Lv1. The new rows sit at Lv2 (every type), Lv3 (every type except normal and fire), Lv4 (normal, fire) and Lv5 (every type).
+- **Early power range.** The 72 rows at level <= 5 are all damaging, with power 15..80. 70 of them are power <= 65; the two above 65 are fairy's Lv3 Spirit Break (75) and Lv5 Alluring Voice (80). `data/game.json` has only three non-Max damaging fairy moves with power <= 65 (Fairy Wind 40, Disarming Voice 40, Draining Kiss 50), so the fairy ladder uses those two moves above 65 to reach four early entries. The test constant `EARLY_POWER_CAP` in `test/typed-moves-table.test.mjs` is 80.
+- **Effect on sets.** With the expanded table, every one of the 1,351 forms in `data/game.json` gets a 4-move set from `startMoves(form, lvl)` at L5, L20 and L50 (under-4 forms 0/1351 at each level). With the 75-row table the L5 count was 959/1351 and the L20 count 177/1351 (L50 was already 0/1351). Lv1 sets stay short: 1,061/1,351 forms have fewer than 4 moves at L1 on both tables.
+- **Scope.** Only the data table changed. `TYPE_NAMES`, `TYPE_TUTOR`'s frozen shape, `isOwnType`, `tutorEntries`, `tutorAtLevel` and `shared/world/progression.js` keep the same behavior and call order.
+
 ## How sets are chosen
 
 `ownTypePool(moves, pk, lvl, all)` merges the species learnset `pk.m` (rows with `level <= lvl`, or every level when `all` is true) with `tutorEntries(pk.t, lvl)` (or `tutorEntries(pk.t, 999)` when `all` is true). Each candidate must exist in `data.moves` and pass `isOwnType(pk.t, m.t)`. Duplicate move ids keep the lowest level; a learnset row beats a tutor row on a level tie. The result is sorted by level, then source (learnset before tutor), then original index, so pool order is deterministic. `typePool(pk, lvl)` exposes the level-bounded pool.
@@ -29,7 +36,7 @@ The code is split in three places:
 
 `setScore(pk, moves)` sums scores over a set: the first status move keeps its score and each later status move is ×0.3; each damaging move is ×0.85 for every earlier damaging move of the same type; a set with no damaging move has its total multiplied by 0.2.
 
-`bestSet(pk, pool)` fills at most 4 slots greedily. For each slot it scores `[...set, mv]` for every unused `mv` in pool order and appends the first strictly highest scorer (`s > bs`, `bs` starts at -1). It never swaps or removes an earlier pick; ties go to the earlier pool entry. A set may hold fewer than 4 moves; that is legal and common at low level.
+`bestSet(pk, pool)` fills at most 4 slots greedily. For each slot it scores `[...set, mv]` for every unused `mv` in pool order and appends the first strictly highest scorer (`s > bs`, `bs` starts at -1). It never swaps or removes an earlier pick; ties go to the earlier pool entry. A set may hold fewer than 4 moves; that is legal. With the expanded tutor table no form is under 4 moves at L5, L20 or L50, but short sets remain common below L5 (node probe: 1,061/1,351 forms under 4 moves at L1, 509 at L2, 373 at L3, 319 at L4).
 
 `startMoves(form, lvl)` returns `[]` for an unknown form and otherwise the first fallback tier that produces a non-empty damaging set (see the fallback ladder). It is called from `reset(p, sp, lvl)` with `lvl + mastery * 8` (mastery from the caught line, clamped 0..5), from `place(...)` in `movement.js` and from `spawnTiered(...)` in `ai.js`.
 
@@ -37,32 +44,32 @@ The code is split in three places:
 
 ## Tutor table
 
-`TYPE_TUTOR` holds 75 rows across 18 types, all 75 move ids distinct and present in `data/game.json` with the row's type (node probe: `missing=0 wrongType=0`). `normal` has 6 rows, `fire` 5 and the other 16 types 4 (75 in total). Every type teaches a damaging move at Lv1; `growl` (normal, Lv8) is the only status entry. The table is rendered from `TYPE_TUTOR` with display names from `data/game.json`.
+`TYPE_TUTOR` holds 127 rows across 18 types, all 127 move ids distinct and present in `data/game.json` with the row's type (node probe: `missing=0 wrongType=0`). `normal` has 8 rows and the other 17 types 7 each (127 in total). The 72 rows at level <= 5 are all damaging, with power 15..80 (70 at power <= 65, plus fairy's Lv3 Spirit Break at 75 and Lv5 Alluring Voice at 80). Max level per type is 36 for normal, fire, electric, ice, fighting, poison, ground, flying, psychic, bug and rock; 32 for water, grass, ghost, dark, steel and fairy; 40 for dragon (overall max 40). Rows available: at L5 exactly 4 for every type; at L20 five for fire, fighting, ground, psychic, rock and dragon and six for the other 12 types; at L50 the full ladder (normal 8, the other 17 types 7). Every type teaches a damaging own-type move at Lv1; `growl` (normal, Lv8) is the only status entry (one status row). The table is rendered from `TYPE_TUTOR` with display names from `data/game.json`.
 
-| Type     | Early (Lv1-10)                       | Mid (Lv11-24)                       | Late (Lv25+)      |
-| -------- | ------------------------------------ | ----------------------------------- | ----------------- |
-| normal   | L1 Tackle, L4 Quick Attack, L8 Growl | L16 Headbutt, L24 Body Slam         | L36 Take Down     |
-| fire     | L1 Ember, L4 Fire Spin               | L12 Flame Wheel, L24 Flamethrower   | L36 Fire Blast    |
-| water    | L1 Water Gun, L8 Bubble Beam         | L20 Surf                            | L32 Hydro Pump    |
-| electric | L1 Thunder Shock, L8 Spark           | L20 Thunderbolt                     | L36 Thunder       |
-| grass    | L1 Vine Whip, L8 Razor Leaf          | L20 Seed Bomb                       | L32 Energy Ball   |
-| ice      | L1 Powder Snow, L8 Icy Wind          | L20 Ice Beam                        | L36 Blizzard      |
-| fighting | L1 Karate Chop                       | L12 Brick Break, L24 Aura Sphere    | L36 Close Combat  |
-| poison   | L1 Poison Sting, L8 Acid             | L20 Sludge Bomb                     | L36 Gunk Shot     |
-| ground   | L1 Mud-Slap                          | L12 Bulldoze, L24 Earth Power       | L36 Earthquake    |
-| flying   | L1 Gust, L8 Wing Attack              | L20 Air Slash                       | L36 Hurricane     |
-| psychic  | L1 Confusion                         | L12 Psybeam, L24 Psychic            | L36 Future Sight  |
-| bug      | L1 Struggle Bug, L8 Bug Bite         | L20 X-Scissor                       | L36 Megahorn      |
-| rock     | L1 Rock Throw                        | L12 Rock Slide, L24 Power Gem       | L36 Stone Edge    |
-| ghost    | L1 Lick                              | L12 Shadow Punch, L20 Shadow Ball   | L32 Phantom Force |
-| dragon   | L1 Twister                           | L12 Dragon Breath, L24 Dragon Pulse | L40 Draco Meteor  |
-| dark     | L1 Bite, L8 Snarl                    | L20 Crunch                          | L32 Dark Pulse    |
-| steel    | L1 Metal Claw, L10 Magnet Bomb       | L20 Flash Cannon                    | L32 Iron Head     |
-| fairy    | L1 Fairy Wind, L8 Disarming Voice    | L20 Dazzling Gleam                  | L32 Moonblast     |
+| Type     | Early (Lv1-5)                                                       | Mid (Lv6-24)                           | Late (Lv25+)      |
+| -------- | ------------------------------------------------------------------- | -------------------------------------- | ----------------- |
+| normal   | L1 Tackle, L2 Pound, L4 Quick Attack, L5 Scratch                    | L8 Growl, L16 Headbutt, L24 Body Slam  | L36 Take Down     |
+| fire     | L1 Ember, L2 Flame Charge, L4 Fire Spin, L5 Incinerate              | L12 Flame Wheel, L24 Flamethrower      | L36 Fire Blast    |
+| water    | L1 Water Gun, L2 Bubble, L3 Aqua Jet, L5 Water Pulse                | L8 Bubble Beam, L20 Surf               | L32 Hydro Pump    |
+| electric | L1 Thunder Shock, L2 Nuzzle, L3 Thunder Fang, L5 Charge Beam        | L8 Spark, L20 Thunderbolt              | L36 Thunder       |
+| grass    | L1 Vine Whip, L2 Absorb, L3 Mega Drain, L5 Bullet Seed              | L8 Razor Leaf, L20 Seed Bomb           | L32 Energy Ball   |
+| ice      | L1 Powder Snow, L2 Ice Shard, L3 Ice Ball, L5 Avalanche             | L8 Icy Wind, L20 Ice Beam              | L36 Blizzard      |
+| fighting | L1 Karate Chop, L2 Double Kick, L3 Mach Punch, L5 Rock Smash        | L12 Brick Break, L24 Aura Sphere       | L36 Close Combat  |
+| poison   | L1 Poison Sting, L2 Smog, L3 Acid Spray, L5 Poison Fang             | L8 Acid, L20 Sludge Bomb               | L36 Gunk Shot     |
+| ground   | L1 Mud-Slap, L2 Sand Tomb, L3 Bone Rush, L5 Mud Shot                | L12 Bulldoze, L24 Earth Power          | L36 Earthquake    |
+| flying   | L1 Gust, L2 Peck, L3 Dual Wingbeat, L5 Acrobatics                   | L8 Wing Attack, L20 Air Slash          | L36 Hurricane     |
+| psychic  | L1 Confusion, L2 Stored Power, L3 Twin Beam, L5 Heart Stamp         | L12 Psybeam, L24 Psychic               | L36 Future Sight  |
+| bug      | L1 Struggle Bug, L2 Infestation, L3 Pin Missile, L5 Fury Cutter     | L8 Bug Bite, L20 X-Scissor             | L36 Megahorn      |
+| rock     | L1 Rock Throw, L2 Rock Blast, L3 Rollout, L5 Accelerock             | L12 Rock Slide, L24 Power Gem          | L36 Stone Edge    |
+| ghost    | L1 Lick, L2 Astonish, L3 Shadow Sneak, L5 Last Respects             | L12 Shadow Punch, L20 Shadow Ball      | L32 Phantom Force |
+| dragon   | L1 Twister, L2 Scale Shot, L3 Dual Chop, L5 Dragon Darts            | L12 Dragon Breath, L24 Dragon Pulse    | L40 Draco Meteor  |
+| dark     | L1 Bite, L2 Power Trip, L3 Pursuit, L5 Payback                      | L8 Snarl, L20 Crunch                   | L32 Dark Pulse    |
+| steel    | L1 Metal Claw, L2 Bullet Punch, L3 Gear Grind, L5 Tachyon Cutter    | L10 Magnet Bomb, L20 Flash Cannon      | L32 Iron Head     |
+| fairy    | L1 Fairy Wind, L2 Draining Kiss, L3 Spirit Break, L5 Alluring Voice | L8 Disarming Voice, L20 Dazzling Gleam | L32 Moonblast     |
 
-Tutor level thresholds in code: the first move is Lv1 for every type. Second moves sit at Lv4 (normal, fire), Lv8 (water, electric, grass, ice, poison, flying, bug, dark, fairy), Lv10 (steel) or Lv12 (fighting, ground, psychic, rock, ghost, dragon). Mid-column moves sit at Lv12, Lv16, Lv20 or Lv24; late moves are Lv32, Lv36 or Lv40 (dragon). Every type has an own-type damaging move at Lv1 and at least four tutor entries by Lv40.
+Tutor level thresholds in code: levels in use are L1 and L2 (every type), L3 (every type except normal and fire), L4 (normal, fire), L5 (every type), L8 (normal, water, electric, grass, ice, poison, flying, bug, dark, fairy), L10 (steel), L12 (fire, fighting, ground, psychic, rock, ghost, dragon), L16 (normal), L20 (water, electric, grass, ice, poison, flying, bug, ghost, dark, steel, fairy), L24 (normal, fire, fighting, ground, psychic, rock, dragon), L32 (water, grass, ghost, dark, steel, fairy), L36 (normal, fire, electric, ice, fighting, poison, ground, flying, psychic, bug, rock) and L40 (dragon). Every type has an own-type damaging move at Lv1, four damaging own-type tutor entries by Lv5, and four to eight tutor entries by Lv50 (normal eight, the other 17 types seven).
 
-`tutorEntries(types, lvl)` walks `types` in order, skips non-string or unknown type names (including object prototype keys such as `toString`), and yields nothing for non-finite or negative levels. Entries with `level <= lvl` are sorted by level (ties keep type order, then table order), and duplicate move ids keep the first occurrence. It returns fresh `[level, moveId]` tuples and never mutates the table. `tutorAtLevel(types, lvl)` filters `tutorEntries(types, lvl)` to `level === lvl`. Examples: `tutorEntries(['fire', 'flying'], 20)` gives `[[1,'ember'],[1,'gust'],[4,'fire-spin'],[8,'wing-attack'],[12,'flame-wheel'],[20,'air-slash']]`; `tutorAtLevel(['water'], 8)` gives `[[8,'bubble-beam']]`; `tutorAtLevel(['water'], 5)` gives `[]`.
+`tutorEntries(types, lvl)` walks `types` in order, skips non-string or unknown type names (including object prototype keys such as `toString`), and yields nothing for non-finite or negative levels. Entries with `level <= lvl` are sorted by level (ties keep type order, then table order), and duplicate move ids keep the first occurrence. It returns fresh `[level, moveId]` tuples and never mutates the table. `tutorAtLevel(types, lvl)` filters `tutorEntries(types, lvl)` to `level === lvl`. Examples: `tutorEntries(['fire', 'flying'], 20)` gives `[[1,'ember'],[1,'gust'],[2,'flame-charge'],[2,'peck'],[3,'dual-wingbeat'],[4,'fire-spin'],[5,'incinerate'],[5,'acrobatics'],[8,'wing-attack'],[12,'flame-wheel'],[20,'air-slash']]` (with the 75-row table it was `[[1,'ember'],[1,'gust'],[4,'fire-spin'],[8,'wing-attack'],[12,'flame-wheel'],[20,'air-slash']]`); `tutorAtLevel(['water'], 8)` gives `[[8,'bubble-beam']]` (unchanged); `tutorAtLevel(['water'], 5)` gives `[[5,'water-pulse']]` (with the 75-row table it was `[]`).
 
 ## Fallback ladder
 
@@ -99,34 +106,43 @@ Edge cases: `!pk` returns `[]`; `learn` returns without changes for a missing fo
 
 ## Worked examples
 
-Probe `.loop/swarm/10/docs/probe-examples.mjs` runs a real `World` over `data/game.json` via `addPlayer`, `startMoves`, `evolve`, `pickup`, `pack` and `step`. Output (condensed):
+Probe `.loop/swarm/18/early-docs/leaf-a-probe.mjs` runs a real `World` over `data/game.json` via `addPlayer`, `startMoves`, `evolve`, `pickup`, `pack` and `step`. Output on the expanded table (condensed):
 
-| Case                   | Moves                                                                                                 |
-| ---------------------- | ----------------------------------------------------------------------------------------------------- |
-| Charmander Lv5 (fire)  | Ember, Fire Spin (before: Ember, Tackle, Growl)                                                       |
-| Charmander Lv20        | Fire Fang, Flame Wheel, Ember, Fire Spin                                                              |
-| Charmander Lv50        | Flamethrower, Fire Blast, Fire Fang, Flame Wheel                                                      |
-| Squirtle Lv5 (water)   | Water Gun (before: Water Gun, Tackle, Tail Whip)                                                      |
-| Squirtle Lv20          | Surf, Bubble Beam, Water Gun                                                                          |
-| Eevee Lv25 (normal)    | Body Slam, Headbutt, Swift, Tackle                                                                    |
-| Eevee -> Vaporeon Lv25 | Surf, Bubble Beam, Water Gun (3 moves)                                                                |
-| Eevee -> Jolteon Lv25  | Thunderbolt, Thunder Shock, Spark, Thunder Wave                                                       |
-| Magikarp Lv5 (water)   | Water Gun (before: Tackle, Splash)                                                                    |
-| Magikarp Lv20 / Lv50   | Surf, Bubble Beam, Water Gun / Surf, Hydro Pump, Bubble Beam, Water Gun                               |
-| Charizard Lv50         | Hurricane, Flamethrower, Fire Blast, Air Slash (fire/flying)                                          |
-| Charizard Mega X       | Flamethrower, Fire Blast, Draco Meteor, Dragon Rush (fire/dragon)                                     |
-| Charizard after revert | Hurricane, Flamethrower, Fire Blast, Air Slash (fire/flying; moves and `cd` identical to before Mega) |
+| Case                           | Moves                                                                                                 |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| Charmander Lv5 (fire)          | Incinerate, Ember, Flame Charge, Fire Spin                                                            |
+| Charmander Lv20                | Fire Fang, Incinerate, Flame Wheel, Ember                                                             |
+| Charmander Lv50                | Flamethrower, Fire Blast, Fire Fang, Incinerate                                                       |
+| Squirtle Lv5 (water)           | Water Pulse, Bubble, Water Gun, Aqua Jet                                                              |
+| Squirtle Lv20                  | Surf, Water Pulse, Bubble Beam, Bubble                                                                |
+| Eevee Lv25 (normal)            | Body Slam, Headbutt, Swift, Tackle                                                                    |
+| Eevee -> Vaporeon Lv25         | Surf, Water Pulse, Bubble Beam, Bubble                                                                |
+| Eevee -> Jolteon Lv25          | Thunderbolt, Thunder Shock, Charge Beam, Spark                                                        |
+| Magikarp Lv5 (water)           | Water Pulse, Bubble, Water Gun, Aqua Jet                                                              |
+| Magikarp Lv20                  | Surf, Water Pulse, Bubble Beam, Bubble                                                                |
+| Magikarp Lv50                  | Surf, Hydro Pump, Water Pulse, Bubble Beam                                                            |
+| Charizard Lv50 (fire/flying)   | Hurricane, Flamethrower, Fire Blast, Air Slash                                                        |
+| Charizard Mega X (fire/dragon) | Flamethrower, Fire Blast, Draco Meteor, Dragon Rush                                                   |
+| Charizard after revert         | Hurricane, Flamethrower, Fire Blast, Air Slash (fire/flying; moves and `cd` identical to before Mega) |
 
-- **Squirtle.** Its learnset lists off-type Bite at Lv12 (and Normal Tackle/Tail Whip), none of which are ever chosen; the old Lv5 set was Water Gun, Tackle and Tail Whip, so it now starts with Water Gun only and fills in as tutor moves unlock.
-- **Eevee.** Evolving at Lv25 to Vaporeon emitted `learn: Vaporeon forgot Body Slam and learned Surf!`, `learn: Vaporeon forgot Headbutt and learned Bubble Beam!`, `learn: Vaporeon forgot Swift and learned Water Gun!`, then `evo: me's Eevee evolved into Vaporeon!`. Jolteon emitted four equivalent lines ending with `learn: Jolteon forgot Tackle and learned Thunder Wave!` before `evo: me's Eevee evolved into Jolteon!`. `pending` stayed `null` in both cases.
-- **Magikarp.** Its old Lv5 set was Tackle and Splash; it now gets Water Gun from the water tutor.
+- **Charmander.** On the expanded table the Lv5 set is Incinerate, Ember, Flame Charge and Fire Spin (`startMoves('charmander', 1)` returns Ember), L20 returns Fire Fang, Incinerate, Flame Wheel and Ember, and L50 returns Flamethrower, Fire Blast, Fire Fang and Incinerate. History: with the 75-row table the L5 set was Ember and Fire Spin, L20 was Fire Fang, Flame Wheel, Ember and Fire Spin, and L50 was Flamethrower, Fire Blast, Fire Fang and Flame Wheel; before typed moves the L5 set was Ember, Tackle and Growl.
+- **Squirtle.** Its learnset lists off-type Bite at Lv12 (and Normal Tackle/Tail Whip), none of which are ever chosen. History: the pre-typed-moves Lv5 set was Water Gun, Tackle and Tail Whip, and with the 75-row table Squirtle started with Water Gun only and `startMoves('squirtle', 20)` returned Surf, Bubble Beam and Water Gun (3 moves). On the expanded table it starts with Water Pulse, Bubble, Water Gun and Aqua Jet; `startMoves('squirtle', 20)` returns Surf, Water Pulse, Bubble Beam and Bubble, and `startMoves('squirtle', 50)` returns Surf, Hydro Pump, Liquidation and Water Pulse.
+- **Eevee.** Evolving at Lv25 to Vaporeon emitted `learn: Vaporeon forgot Body Slam and learned Surf!`, `learn: Vaporeon forgot Headbutt and learned Water Pulse!`, `learn: Vaporeon forgot Swift and learned Bubble Beam!`, `learn: Vaporeon forgot Tackle and learned Bubble!`, then `evo: me's Eevee evolved into Vaporeon!`. Jolteon emitted `learn: Jolteon forgot Body Slam and learned Thunderbolt!`, `learn: Jolteon forgot Headbutt and learned Thunder Shock!`, `learn: Jolteon forgot Swift and learned Charge Beam!`, `learn: Jolteon forgot Tackle and learned Spark!`, then `evo: me's Eevee evolved into Jolteon!`. `pending` stayed `null` in both cases. With the 75-row table Vaporeon ended with Surf, Bubble Beam and Water Gun (3 moves); it now ends with 4 moves.
+- **Magikarp.** History: its pre-typed-moves Lv5 set was Tackle and Splash, and with the 75-row table it got Water Gun from the water tutor. On the expanded table it starts with Water Pulse, Bubble, Water Gun and Aqua Jet; `startMoves('magikarp', 20)` returns Surf, Water Pulse, Bubble Beam and Bubble, and `startMoves('magikarp', 50)` returns Surf, Hydro Pump, Water Pulse and Bubble Beam.
 - **Charizard Mega X.** `pickup` with a forced first mega form set `p.temp = { k: 'mega', t: 30, moves: ['hurricane','flamethrower','fire-blast','air-slash'] }` and form `charizard-mega-x`; the fx line was `form: me's Charizard Mega Evolved!`. Setting `p.temp.t = 0` and calling `step(p, 1/30)` restored the base moves and cooldowns exactly (`restored exact = true`, `cd exact = true`). Calling `pack(p)` during the Mega also restored the base list on the active Pokémon and stored it in the packed snapshot.
-- **Charmander level-up.** Calling `learn` at Lv6..L40 produced `L12: Charmander learned Flame Wheel!`, `L17: Charmander learned Fire Fang!`, `L24: Charmander forgot Fire Spin and learned Flamethrower!`, `L36: Charmander forgot Ember and learned Fire Blast!`, ending with Fire Blast, Flamethrower, Flame Wheel and Fire Fang. Its off-type learnset rows up to Lv50 (Tackle, Growl, Smokescreen, Dragon Breath, Slash, Dragon Rush) were never learned.
-- **Dual type at start.** `startMoves('charizard', 5)` returns Fire Blast, Air Slash, Ember and Gust, mixing fire and flying.
+- **Charmander level-up.** Calling `learn` at Lv6..L50 produced `L12: Charmander forgot Fire Spin and learned Flame Wheel!`, `L17: Charmander forgot Flame Charge and learned Fire Fang!`, `L24: Charmander forgot Ember and learned Flamethrower!`, `L36: Charmander forgot Incinerate and learned Fire Blast!`, ending with Fire Blast, Flamethrower, Fire Fang and Flame Wheel. Its off-type learnset rows up to L50 (Tackle, Growl, Smokescreen, Dragon Breath, Slash, Dragon Rush) were never learned.
+- **Dual type at start.** `startMoves('charizard', 5)` returns Fire Blast, Air Slash, Incinerate and Gust, mixing fire and flying (with the 75-row table it was Fire Blast, Air Slash, Ember and Gust).
 
 ## Tests and commands
 
-Typed-moves test files in the tree when this page was written: `test/typed-moves-table.test.mjs` (static 18-type table, data ids, own-type rows, lookup purity), `test/typed-forms.test.mjs` (evolution, Eevee branches, Mega/Dynamax/Gigantamax snapshot and restore), `test/typed-moves.test.mjs` (pool merge, `startMoves` tiers, own-type `learn`, fixture and full-data checks).
+Typed-moves test files in the tree: `test/typed-moves-table.test.mjs` (static 18-type table, data ids, own-type rows, lookup purity; BR-EARLYDEPTH assertions: 127 rows in total, at least 7 rows per type, at least 4 rows at level <= 5, preserved anchor rows (`growl` at L8, `ember` at L1, `fire-spin` at L4, `surf` at L20, `hydro-pump` at L32), every row at level <= 5 damaging with power <= 80, at least 4 early damaging rows per type, with the early check on the dataset fixtures where the ids exist and always on full data), `test/typed-moves.test.mjs` (pool merge, `startMoves` tiers, own-type `learn`, fixture and full-data checks; BR-EARLYDEPTH assertion on full data: all 1,351 forms have exactly 4 moves in `startMoves(form, lvl)` at Lv5, Lv20 and Lv50, with zero under-4, off-type, unknown, duplicate or no-damaging sets), `test/typed-forms.test.mjs` (evolution, Eevee branches, Mega/Dynamax/Gigantamax snapshot and restore).
+
+At the time this page was updated, a BR-EARLYDEPTH update to `test/typed-forms.test.mjs` and a separate early-depth test file were still pending in peer slices. The probe evidence for the acceptance invariants (`node .loop/swarm/18/early-docs/leaf-a-probe.mjs`, plus a preservation check against the pre-expansion snapshot `.loop/swarm/18/early-balance/before/typedMoves.js`):
+
+- **Table shape.** 127 rows, 127 distinct move ids, `normal` 8 rows and the other 17 types 7, all ids present in `data/game.json` with the row's type (`missing=0 wrongType=0`), levels ascending, maximum level 40.
+- **Early depth.** Every type has exactly 4 damaging own-type rows at level <= 5 (72 rows, power 15..80, 70 rows at power <= 65; the two above 65 are fairy's Spirit Break at 75 and Alluring Voice at 80). The test power cap is 80. `growl` (normal, L8) is the only status row.
+- **Existing rows preserved.** All 75 pre-expansion rows keep their level (`oldRows 75 oldRowsPreserved 75 lost 0`); 52 move ids are new to the table.
+- **Set depth.** Over all 1,351 forms: under-4 forms 0/1351 at L5, 0/1351 at L20, 0/1351 at L50 (baseline 75-row table: 959/1351 at L5, 177/1351 at L20, 0/1351 at L50). At L1, 1,061/1,351 forms have fewer than 4 moves.
 
 ```
 node --test test/typed-moves-table.test.mjs test/typed-forms.test.mjs test/typed-moves.test.mjs
@@ -140,9 +156,9 @@ npx prettier --check docs/TYPE_MATCHED_MOVESETS.md
 
 ## Balance
 
-Both balance documents were re-measured after type-matched movesets landed:
+Both balance documents were re-run after the BR-EARLYDEPTH tutor expansion (2026-12-19):
 
-- **`docs/BALANCE.md`** (regenerated 2026-12-18, `node tools/tournament.mjs --matches 1000 --seed 20260815 --level 20 --md docs/BALANCE.md`): 1000 matches (500 seeded pairs, both sides), 861 decided, 139 draws, digest `f34ec0ef592e0cc9dc1ba2719bab190e4d7144ea5550c0a541c8fd34265b2054`, Position A 427/861 (rate 0.496, 95% CI [0.463, 0.529]), mean 705.56 ticks, median 171.5, 453 starters. The previous iteration's table had 858 decided and digest `81cc3cd8...`.
-- **`docs/DOMINANCE.md`** (`node tools/dominance.mjs`, seed `20261126`, level 20, 600 games, 453 mirrored starters, re-run after iteration 10 BR-TYPEMOVES): Position A 227/459 decided (rate 0.495, 95% CI [0.449, 0.540]); **orb-farm** 192/277 = 0.693, CI [0.636, 0.745]; **ranged-kite** 181/292 = 0.620, CI [0.563, 0.674]; **melee-chase** 86/349 = 0.246, CI [0.204, 0.294]. Orb-farm and ranged-kite are dominant, melee-chase is dominated; the previous iteration's rates were 0.700, 0.669 and 0.232.
+- **`docs/BALANCE.md`** (regenerated 2026-12-19, `node tools/tournament.mjs --matches 1000 --seed 20260815 --level 20 --md docs/BALANCE.md`): 1000 matches (500 seeded pairs, both sides), 861 decided, 139 draws, digest `e4e3310990f64d08ceaa028e736ad658173e7fa1b5c3f0bfdae7453e83652196`, Position A 423/861 (rate 0.491, 95% CI [0.458, 0.525]), mean 709.97 ticks, median 171.5, 453 starters. The pre-expansion run (2026-12-18, digest `f34ec0ef592e0cc9dc1ba2719bab190e4d7144ea5550c0a541c8fd34265b2054`) had 861 decided, 139 draws, Position A 427/861 (rate 0.496, 95% CI [0.463, 0.529]), mean 705.56 ticks, median 171.5. The run output is in `.loop/swarm/18/early-balance/tournament.out.txt`.
+- **`docs/DOMINANCE.md`** (post-BR-EARLYDEPTH rerun, measured 2026-12-19 with `node tools/dominance.mjs`, seed `20261126`, level 20, 100 reps per pair per side, 600 games, 113 draws, 453 mirrored starters): Position A 227/487 decided (rate 0.466, 95% CI [0.422, 0.511]); **orb-farm** 226/301 = 0.751, CI [0.699, 0.796], median 310 ticks, median final level 22.0; **ranged-kite** 194/311 = 0.624, CI [0.569, 0.676], median 229.5 ticks, level 21.0; **melee-chase** 67/362 = 0.185, CI [0.148, 0.228], median 137 ticks, level 20.0. Pair outcomes (a wins / b wins / draws): melee vs ranged 40/146/14, melee vs farm 27/149/24, ranged vs farm 48/77/75. Orb-farm and ranged-kite are dominant, melee-chase is dominated; the pre-expansion rates were 0.693, 0.620 and 0.246 with pair outcomes 42/140/18, 44/123/33, 41/69/90. The sweep output is in `.loop/swarm/18/early-balance/dominance.out.txt`.
 
 Re-run commands: `node tools/tournament.mjs --matches 1000 --seed 20260815 --level 20 --md docs/BALANCE.md` and `node tools/dominance.mjs`.
