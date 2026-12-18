@@ -1,6 +1,6 @@
 {
   "schema": "pokeio-screenshots/1",
-  "generatedAt": "2026-12-18T13:49:45.900Z",
+  "generatedAt": "2026-12-18T15:46:17.062Z",
   "generator": "tools/visual-check.mjs",
   "tool": "tools/shots.mjs",
   "protocol": {
@@ -3660,7 +3660,7 @@
           "loaded": true,
           "fallback": false
         },
-        "capturedAt": "2026-12-18T13:48:31.663Z",
+        "capturedAt": "2026-12-18T15:39:11.331Z",
         "shotCount": 9,
         "pngCount": 9,
         "errors": [],
@@ -3842,23 +3842,23 @@
           "dpr": 1,
           "colorType": 2,
           "bitDepth": 8,
-          "bytes": 149317,
-          "sha256": "2cc035c348372044b830b1005ee80e5ac04ef7de7581359d621df8fc1100c7a0",
-          "dhash": "6c78549e8787a926",
-          "ahash": "0000000000000000000000000000000000000000000000000000000000000000003ff800003ffc00003ffc00003ffc00003ffc00003ffc00003ffc00003ffc00003ffc00003ffc00003ffc00003ffc00003ffc00003ffc00002efc00003ffc000000000000000000000000000000000000000000000000000000000000000000",
+          "bytes": 148284,
+          "sha256": "a89970abee7dc88d2fa288913fff5b88327da0af047711e91102a6c38cb2abd1",
+          "dhash": "6c5c5c9e87878d26",
+          "ahash": "00000000000000000000000000000000000000000000000000000000001ff800003ffc00003ffc00003ffc00003ffc00003ffc00003ffc00003ffc00003ffc00003ffc00003ffc00003ffc00003ffc00003ffc00003ffc00003ffc000020fc00001ff80000000000000000000000000000000000000000000000000000000000",
           "metrics": {
-            "paletteCoverage": 0.7131,
-            "exactPaletteShare": 0.6356,
+            "paletteCoverage": 0.7165,
+            "exactPaletteShare": 0.6563,
             "quantColours": 29,
             "wholeQuantColours": 372,
-            "darkSharePct": 37.121,
-            "darkEdgeSharePct": 0.768,
-            "outlineShare": 0.0608,
-            "actorShare": 0.2869,
+            "darkSharePct": 36.184,
+            "darkEdgeSharePct": 0.856,
+            "outlineShare": 0.0547,
+            "actorShare": 0.2835,
             "hpGreenShare": 0,
-            "outsidePaletteShare": 0.2869,
+            "outsidePaletteShare": 0.2835,
             "whiteShare": 0.0039,
-            "meanLuma": 88.44
+            "meanLuma": 91.52
           }
         },
         {
@@ -3896,8 +3896,8 @@
           "dpr": 1,
           "colorType": 2,
           "bitDepth": 8,
-          "bytes": 392202,
-          "sha256": "0b3d44efa6214a0dadad9bb2f0d793f37ff199d9d86010eab77fd5dc260ce8ba",
+          "bytes": 392172,
+          "sha256": "04f2f93d9e5acdea9a31e16275680a8903cce2496d299cbec601997f60ea6bb6",
           "dhash": "0e1b0f2b1b230f07",
           "ahash": "00000000000ab0000002b000000000000000000001ffff8001ffff8001ffff8001ffff8001ffff8001ffff8001ffff8001ffff8001ffff8001ffff8001ffff8001ffff8001ffff8001ffff8001ffff800107ff8000001f8000001f8001ffff8001ffff8001ffff8001ffff8001ffff8001ffff8001ffff8001ffff8000000000",
           "metrics": {
@@ -3905,8 +3905,8 @@
             "exactPaletteShare": 0.8401,
             "quantColours": 23,
             "wholeQuantColours": 325,
-            "darkSharePct": 35.584,
-            "darkEdgeSharePct": 2.259,
+            "darkSharePct": 35.585,
+            "darkEdgeSharePct": 2.26,
             "outlineShare": 0.056,
             "actorShare": 0.1189,
             "hpGreenShare": 0.001,
@@ -6300,7 +6300,20 @@
           {
             "shot": "settings.png",
             "selector": "#settings label",
-            "text": "Sound effects & cries",
+            "text": "Sound effects",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400,
+            "large": false,
+            "ratio": 13.86,
+            "required": 4.5,
+            "verdict": "PASS"
+          },
+          {
+            "shot": "settings.png",
+            "selector": "#settings label",
+            "text": "Cries",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -7208,7 +7221,7 @@
             "verdict": "PASS"
           }
         ],
-        "pass": 253,
+        "pass": 254,
         "fail": 0,
         "skip": 0
       }
@@ -7795,28 +7808,28 @@
       "file": "settings.png",
       "size": "1280x800",
       "compare": {
-        "changedPct": 97.525,
-        "meanAbs": 27.453,
-        "changedPixels": 998658,
+        "changedPct": 97.745,
+        "meanAbs": 29.476,
+        "changedPixels": 1000913,
         "totalPixels": 1024000,
         "threshold": 16,
         "grid": 3,
         "zones": [
           {
             "changedPct": 98.065,
-            "meanAbs": 24.722,
+            "meanAbs": 24.802,
             "changedPixels": 111803,
             "totalPixels": 114009
           },
           {
-            "changedPct": 98.042,
-            "meanAbs": 35.676,
-            "changedPixels": 111777,
+            "changedPct": 98.249,
+            "meanAbs": 47.158,
+            "changedPixels": 112013,
             "totalPixels": 114009
           },
           {
             "changedPct": 96.744,
-            "meanAbs": 27.099,
+            "meanAbs": 27.187,
             "changedPixels": 110038,
             "totalPixels": 113742
           },
@@ -7827,9 +7840,9 @@
             "totalPixels": 114009
           },
           {
-            "changedPct": 92.302,
-            "meanAbs": 38.123,
-            "changedPixels": 105233,
+            "changedPct": 94.127,
+            "meanAbs": 35.813,
+            "changedPixels": 107313,
             "totalPixels": 114009
           },
           {
@@ -7840,19 +7853,19 @@
           },
           {
             "changedPct": 99.606,
-            "meanAbs": 21.448,
+            "meanAbs": 21.535,
             "changedPixels": 113134,
             "totalPixels": 113582
           },
           {
-            "changedPct": 99.649,
-            "meanAbs": 37.488,
-            "changedPixels": 113183,
+            "changedPct": 99.595,
+            "meanAbs": 46.189,
+            "changedPixels": 113122,
             "totalPixels": 113582
           },
           {
             "changedPct": 96.129,
-            "meanAbs": 19.541,
+            "meanAbs": 19.618,
             "changedPixels": 108929,
             "totalPixels": 113316
           }
@@ -7862,9 +7875,9 @@
         "tolerance": 24,
         "source": "cli",
         "shareBefore": 14.387,
-        "shareAfter": 40.561,
+        "shareAfter": 41.685,
         "exactBefore": 0,
-        "exactAfter": 15.89
+        "exactAfter": 17.689
       },
       "actor": null,
       "verdict": "PASS"
@@ -7951,9 +7964,9 @@
       "file": "start.png",
       "size": "1280x800",
       "compare": {
-        "changedPct": 78.124,
-        "meanAbs": 53.572,
-        "changedPixels": 799994,
+        "changedPct": 78.125,
+        "meanAbs": 53.573,
+        "changedPixels": 800004,
         "totalPixels": 1024000,
         "threshold": 16,
         "grid": 3,
@@ -8001,9 +8014,9 @@
             "totalPixels": 113582
           },
           {
-            "changedPct": 59.951,
-            "meanAbs": 62.786,
-            "changedPixels": 68094,
+            "changedPct": 59.96,
+            "meanAbs": 62.801,
+            "changedPixels": 68104,
             "totalPixels": 113582
           },
           {
@@ -8020,7 +8033,7 @@
         "shareBefore": 70.522,
         "shareAfter": 63.359,
         "exactBefore": 0.771,
-        "exactAfter": 42.359
+        "exactAfter": 42.36
       },
       "actor": null,
       "verdict": "PASS"
@@ -8198,7 +8211,7 @@
         "skip": 0
       },
       "after": {
-        "pass": 253,
+        "pass": 254,
         "fail": 0,
         "skip": 0
       },
@@ -8275,9 +8288,9 @@
           "game.png": 92.946,
           "mobile-landscape.png": 94.539,
           "motion.png": 92.239,
-          "settings.png": 97.525,
+          "settings.png": 97.745,
           "start-360.png": 64.934,
-          "start.png": 78.124
+          "start.png": 78.125
         },
         "paletteCoverage": {
           "battle.png": 0.8368,
@@ -8358,7 +8371,7 @@
         "fontFallback": false,
         "minBytes": 61427,
         "minExactColours": 2781,
-        "minIdatDistinct": 254
+        "minIdatDistinct": 256
       },
       "verdict": "pass",
       "gating": true,
@@ -8369,7 +8382,7 @@
     "pairs": 9,
     "pass": 9,
     "fail": 0,
-    "contrastPass": 253,
+    "contrastPass": 254,
     "contrastFail": 0,
     "contrastSkip": 0,
     "contrastGate": "after",

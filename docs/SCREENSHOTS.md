@@ -176,8 +176,9 @@ Exit codes: 0 PASS, 1 FAIL (assertion), 2 ERROR (usage, unreadable input, decode
   (beat-before), `R12` (reduced-motion white-flash share), `R14` (capture hygiene). Each check carries
   `gating: true|false` and the manifest summary lists `gating`.
 - Before-set contrast failures are recorded baseline evidence and never gate: `sets.before.contrast` = 224 pass /
-  31 fail, `sets.after.contrast` = 253 pass / 0 fail; the `VISUAL-CHECK` summary counts are the after (gating) set
-  (`contrast_pass=253 contrast_fail=0`), `summary.contrastBefore` keeps the before counts.
+  31 fail, `sets.after.contrast` = 254 pass / 0 fail; the `VISUAL-CHECK` summary counts are the after (gating) set
+  (`contrast_pass=254 contrast_fail=0`), `summary.contrastBefore` keeps the before counts. (After set re-captured at
+  iteration 8 after the Cries slider was added; the before set remains at base `1261963`.)
 - `R1` palette coverage and `R4` outline share are recorded non-gating (PNG centre-box probes cannot isolate
   terrain from third-party sprites, actor ink/shadow blends and anti-aliased labels). Thresholds were calibrated
   from the V1 after measurements: R1 `nearShare >= 0.70 && exactShare >= 0.45 && clusters <= 80` (after measured
@@ -186,13 +187,15 @@ Exit codes: 0 PASS, 1 FAIL (assertion), 2 ERROR (usage, unreadable input, decode
   inked props filling dense scenes).
 - Browser audits on the final tree: `node tools/ui-audit.mjs` → `verdict=PASS` (overlap 0, offscreen 0, phone
   under-44 0, focus/reduce/fonts PASS, min play band 30.3%; 9 landscape controls recorded as U4 under-44 warnings);
-  `node tools/ui-audit.mjs --allow-fallback-font` → `verdict=PASS`; `node tools/contrast-audit.mjs` → 357 pairs,
-  `fail=0`, min ratio 4.80; `node --test` → 331 pass / 0 fail / 0 skipped; `node tools/frame-budget.mjs --compare
-.cache/v1/frame-before.json` → PASS (harness p95 3.1 ms, live work p95 9.5 ms, deltas -0.4 / +2.7 ms).
+  `node tools/ui-audit.mjs --allow-fallback-font` → `verdict=PASS`; `node tools/contrast-audit.mjs` → 358 pairs,
+  `fail=0`, min ratio 4.68; `node --test` → 398 pass / 0 fail / 0 skipped; `node tools/frame-budget.mjs --compare
+.cache/v1/frame-before.json` → PASS at V1 landing (harness p95 3.1 ms, live work p95 9.5 ms, deltas -0.4 / +2.7 ms);
+  a later G2 re-run under heavier machine load still passed absolute budgets (frame 6.2 ms, work 15.3 ms < 16 ms) while
+  the compare delta failed, with clean-master control at 18.1 ms work p95 under the same load.
 - Scenes are comparable when the meta scene fields match by value (`seed`, `starter`, `frames` map `{start,game}`,
   `font.loaded`, `font.fallback`, `virtualStepMs`; per-shot `width`, `height`, `dpr`, `mobile`, `frames`, `seed`,
   `starter`, `where`, `media.reducedMotion`, `media.pointerCoarse`).
-- Observed lines: `VISUAL-CHECK pairs=9 pass=9 fail=0 contrast_pass=253 contrast_fail=0 contrast_skip=0
+- Observed lines: `VISUAL-CHECK pairs=9 pass=9 fail=0 contrast_pass=254 contrast_fail=0 contrast_skip=0
 checks_pass=6 checks_fail=0 verdict=PASS`; `VERIFY sets=2 shots=18 ok=18 fail=0 verdict=PASS`.
   After `--verify` re-hashes all 18 PNGs, cross-checks `meta.json`, re-runs contrast from stored samples and
   recomputes pair diff/palette/actor metrics; before-set contrast failures are a recorded warning there too.

@@ -18,7 +18,7 @@
     "loaded": true,
     "fallback": false
   },
-  "capturedAt": "2026-12-18T13:48:31.663Z",
+  "capturedAt": "2026-12-18T15:39:11.331Z",
   "chrome": {
     "bin": "C:/Users/Yash/AppData/Local/ms-playwright/chromium-1255/chrome-win64/chrome.exe",
     "version": "Chrome/159.0.8154.6"
@@ -52,8 +52,8 @@
       "seed": null,
       "rngSeed": 28972,
       "virtualStepMs": 15.625,
-      "bytes": 392202,
-      "sha256": "0b3d44efa6214a0dadad9bb2f0d793f37ff199d9d86010eab77fd5dc260ce8ba",
+      "bytes": 392172,
+      "sha256": "04f2f93d9e5acdea9a31e16275680a8903cce2496d299cbec601997f60ea6bb6",
       "colourType": 2,
       "bitDepth": 8,
       "exactColours": 4820,
@@ -136,12 +136,12 @@
         "pageErrorCount": 0
       },
       "network": {
-        "requests": 625,
+        "requests": 626,
         "bad": [],
         "failures": [],
         "warnings": [
           {
-            "url": "http://127.0.0.1:62740/favicon.ico",
+            "url": "http://127.0.0.1:63296/favicon.ico",
             "why": "HTTP 404"
           }
         ]
@@ -351,7 +351,7 @@
         "pageErrorCount": 0
       },
       "network": {
-        "requests": 624,
+        "requests": 625,
         "bad": [],
         "failures": [],
         "warnings": []
@@ -469,7 +469,7 @@
       "frames": 200,
       "vcFrame": 216,
       "nowMs": 3375,
-      "playableMs": 1529,
+      "playableMs": 1561,
       "sprites": 37,
       "starter": "popplio",
       "seed": 2106302080,
@@ -560,7 +560,7 @@
         "whereMatchesScan": true
       },
       "network": {
-        "requests": 627,
+        "requests": 628,
         "bad": [],
         "failures": [],
         "warnings": []
@@ -838,7 +838,7 @@
       "frames": 200,
       "vcFrame": 216,
       "nowMs": 3375,
-      "playableMs": 1495,
+      "playableMs": 1484,
       "sprites": 37,
       "starter": "popplio",
       "seed": 2106302080,
@@ -929,7 +929,7 @@
         "whereMatchesScan": true
       },
       "network": {
-        "requests": 627,
+        "requests": 628,
         "bad": [],
         "failures": [],
         "warnings": []
@@ -1167,7 +1167,7 @@
       "frames": 205,
       "vcFrame": 221,
       "nowMs": 3453.125,
-      "playableMs": 1502,
+      "playableMs": 1472,
       "sprites": 38,
       "starter": "popplio",
       "seed": 2106302080,
@@ -1282,7 +1282,7 @@
         "whereMatchesScan": true
       },
       "network": {
-        "requests": 628,
+        "requests": 629,
         "bad": [],
         "failures": [],
         "warnings": []
@@ -1560,7 +1560,7 @@
       "frames": 200,
       "vcFrame": 216,
       "nowMs": 3375,
-      "playableMs": 1468,
+      "playableMs": 1431,
       "sprites": 44,
       "starter": "popplio",
       "seed": 935129797,
@@ -1651,7 +1651,7 @@
         "whereMatchesScan": true
       },
       "network": {
-        "requests": 631,
+        "requests": 632,
         "bad": [],
         "failures": [],
         "warnings": []
@@ -1929,18 +1929,18 @@
       "frames": 202,
       "vcFrame": 218,
       "nowMs": 3406.25,
-      "playableMs": 1499,
+      "playableMs": 1459,
       "sprites": 37,
       "starter": "popplio",
       "seed": 2106302080,
       "rngSeed": 28972,
       "virtualStepMs": 15.625,
-      "bytes": 149317,
-      "sha256": "2cc035c348372044b830b1005ee80e5ac04ef7de7581359d621df8fc1100c7a0",
+      "bytes": 148284,
+      "sha256": "a89970abee7dc88d2fa288913fff5b88327da0af047711e91102a6c38cb2abd1",
       "colourType": 2,
       "bitDepth": 8,
-      "exactColours": 5456,
-      "distinctIdatBytes": 254,
+      "exactColours": 5375,
+      "distinctIdatBytes": 256,
       "font": {
         "family": "Press Start 2P",
         "loaded": true,
@@ -2026,7 +2026,7 @@
         "whereMatchesScan": true
       },
       "network": {
-        "requests": 627,
+        "requests": 628,
         "bad": [],
         "failures": [],
         "warnings": []
@@ -2324,7 +2324,15 @@
           },
           {
             "selector": "#settings label",
-            "text": "Sound effects & cries",
+            "text": "Sound effects",
+            "fg": "rgb(43, 35, 56)",
+            "bg": "rgba(251, 246, 228, 1)",
+            "fontSizePx": 8,
+            "fontWeight": 400
+          },
+          {
+            "selector": "#settings label",
+            "text": "Cries",
             "fg": "rgb(43, 35, 56)",
             "bg": "rgba(251, 246, 228, 1)",
             "fontSizePx": 8,
@@ -2384,7 +2392,7 @@
       "frames": 200,
       "vcFrame": 216,
       "nowMs": 3375,
-      "playableMs": 1521,
+      "playableMs": 1476,
       "sprites": 37,
       "starter": "popplio",
       "seed": 2106302080,
@@ -2475,7 +2483,7 @@
         "whereMatchesScan": true
       },
       "network": {
-        "requests": 627,
+        "requests": 628,
         "bad": [],
         "failures": [],
         "warnings": []
@@ -2753,7 +2761,7 @@
       "frames": 200,
       "vcFrame": 216,
       "nowMs": 3375,
-      "playableMs": 1472,
+      "playableMs": 1459,
       "sprites": 37,
       "starter": "popplio",
       "seed": 2106302080,
@@ -2844,7 +2852,7 @@
         "whereMatchesScan": true
       },
       "network": {
-        "requests": 627,
+        "requests": 628,
         "bad": [],
         "failures": [],
         "warnings": []
