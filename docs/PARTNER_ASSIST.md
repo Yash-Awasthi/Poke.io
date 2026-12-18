@@ -1,7 +1,7 @@
 # Partner assist
 
 Benched party members trail behind you and occasionally add an attack of their own when they can supplement your active Pokémon. This replaces the old fixed 2.5 s follower volley.
-Status: landed on branch `loop/iter-12-br-assist` (BR-ASSIST, `user_requirement.md` item 11).
+Status: landed on branch `loop/iter-12-br-assist` (BR-ASSIST, `user_requirement.md` item 11). Design notes: `docs/loop/designs/partner-assist.md`.
 
 ## How partners help now
 
@@ -65,7 +65,7 @@ No roll is drawn when a check before the chance roll fails (no target, no own-ty
 ## Testing
 
 - Feature tests: `node --test test/assist.test.mjs` (the CI command; the full suite stays `npm test`).
-- `test/assist.test.mjs` covers a seeded assist stream with cooldown-bounded counts and real damage, same-seed repetition and cross-seed variation, the guaranteed-roll cooldown cycle, the non-supplement cases (resisted type with a ready matching move, fainted partner, status-only or off-type moves, owner in a duel, target out of range), partner identity (level-ratio power and partner STAB types), and static guards for the duel early return, the seeded chance roll and one shot per tick.
+- `test/assist.test.mjs` checks the `ASSIST` constants; the three supplement cases (super-effective target, owner with no damaging move of the partner's type, owner's matching-type slot on cooldown) and the negative cases (resisted or immune target while the owner's matching move is ready, status-only or off-type partner moves, fainted partner, zero-HP partner, target beyond `ASSIST.range`, teammate-only target in team mode, owner in a duel, dead owner); a target behind the owner still being assisted; and static guards for the `p.duel` return before any shot logic and for no host randomness or clock in `shared/world/movement.js` and `shared/world/combat.js`.
 
 ## Tuning
 

@@ -445,7 +445,7 @@ export function WorldCombat(Base) {
       if (o.contact && o.q) k *= clamp((a.kg / o.q.kg) ** 0.08, 0.85, 1.25);
       if (A.megaLauncher && m.k === 'beam') k *= 1.5;
       if (A.reckless && m.dr < 0) k *= 1.2;
-      if (A.ate && m.t === 'normal') k *= 1.2;
+      if (A.ate && m.t === 'normal' && !o.stabTypes) k *= 1.2;
       if (A.tintedLens && eff < 1) k *= 2;
       if (a.ffire && type === 'fire') k *= 1.5;
       return k;
@@ -504,7 +504,8 @@ export function WorldCombat(Base) {
       }
       q.lastHit = a.id;
       q.calm = 0;
-      const type = this.moveType(a, m),
+      // Partner shots keep their own move type (o.stabTypes means the partner is the attacker, so the owner's ate ability does not apply).
+      const type = o.stabTypes ? m.t : this.moveType(a, m),
         qA = a.A.moldBreaker ? {} : q.A,
         I = this.held(a);
       if (qA.immune?.includes(type)) return this.absorb(q, type, a);

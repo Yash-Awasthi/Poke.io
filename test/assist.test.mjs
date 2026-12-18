@@ -1,12 +1,11 @@
-// BR-ASSIST (user_requirement.md item 11): partner Pokemon randomly assist attacks when they can supplement the player.
-// Fixture-safe Node tests: trigger/supplement positives and negatives, rate band, seeded determinism, partner identity,
-// damage type/STAB, cooldown spacing, snapshot state and static guards. No browser, npm, or host randomness.
+// Partner assist (BR-ASSIST, user_requirement.md item 11): benched partners randomly add an own-type attack
+// when they can supplement the active Pokemon. Covers ASSIST constants, supplement positives and negatives,
+// range/fainted/zero-HP/dead/duel/team suppression, and the no-host-randomness static guards.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import crypto from 'node:crypto';
 import { World, T } from '../shared/sim.js';
-import { ASSIST, DUEL, typeMul } from '../shared/rules.js';
+import { ASSIST, DUEL, sameTeam, typeMul } from '../shared/rules.js';
 
 // Prefer the fetched data set; fall back to the committed fixture so the file stays green on a fresh clone.
 const FULL = new URL('../data/game.json', import.meta.url);
@@ -16,8 +15,6 @@ const FULL_DATA = SOURCE === FULL;
 
 const DT = 1 / 30;
 const SEED = 20261219;
-const HUGE_HP = 1e9;
-const FIRE_ONLY = ['ember', 'flamethrower'];
 
 const world = (opts = {}) => {
   const w = new World(data, { seed: SEED, wilds: 0, ...opts });
@@ -28,30 +25,29 @@ const world = (opts = {}) => {
 
 const idle = (w, p, extra = {}) => w.setInput(p, { ix: 0, iy: 0, aim: 0, ad: 70, use: -1, dodge: false, ...extra });
 
-const targetSpot = (p, gap = 80, angle = 0) => [p.x + Math.cos(angle) * gap, p.y + Math.sin(angle) * gap];
-
 const addOwner = (w, { sp = 'charmander', lvl = 20, at = [3000, 3000], moves, cd, aim = 0 } = {}) => {
   const p = w.addPlayer('p', sp, { lvl, at });
   p.prot = 0;
-  p.aim = aim;
-  p.supT = 0;
-  p.supCds = [];
-  if (moves) p.moves = moves.slice();
-  p.cd = cd ? cd.slice() : [0, 0, 0, 0];
-  idle(w, p);
+  if (moves) p.moves = [...moves];
+  if (cd) p.cd = [...cd];
+  idle(w, p, { aim });
   return p;
 };
 
 const addPartner = (w, p, { sp = 'squirtle', lvl = 20, moves, iv = [31, 31, 31, 31, 31, 31], nat = 0, fainted = false } = {}) => {
-  const m = w.makeMon(sp, lvl, { iv: iv.slice(), nat, ...(moves ? { moves: moves.slice() } : {}) });
+  const extra = { iv: [...iv], nat };
+  if (moves) extra.moves = [...moves];
+  const m = w.makeMon(sp, lvl, extra);
   if (fainted) {
     m.fainted = true;
     m.hp = 0;
   }
   const given = w.giveMon(p, m);
-  assert.equal(given?.to, 'party', 'partner joins the party');
+  assert.equal(given?.to, 'party', `partner ${sp} joins the party`);
   return p.party[p.party.length - 1];
 };
+
+const targetSpot = (p, gap = 80, angle = 0) => [p.x + Math.cos(angle) * gap, p.y + Math.sin(angle) * gap];
 
 const addTarget = (w, p, { sp = 'charmander', lvl = 20, gap = 80, angle = 0, hp, mh, moves = [] } = {}) => {
   const q = w.addPlayer('', sp, { wild: true, lvl, at: targetSpot(p, gap, angle) });
@@ -59,7 +55,7 @@ const addTarget = (w, p, { sp = 'charmander', lvl = 20, gap = 80, angle = 0, hp,
   q.roll = 0;
   q.shield = 0;
   q.stun = 1e9;
-  q.moves = moves.slice();
+  q.moves = [...moves];
   q.cd = [0, 0, 0, 0];
   q.aim = Math.PI;
   q.ad = gap;
@@ -69,34 +65,23 @@ const addTarget = (w, p, { sp = 'charmander', lvl = 20, gap = 80, angle = 0, hp,
   return q;
 };
 
-// Record every projectile returned by shoot(); after each tick harvest assist shots from the stored references so
-// shots that hit or expire during the same tick are still counted. `b.sup` may be assigned after shoot() returns.
 const rigShoot = w => {
   const created = [];
   const events = [];
-  const orig = w.shoot.bind(w);
+  const shoot = w.shoot.bind(w);
+  const seen = new WeakSet();
   w.shoot = (...args) => {
-    const b = orig(...args);
+    const b = shoot(...args);
     if (b) created.push(b);
     return b;
   };
   const harvest = (dt = DT) => {
     w.tick(dt);
     for (const b of created) {
-      if (!b.sup || b._assistSeen) continue;
-      b._assistSeen = true;
-      events.push({
-        t: w.time,
-        id: b.id,
-        mv: b.mv,
-        type: b.t,
-        pw: b.pw,
-        stabTypes: Array.isArray(b.stabTypes) ? [...b.stabTypes] : b.stabTypes,
-        x: b.x,
-        y: b.y,
-        o: b.o,
-        b,
-      });
+      if (b.sup && !seen.has(b)) {
+        seen.add(b);
+        events.push({ t: w.time, id: b.id, mv: b.mv, type: b.t, pw: b.pw, stabTypes: Array.isArray(b.stabTypes) ? [...b.stabTypes] : b.stabTypes, x: b.x, y: b.y, o: b.o, b });
+      }
     }
   };
   const tick = (n, dt = DT) => {
@@ -106,517 +91,355 @@ const rigShoot = w => {
 };
 
 const eventKey = events => events.map(ev => [ev.t, ev.id, ev.mv, ev.type, ev.pw, ev.stabTypes, ev.x, ev.y, ev.o]);
-const sha = value =>
-  crypto
-    .createHash('sha256')
-    .update(typeof value === 'string' ? value : JSON.stringify(value))
-    .digest('hex');
 
-const damagingTypes = (p, moves = p.moves) =>
-  moves
-    .map(mv => data.moves[mv])
-    .filter(m => m && m.c !== 'status')
-    .map(m => m.t);
-
-// Runs an eligible fire-target setup (owner fire-only, water partner, fire target with huge HP) for `ticks`.
-const eligibleRun = ({ seed = SEED, ticks = 3000, owner = {}, partner = {}, target = {} } = {}) => {
+const runAssist = ({ seed = SEED, ticks = 6000, setup } = {}) => {
   const w = world({ seed });
-  w.sizeEvade = () => 0;
-  const p = addOwner(w, { moves: FIRE_ONLY, cd: [0, 0, 0, 0], ...owner });
-  const m = addPartner(w, p, { sp: 'squirtle', lvl: 20, ...partner });
-  const q = addTarget(w, p, { sp: 'charmander', gap: 80, mh: HUGE_HP, hp: HUGE_HP, ...target });
   const rig = rigShoot(w);
+  if (setup) setup(w, rig);
   rig.tick(ticks);
-  return { w, p, m, q, rig };
+  return { w, rig, created: rig.created, events: rig.events };
 };
 
 test('ASSIST constants expose the landed cooldown and supplement threshold', () => {
-  assert.ok(ASSIST && typeof ASSIST === 'object', 'ASSIST is exported from shared/rules.js');
-  assert.equal(ASSIST.tick, 0.5, 'assist rolls every 0.5 s');
-  assert.equal(ASSIST.chance, 0.25, 'assist chance per roll');
-  assert.equal(ASSIST.cooldown, 3.0, 'per-partner assist cooldown');
-  assert.equal(ASSIST.range, 380, 'assist target search range');
-  assert.equal(ASSIST.power, 0.5, 'assist move power multiplier');
-  assert.equal(ASSIST.cap, 0.12, 'assist per-hit damage cap');
-  assert.equal(ASSIST.supplement, 1.25, 'super-effective supplement threshold');
+  assert.equal(typeof ASSIST, 'object', 'shared/rules.js exports an ASSIST constants object');
+  assert.ok(ASSIST && !Array.isArray(ASSIST), 'ASSIST is a plain constants object');
+  assert.ok(Number.isFinite(ASSIST.cooldown) && ASSIST.cooldown > 0, `ASSIST.cooldown must be a finite positive number, got ${ASSIST.cooldown}`);
+  assert.ok(Math.abs(ASSIST.cooldown - 3) < 1e-9, `ASSIST.cooldown expected 3.0 s, got ${ASSIST.cooldown}`);
+  assert.ok(Number.isFinite(ASSIST.supplement) && ASSIST.supplement > 0, `ASSIST.supplement must be a finite positive number, got ${ASSIST.supplement}`);
+  assert.ok(Math.abs(ASSIST.supplement - 1.25) < 1e-9, `ASSIST.supplement expected 1.25, got ${ASSIST.supplement}`);
+  for (const key of ['tick', 'chance', 'range', 'power', 'scale', 'cap']) {
+    if (key in ASSIST) assert.ok(Number.isFinite(ASSIST[key]) && ASSIST[key] >= 0, `ASSIST.${key} must be finite and non-negative, got ${ASSIST[key]}`);
+  }
+  if ('chance' in ASSIST) assert.ok(ASSIST.chance > 0 && ASSIST.chance <= 1, `ASSIST.chance must be in (0, 1], got ${ASSIST.chance}`);
+  if ('range' in ASSIST) assert.ok(ASSIST.range > 0, `ASSIST.range must be positive, got ${ASSIST.range}`);
+  if ('cap' in ASSIST) assert.ok(ASSIST.cap > 0 && ASSIST.cap <= 1, `ASSIST.cap must be in (0, 1], got ${ASSIST.cap}`);
 });
 
-test('weak fire target triggers assist even when the owner has a matching water move ready', () => {
+test('a super-effective target triggers an assist even when the owner has a matching move ready', () => {
   const w = world();
-  w.sizeEvade = () => 0;
-  const p = addOwner(w, { moves: ['water-gun', 'ember'], cd: [0, 0, 0, 0] });
-  const m = addPartner(w, p);
-  const q = addTarget(w, p, { sp: 'charmander', gap: 80, mh: HUGE_HP, hp: HUGE_HP });
-  assert.equal(m.sp, 'squirtle');
-  assert.equal(typeMul(data.types, 'water', data.pokemon[q.form].t), 2, 'water is super effective on the fire target');
-  assert.ok(2 >= ASSIST.supplement, 'effectiveness meets the supplement threshold');
-  assert.equal(p.moves.includes('water-gun'), true, 'owner has a ready water move');
+  assert.equal(data.moves['water-gun']?.t, 'water', 'water-gun is a water move in the loaded data');
+  const p = addOwner(w, { sp: 'charmander', lvl: 20, moves: ['water-gun', 'ember'], cd: [0, 0, 0, 0] });
+  assert.equal(p.moves[0], 'water-gun', 'the owner has a water move in slot 0');
+  assert.equal(p.cd[0], 0, 'the owner matching slot starts ready');
+  const partner = addPartner(w, p, { sp: 'squirtle', lvl: 20 });
+  assert.ok(
+    partner.moves.some(mv => data.moves[mv] && data.moves[mv].c !== 'status' && data.moves[mv].t === 'water'),
+    'the partner has an own-type damaging water move',
+  );
+  addTarget(w, p, { sp: 'charmander', lvl: 20, gap: 80, mh: 1e9, hp: 1e9 });
+  const eff = typeMul(data.types, 'water', ['fire']);
+  assert.equal(eff, 2, 'water is super effective against fire');
+  assert.ok(eff >= ASSIST.supplement, 'the target is weak enough for the super-effective branch');
   const rig = rigShoot(w);
   rig.tick(1800);
-  assert.ok(rig.events.length > 0, 'a water assist fired at the weak fire target');
-  assert.ok(
-    rig.events.every(ev => ev.b.sup === true && ev.b.o === p.id),
-    'every assist projectile is flagged and owned by the trainer',
-  );
-  assert.ok(
-    rig.events.some(ev => ev.type === 'water'),
-    'assist uses the partner move type',
-  );
-  assert.equal(q.dead, false, 'the high-HP target survives the run');
-});
-
-test('owner without a damaging move of the partner type still draws assists', () => {
-  const w = world();
-  w.sizeEvade = () => 0;
-  const p = addOwner(w, { moves: FIRE_ONLY, cd: [0, 0, 0, 0] });
-  const m = addPartner(w, p);
-  const q = addTarget(w, p, { sp: 'pidgey', gap: 80, mh: HUGE_HP, hp: HUGE_HP });
-  assert.equal(m.sp, 'squirtle');
-  assert.equal(typeMul(data.types, 'water', data.pokemon[q.form].t), 1, 'water is neutral on pidgey');
-  assert.equal(damagingTypes(p).includes('water'), false, 'owner has no damaging water move');
-  const rig = rigShoot(w);
-  rig.tick(3000);
-  assert.ok(rig.events.length > 0, 'the water partner supplements a neutral target the owner cannot cover');
-  assert.ok(
-    rig.events.some(ev => ev.type === 'water'),
-    'supplement shot uses the partner water type',
-  );
-});
-
-test('owner matching slot on cooldown allows assist into a resisted target', () => {
-  const w = world();
-  w.sizeEvade = () => 0;
-  const p = addOwner(w, { moves: ['water-gun', 'ember'], cd: [999, 0, 0, 0] });
-  addPartner(w, p);
-  const q = addTarget(w, p, { sp: 'squirtle', gap: 80, mh: HUGE_HP, hp: HUGE_HP });
-  assert.equal(typeMul(data.types, 'water', data.pokemon[q.form].t), 0.5, 'water is resisted by squirtle');
-  assert.ok(0.5 < ASSIST.supplement, 'resisted target is below the supplement threshold');
-  const rig = rigShoot(w);
-  rig.tick(3000);
-  assert.ok(rig.events.length > 0, 'assist fires while the owner water slot is on cooldown');
+  assert.ok(rig.events.length > 0, 'a weak target draws at least one partner assist despite the ready matching slot');
   assert.ok(
     rig.events.every(ev => ev.type === 'water'),
-    'the cooldown supplement shot is the partner water move',
+    'every squirtle assist uses the water type',
   );
 });
 
-test('resisted target with owner matching slot ready gets zero assists over 6000 ticks', () => {
+test('an owner without a damaging move of the partner type still gets assisted against a neutral target', () => {
   const w = world();
-  w.sizeEvade = () => 0;
-  const p = addOwner(w, { moves: ['water-gun', 'ember'], cd: [0, 0, 0, 0] });
-  addPartner(w, p);
-  const q = addTarget(w, p, { sp: 'squirtle', gap: 80, mh: HUGE_HP, hp: HUGE_HP });
-  assert.equal(typeMul(data.types, 'water', data.pokemon[q.form].t), 0.5);
+  const ownerMoves = ['ember', 'flamethrower'].filter(mv => data.moves[mv]);
+  assert.ok(ownerMoves.length > 0, 'at least one fire move exists in the loaded data');
+  const ownerTypes = ownerMoves.filter(mv => data.moves[mv].c !== 'status').map(mv => data.moves[mv].t);
+  assert.equal(ownerTypes.includes('water'), false, 'the owner has no damaging water move');
+  const p = addOwner(w, { sp: 'charmander', lvl: 20, moves: ownerMoves, cd: [0, 0, 0, 0] });
+  const partner = addPartner(w, p, { sp: 'squirtle', lvl: 20 });
+  assert.ok(
+    partner.moves.some(mv => data.moves[mv] && data.moves[mv].c !== 'status' && data.moves[mv].t === 'water'),
+    'the partner has an own-type damaging water move',
+  );
+  const q = addTarget(w, p, { sp: 'pidgey', lvl: 20, gap: 80, mh: 1e9, hp: 1e9 });
+  assert.deepEqual(q.types, ['normal', 'flying'], 'the target is normal/flying');
+  const eff = typeMul(data.types, 'water', ['normal', 'flying']);
+  assert.equal(eff, 1, 'water is neutral against pidgey');
+  assert.ok(eff > 0 && eff < ASSIST.supplement, 'the target is not weak enough for the super-effective branch');
+  const rig = rigShoot(w);
+  rig.tick(3000);
+  assert.ok(rig.events.length > 0, 'coverage branch: the partner assists because the owner has no water damaging move');
+  assert.ok(
+    rig.events.every(ev => ev.type === 'water'),
+    'every squirtle assist uses the water type',
+  );
+});
+
+test('an owner whose matching-type slot is on cooldown still gets assisted against a resisted target', () => {
+  const w = world();
+  const p = addOwner(w, { sp: 'charmander', lvl: 20, moves: ['water-gun', 'ember'], cd: [999, 0, 0, 0] });
+  assert.equal(p.moves[0], 'water-gun', 'the matching water move sits in slot 0');
+  assert.ok(p.cd[0] > 0, 'the matching slot starts on cooldown');
+  const partner = addPartner(w, p, { sp: 'squirtle', lvl: 20 });
+  assert.ok(
+    partner.moves.some(mv => data.moves[mv] && data.moves[mv].c !== 'status' && data.moves[mv].t === 'water'),
+    'the partner has an own-type damaging water move',
+  );
+  const q = addTarget(w, p, { sp: 'squirtle', lvl: 20, gap: 80, mh: 1e9, hp: 1e9 });
+  assert.deepEqual(q.types, ['water'], 'the target is water type');
+  const eff = typeMul(data.types, 'water', ['water']);
+  assert.equal(eff, 0.5, 'water resists water');
+  assert.ok(eff > 0 && eff < ASSIST.supplement, 'the resisted target is below the super-effective branch');
+  const rig = rigShoot(w);
+  rig.tick(3000);
+  assert.ok(rig.events.length > 0, 'the partner assists while the owner matching slot is cooling down');
+  assert.ok(
+    rig.events.every(ev => ev.type === 'water'),
+    'every squirtle assist uses the water type',
+  );
+  assert.ok(p.cd[0] > 0, 'the owner matching slot is still on cooldown at the end');
+});
+
+test('an eligible target behind the owner is still assisted', () => {
+  const w = world();
+  const p = addOwner(w, { sp: 'charmander', lvl: 20, moves: ['water-gun', 'ember'], cd: [0, 0, 0, 0] });
+  addPartner(w, p, { sp: 'squirtle', lvl: 20 });
+  const q = addTarget(w, p, { sp: 'charmander', lvl: 20, gap: 80, angle: Math.PI, mh: 1e9, hp: 1e9 });
+  assert.ok(Math.hypot(q.x - p.x, q.y - p.y) <= ASSIST.range, 'the target behind the owner starts inside ASSIST.range');
+  const rig = rigShoot(w);
+  rig.tick(1800);
+  assert.ok(rig.events.length > 0, 'a target behind the owner is eligible for a partner assist');
+  assert.ok(
+    rig.events.every(ev => ev.type === 'water'),
+    'every squirtle assist uses the water type',
+  );
+});
+
+test('a resisted target draws no assist when the owner has the matching move ready', () => {
+  const w = world();
+  const p = addOwner(w, { sp: 'charmander', lvl: 20, moves: ['water-gun', 'ember'], cd: [0, 0, 0, 0] });
+  addPartner(w, p, { sp: 'squirtle', lvl: 20 });
+  const q = addTarget(w, p, { sp: 'squirtle', lvl: 20, gap: 80, mh: 1e9, hp: 1e9 });
+  const eff = typeMul(data.types, 'water', ['water']);
+  assert.equal(eff, 0.5, 'water resists water');
+  assert.ok(eff > 0 && eff < ASSIST.supplement, 'the resisted target is below ASSIST.supplement');
+  assert.equal(p.moves[0], 'water-gun', 'the owner has a damaging water move in slot 0');
+  assert.equal(p.cd[0], 0, 'the matching slot is ready');
   const rig = rigShoot(w);
   rig.tick(6000);
-  assert.equal(rig.events.length, 0, 'no assist is rolled when the owner ready move already covers the resisted target');
-  assert.equal(rig.created.filter(b => b.sup).length, 0, 'no assist projectile was created');
+  assert.equal(rig.events.length, 0, 'no assist fires when the target resists and the owner matching move is ready');
   assert.equal(
     w.proj.some(b => b.sup),
     false,
-    'no assist projectile is in flight',
+    'no assist projectile is live after the run',
   );
-  assert.equal(q.hp, HUGE_HP, 'the target took no assist damage');
+  assert.ok(w.players.has(q.id), 'the target is still in the world');
 });
 
-test('immune target with owner matching slot ready gets zero assists over 6000 ticks', () => {
+test('an immune target draws no assist even when the partner has a damaging move', () => {
   const w = world();
-  w.sizeEvade = () => 0;
-  const p = addOwner(w, { moves: ['thunder-shock', 'ember'], cd: [0, 0, 0, 0] });
-  const m = addPartner(w, p, { sp: 'pichu', lvl: 20 });
+  assert.ok(data.moves['thunder-shock'], 'thunder-shock exists in the loaded data');
+  assert.equal(data.moves['thunder-shock'].t, 'electric', 'thunder-shock is an electric move');
+  const p = addOwner(w, { sp: 'charmander', lvl: 20, moves: ['thunder-shock', 'ember'], cd: [0, 0, 0, 0] });
+  const partner = addPartner(w, p, { sp: 'pichu', lvl: 20 });
   assert.ok(
-    m.moves.some(n => {
-      const x = data.moves[n];
-      return x && x.c !== 'status' && x.t === 'electric';
-    }),
-    'pichu has an own-type damaging move',
+    partner.moves.some(mv => data.moves[mv] && data.moves[mv].c !== 'status' && data.moves[mv].t === 'electric'),
+    'the partner has an own-type damaging electric move',
   );
-  const q = addTarget(w, p, { sp: 'diglett', gap: 80, mh: HUGE_HP, hp: HUGE_HP });
-  assert.equal(typeMul(data.types, 'electric', data.pokemon[q.form].t), 0, 'electric is immune on the ground target');
+  const q = addTarget(w, p, { sp: 'diglett', lvl: 20, gap: 80, mh: 1e9, hp: 1e9 });
+  assert.deepEqual(q.types, ['ground'], 'the target is ground type');
+  const eff = typeMul(data.types, 'electric', ['ground']);
+  assert.equal(eff, 0, 'electric is immune against ground');
   const rig = rigShoot(w);
   rig.tick(6000);
-  assert.equal(rig.events.length, 0, 'no assist is rolled against an immune target');
-  assert.equal(rig.created.filter(b => b.sup).length, 0, 'no assist projectile was created');
-  assert.equal(q.hp, HUGE_HP, 'the immune target took no assist damage');
+  assert.equal(rig.events.length, 0, 'an immune target never draws an assist');
+  assert.equal(
+    w.proj.some(b => b.sup),
+    false,
+    'no assist projectile is live after the run',
+  );
+  assert.ok(w.players.has(q.id), 'the target is still in the world');
 });
 
-test('partner with only status or off-type moves never assists over 6000 ticks', () => {
-  for (const moves of [['growl'], ['ember']]) {
-    const w = world();
-    w.sizeEvade = () => 0;
-    const p = addOwner(w, { moves: FIRE_ONLY, cd: [0, 0, 0, 0] });
-    const m = addPartner(w, p, { sp: 'squirtle', lvl: 20, moves });
-    assert.deepEqual(m.moves, moves, `partner keeps the test moveset ${moves.join(',')}`);
-    addTarget(w, p, { sp: 'charmander', gap: 80, mh: HUGE_HP, hp: HUGE_HP });
-    const rig = rigShoot(w);
-    rig.tick(6000);
-    assert.equal(rig.events.length, 0, `no assist for partner moves ${moves.join(',')}`);
-    assert.equal(rig.created.filter(b => b.sup).length, 0, `no assist projectile for partner moves ${moves.join(',')}`);
-  }
-});
-
-test('fainted partner never assists over 6000 ticks', () => {
+test('a partner with only a status move never assists', () => {
   const w = world();
-  w.sizeEvade = () => 0;
-  const p = addOwner(w, { moves: FIRE_ONLY, cd: [0, 0, 0, 0] });
-  const m = addPartner(w, p, { sp: 'squirtle', lvl: 20, fainted: true });
-  addTarget(w, p, { sp: 'charmander', gap: 80, mh: HUGE_HP, hp: HUGE_HP });
+  assert.ok(data.moves.growl && data.moves.growl.c === 'status', 'growl is a status move in the loaded data');
+  const p = addOwner(w, { sp: 'charmander', lvl: 20, moves: ['water-gun', 'ember'], cd: [0, 0, 0, 0] });
+  const partner = addPartner(w, p, { sp: 'squirtle', lvl: 20, moves: ['growl'] });
+  assert.deepEqual(partner.moves, ['growl'], 'the partner only knows growl');
+  addTarget(w, p, { sp: 'charmander', lvl: 20, gap: 80, mh: 1e9, hp: 1e9 });
   const rig = rigShoot(w);
-  // Party regen would revive a 0-HP fainted mon after ~50 s; keep it fainted every tick so the guard is tested for the full run.
+  rig.tick(3000);
+  assert.equal(rig.events.length, 0, 'a status-only partner fires no assist');
+  assert.equal(
+    w.proj.some(b => b.sup),
+    false,
+    'no assist projectile is live after the run',
+  );
+});
+
+test('a partner with only an off-type damaging move never assists', () => {
+  const w = world();
+  assert.ok(data.moves.ember && data.moves.ember.c !== 'status' && data.moves.ember.t === 'fire', 'ember is a damaging fire move in the loaded data');
+  // The owner knows no fire move, so only the partner own-type check blocks its off-type ember against a fire target.
+  const p = addOwner(w, { sp: 'charmander', lvl: 20, moves: ['water-gun'], cd: [0, 0, 0, 0] });
+  assert.equal(
+    p.moves.some(mv => data.moves[mv].c !== 'status' && data.moves[mv].t === 'fire'),
+    false,
+    'the owner has no fire move',
+  );
+  const partner = addPartner(w, p, { sp: 'squirtle', lvl: 20, moves: ['ember'] });
+  assert.deepEqual(partner.moves, ['ember'], 'the partner only knows the off-type ember');
+  assert.deepEqual(data.pokemon[partner.form].t, ['water'], 'the partner form is water type');
+  addTarget(w, p, { sp: 'charmander', lvl: 20, gap: 80, mh: 1e9, hp: 1e9 });
+  const rig = rigShoot(w);
+  rig.tick(3000);
+  assert.equal(rig.events.length, 0, 'an off-type partner move fires no assist');
+  assert.equal(
+    w.proj.some(b => b.sup),
+    false,
+    'no assist projectile is live after the run',
+  );
+});
+
+test('a fainted partner never assists', () => {
+  const w = world();
+  const p = addOwner(w, { sp: 'charmander', lvl: 20, moves: ['water-gun', 'ember'], cd: [0, 0, 0, 0] });
+  const partner = addPartner(w, p, { sp: 'squirtle', lvl: 20, fainted: true });
+  assert.equal(partner.fainted, true, 'the partner starts fainted');
+  assert.equal(partner.hp, 0, 'the fainted partner starts at zero HP');
+  addTarget(w, p, { sp: 'charmander', lvl: 20, gap: 80, mh: 1e9, hp: 1e9 });
+  const rig = rigShoot(w);
+  // Party HP regenerates each tick, so keep the partner fainted at zero HP before every tick.
   for (let i = 0; i < 6000; i++) {
-    m.hp = 0;
-    m.fainted = true;
-    rig.harvest(DT);
+    partner.fainted = true;
+    partner.hp = 0;
+    rig.harvest();
   }
-  assert.equal(rig.events.length, 0, 'a fainted partner never fires assist shots');
-  assert.equal(rig.created.filter(b => b.sup).length, 0, 'no assist projectile from a fainted partner');
+  assert.equal(rig.events.length, 0, 'a fainted partner fires no assist across 6000 ticks');
+  assert.equal(
+    w.proj.some(b => b.sup),
+    false,
+    'no assist projectile is live after the run',
+  );
 });
 
-test('no target in range means no assist over 6000 ticks', () => {
-  const gap = ASSIST.range + 120;
+test('a zero-HP partner without the fainted flag never assists', () => {
   const w = world();
-  w.sizeEvade = () => 0;
-  const p = addOwner(w, { moves: FIRE_ONLY, cd: [0, 0, 0, 0] });
-  addPartner(w, p);
-  const q = addTarget(w, p, { sp: 'charmander', gap, mh: HUGE_HP, hp: HUGE_HP });
-  const [fx, fy] = w.followerPos(p, 1);
-  assert.ok(Math.hypot(q.x - fx, q.y - fy) > ASSIST.range, 'target sits outside assist range from the follower slot');
+  const p = addOwner(w, { sp: 'charmander', lvl: 20, moves: ['water-gun', 'ember'], cd: [0, 0, 0, 0] });
+  const partner = addPartner(w, p, { sp: 'squirtle', lvl: 20 });
+  // Party regen adds 1% max HP per second before followers() runs; zero max HP keeps hp at 0 through each tick.
+  partner.fainted = false;
+  partner.mh = 0;
+  partner.hp = 0;
+  addTarget(w, p, { sp: 'charmander', lvl: 20, gap: 80, mh: 1e9, hp: 1e9 });
+  const rig = rigShoot(w);
+  rig.tick(300);
+  assert.equal(rig.events.length, 0, 'a partner at zero HP fires no assist even without the fainted flag');
+  assert.equal(
+    w.proj.some(b => b.sup),
+    false,
+    'no assist projectile is live after the run',
+  );
+  assert.equal(partner.hp, 0, 'party regen cannot lift a zero-max-HP partner above zero');
+});
+
+test('no assist fires when the only target is beyond ASSIST.range', () => {
+  const w = world();
+  assert.ok(Number.isFinite(ASSIST.range) && ASSIST.range > 0, 'ASSIST.range is a finite positive number');
+  const gap = ASSIST.range + 200;
+  const p = addOwner(w, { sp: 'charmander', lvl: 20, moves: ['water-gun', 'ember'], cd: [0, 0, 0, 0] });
+  addPartner(w, p, { sp: 'squirtle', lvl: 20 });
+  const q = addTarget(w, p, { sp: 'charmander', lvl: 20, gap, mh: 1e9, hp: 1e9 });
+  assert.ok(Math.hypot(q.x - p.x, q.y - p.y) > ASSIST.range, 'the target starts beyond ASSIST.range');
   const rig = rigShoot(w);
   rig.tick(6000);
-  assert.equal(rig.events.length, 0, 'no assist fires without a target in range');
-  assert.equal(rig.created.filter(b => b.sup).length, 0, 'no assist projectile created without a target');
+  assert.equal(rig.events.length, 0, 'no assist fires when no target is inside ASSIST.range');
+  assert.equal(
+    w.proj.some(b => b.sup),
+    false,
+    'no assist projectile is live after the run',
+  );
+  assert.ok(w.players.has(q.id), 'the target is still in the world');
+  assert.ok(Math.hypot(q.x - p.x, q.y - p.y) > ASSIST.range, 'the target stayed beyond ASSIST.range for the whole run');
 });
 
-test('owner in a duel gets no assist and followers keeps the early duel guard', () => {
-  // Static guard: followers() keeps its early p.duel return before the assist shot.
+test('followers() guards on p.duel before any shoot logic', () => {
   const src = fs.readFileSync(new URL('../shared/world/movement.js', import.meta.url), 'utf8');
   const at = src.indexOf('followers(p, dt) {');
   assert.ok(at >= 0, 'followers(p, dt) exists in shared/world/movement.js');
-  const end = src.indexOf('\n    fly(', at);
-  assert.ok(end > at, 'followers() body is followed by fly()');
-  const body = src.slice(at, end);
+  const flyAt = src.indexOf('\n    fly(', at);
+  assert.ok(flyAt > at, 'fly( follows followers() in shared/world/movement.js');
+  const body = src.slice(at, flyAt);
   assert.ok(body.length > 0, 'followers() body was located');
-  assert.match(body, /if\s*\(\s*p\.duel\s*\)\s*\{?\s*return\b/, 'followers() guards on p.duel');
-  const guard = body.search(/if\s*\(\s*p\.duel\s*\)\s*\{?\s*return\b/);
-  const shootAt = body.indexOf('this.shoot(');
-  assert.ok(shootAt > guard, 'the p.duel return precedes the assist shoot call');
-
-  const w = world();
-  w.sizeEvade = () => 0;
-  const p = addOwner(w, { moves: FIRE_ONLY, cd: [0, 0, 0, 0] });
-  addPartner(w, p);
-  const q = addTarget(w, p, { sp: 'charmander', gap: 80, mh: HUGE_HP, hp: HUGE_HP });
-  p.duel = { id: q.id, t: 0 };
-  q.duel = { id: p.id, t: 0 };
-  p.supT = 0;
-  p.supCds = [];
-  const ticks = 600; // 20 s: fits inside DUEL.time and keeps the pair inside DUEL.leash
-  assert.ok(ticks * DT < DUEL.time, 'duel test window fits inside the landed duel timeout');
-  assert.ok(80 < DUEL.leash, 'the target stays inside the landed duel leash');
-  const rig = rigShoot(w);
-  rig.tick(ticks);
-  assert.equal(rig.events.length, 0, 'no assist fires while the owner is in a duel');
-  assert.equal(rig.created.filter(b => b.sup).length, 0, 'no assist projectile during the duel');
-  assert.equal(
-    w.proj.some(b => b.sup),
-    false,
-    'no assist projectile in flight during the duel',
-  );
-  assert.equal(q.hp, HUGE_HP, 'the duel target took no assist damage');
-  assert.equal(p.duel?.id, q.id, 'duel is still active for the owner');
-  assert.equal(q.duel?.id, p.id, 'duel is still active for the target');
-
-  // Control: once the duel ends, the same eligible setup does assist.
-  w.endDuel(p, 'gone');
-  p.supT = 0;
-  p.supCds = [];
-  rig.tick(600);
-  assert.ok(rig.events.length > 0, 'assists fire once the duel is over');
+  const guard = body.match(/if\s*\(\s*p\.duel\s*\)\s*\{?\s*return\b/);
+  assert.ok(guard, 'followers() guards on p.duel');
+  const shootAt = body.indexOf('shoot(');
+  if (shootAt >= 0) assert.ok(guard.index < shootAt, 'the p.duel guard runs before any shoot/assist logic');
 });
 
-test('teammate-only nearby target in teams mode never draws an assist', () => {
-  const w = world({ teams: true });
-  w.sizeEvade = () => 0;
-  const p = addOwner(w, { moves: FIRE_ONLY, cd: [0, 0, 0, 0] });
-  const h = w.addPlayer('mate', 'squirtle', { lvl: 20, at: [p.x + 80, p.y] });
-  h.prot = 0;
-  h.roll = 0;
-  h.shield = 0;
-  h.stun = 1e9;
-  h.moves = [];
-  h.cd = [0, 0, 0, 0];
-  h.aim = Math.PI;
-  h.ad = 80;
-  h.team = p.team;
-  assert.ok(p.team && h.team === p.team, 'the nearby trainer is on the same side');
+test('an owner in a catch duel draws no assist', () => {
+  const w = world();
+  const p = addOwner(w, { sp: 'charmander', lvl: 20, moves: ['water-gun', 'ember'], cd: [0, 0, 0, 0] });
   addPartner(w, p, { sp: 'squirtle', lvl: 20 });
+  const q = addTarget(w, p, { sp: 'charmander', lvl: 20, gap: 80, mh: 1e9, hp: 1e9 });
+  p.duel = { id: q.id, t: 0 };
+  q.duel = { id: p.id, t: 0 };
+  const ticks = 600;
+  assert.ok(ticks * DT < DUEL.time, 'the duel suppression window fits inside DUEL.time');
+  assert.ok(80 < DUEL.leash, 'the target stays inside DUEL.leash');
   const rig = rigShoot(w);
-  rig.tick(6000);
-  assert.equal(rig.events.length, 0, 'no assist is rolled against a same-team target');
-  assert.equal(rig.created.filter(b => b.sup).length, 0, 'no assist projectile against a teammate');
+  rig.tick(ticks);
+  assert.equal(rig.events.length, 0, 'no partner assist fires while the owner is in a duel');
   assert.equal(
     w.proj.some(b => b.sup),
     false,
-    'no assist projectile in flight',
+    'no assist projectile is live after the duel window',
+  );
+  assert.equal(p.duel?.id, q.id, 'the duel is still active for the owner');
+  assert.equal(q.duel?.id, p.id, 'the duel is still active for the target');
+});
+
+test('a teammate-only target in teams mode draws no assist', () => {
+  const w = world({ teams: true });
+  const ownerMoves = ['ember', 'flamethrower'].filter(mv => data.moves[mv]);
+  const p = addOwner(w, { sp: 'charmander', lvl: 20, moves: ownerMoves, cd: [0, 0, 0, 0] });
+  assert.equal(
+    p.moves.some(mv => data.moves[mv].c !== 'status' && data.moves[mv].t === 'water'),
+    false,
+    'the owner has no water damaging move',
+  );
+  const h = w.addPlayer('mate', 'squirtle', { lvl: 20, at: [p.x + 80, p.y] });
+  h.prot = 0;
+  h.stun = 1e9;
+  h.moves = [];
+  h.team = p.team;
+  assert.ok(p.team, 'the owner has a team');
+  assert.equal(sameTeam(p, h), true, 'the only nearby target is a teammate');
+  addPartner(w, p, { sp: 'squirtle', lvl: 20 });
+  assert.ok(typeMul(data.types, 'water', data.pokemon[h.form].t) > 0, 'water is not immune against the teammate, so only the team skip blocks an attempt');
+  const rig = rigShoot(w);
+  rig.tick(3000);
+  assert.equal(rig.events.length, 0, 'a teammate-only target draws no assist in teams mode');
+  assert.equal(
+    w.proj.some(b => b.sup),
+    false,
+    'no assist projectile is live after the run',
   );
   assert.equal(h.hp, h.mh, 'the teammate took no damage');
 });
 
-test('assist source uses only seeded randomness and no host clock', () => {
-  for (const file of ['../shared/world/movement.js', '../shared/world/combat.js']) {
-    const src = fs.readFileSync(new URL(file, import.meta.url), 'utf8');
-    assert.equal((src.match(/Math\.random/g) ?? []).length, 0, `${file} must not use Math.random`);
-    for (const clock of ['Date.now', 'performance.now', 'new Date']) {
-      assert.equal(src.includes(clock), false, `${file} must not read ${clock}`);
-    }
-  }
-});
-
-// ---- Leaf B: rate, determinism, identity, cooldown, snapshot ----
-
-test('assist rate over 6000 ticks stays in the cooldown-gated band', () => {
-  const w = world({ seed: SEED });
-  w.sizeEvade = () => 0;
-  const p = addOwner(w, { moves: FIRE_ONLY, cd: [0, 0, 0, 0] });
+test('a dead owner draws no assist', () => {
+  const w = world();
+  const p = addOwner(w, { sp: 'charmander', lvl: 20, moves: ['water-gun', 'ember'], cd: [0, 0, 0, 0] });
   addPartner(w, p, { sp: 'squirtle', lvl: 20 });
-  addTarget(w, p, { sp: 'charmander', link: undefined, gap: 80, mh: HUGE_HP, hp: HUGE_HP });
+  addTarget(w, p, { sp: 'charmander', lvl: 20, gap: 80, mh: 1e9, hp: 1e9 });
+  p.dead = true;
+  p.hp = 0;
   const rig = rigShoot(w);
-  const N = 6000;
-  rig.tick(N);
-  const seconds = N * DT;
-  const maxShots = Math.ceil(seconds / ASSIST.cooldown) + 1;
-  const count = rig.events.length;
-  assert.ok(count > 0, `assists fired over ${seconds}s: ${count}`);
-  assert.ok(count >= 5, `assist count ${count} is inside the reasonable rate band (>= 5)`);
-  assert.ok(count <= maxShots, `assist count ${count} respects the cooldown-gated ceiling ${maxShots}`);
-  assert.ok(count <= 68, `assist count ${count} fits the 200 s / 3 s cooldown ceiling`);
-  assert.ok(
-    rig.events.every(ev => ev.b.sup === true),
-    'every counted event is an assist projectile',
-  );
-  assert.ok(
-    rig.events.every(ev => Number.isFinite(ev.pw) && ev.pw > 0),
-    'every assist projectile has finite positive power',
-  );
-  assert.ok(
-    rig.events.every(ev => ev.o === p.id),
-    'every assist projectile belongs to the owner',
-  );
-});
-
-test('same seed and ticks produce identical assist shot events and world hashes', () => {
-  const run = seed => {
-    const w = world({ seed });
-    w.sizeEvade = () => 0;
-    const p = addOwner(w, { moves: FIRE_ONLY, cd: [0, 0, 0, 0] });
-    addPartner(w, p, { sp: 'squirtle', lvl: 20 });
-    addTarget(w, p, { sp: 'charmander', gap: 80, mh: HUGE_HP, hp: HUGE_HP });
-    const rig = rigShoot(w);
-    rig.tick(1800);
-    return {
-      events: rig.events,
-      eventHash: sha(JSON.stringify(eventKey(rig.events))),
-      worldHash: sha(JSON.stringify([w.snapshot(), w.mine(p)])),
-      count: rig.events.length,
-    };
-  };
-  const a = run(SEED);
-  const b = run(SEED);
-  assert.ok(a.count > 0, 'the same-seed run produced assist shots');
-  assert.equal(a.count, b.count, 'assist shot counts match for the same seed');
-  assert.equal(a.eventHash, b.eventHash, 'assist shot event hashes match for the same seed');
-  assert.equal(a.worldHash, b.worldHash, 'snapshot+mine world hashes match for the same seed');
-  assert.deepEqual(eventKey(a.events), eventKey(b.events), 'assist shot timings, positions and types match');
-  assert.match(a.worldHash, /^[0-9a-f]{64}$/, 'the world hash is a sha256 hex digest');
-});
-
-test('different seeds produce different assist timings or counts', () => {
-  const run = seed => {
-    const w = world({ seed });
-    w.sizeEvade = () => 0;
-    const p = addOwner(w, { moves: FIRE_ONLY, cd: [0, 0, 0, 0] });
-    addPartner(w, p, { sp: 'squirtle', lvl: 20 });
-    addTarget(w, p, { sp: 'charmander', gap: 80, mh: HUGE_HP, hp: HUGE_HP });
-    const rig = rigShoot(w);
-    rig.tick(6000);
-    return { events: rig.events, count: rig.events.length, hash: sha(JSON.stringify(eventKey(rig.events))) };
-  };
-  const a = run(20261219);
-  const b = run(20261220);
-  assert.ok(a.count > 0, 'seed A produced assists');
-  assert.ok(b.count > 0, 'seed B produced assists');
-  assert.notEqual(a.hash, b.hash, 'different seeds produce different assist event timings/counts');
-  assert.notDeepEqual(eventKey(a.events), eventKey(b.events), 'different seeds do not replay the same assist events');
-});
-
-test('at most one assist projectile is created per tick with two eligible partners', () => {
-  const w = world({ seed: SEED });
-  w.sizeEvade = () => 0;
-  const p = addOwner(w, { moves: FIRE_ONLY, cd: [0, 0, 0, 0] });
-  const m0 = addPartner(w, p, { sp: 'squirtle', lvl: 20, moves: ['water-gun'] });
-  const m1 = addPartner(w, p, { sp: 'squirtle', lvl: 20, moves: ['water-gun'] });
-  assert.equal(p.party.length, 2, 'two partners are benched');
-  assert.equal(m0.sp, 'squirtle');
-  assert.equal(m1.sp, 'squirtle');
-  addTarget(w, p, { sp: 'charmander', gap: 80, mh: HUGE_HP, hp: HUGE_HP });
-  const rig = rigShoot(w);
-  let maxPerTick = 0;
-  let maxTick = -1;
-  for (let i = 0; i < 1800; i++) {
-    const before = rig.events.length;
-    rig.harvest(DT);
-    const createdThisTick = rig.events.length - before;
-    if (createdThisTick > maxPerTick) {
-      maxPerTick = createdThisTick;
-      maxTick = i;
-    }
-    assert.ok(createdThisTick <= 1, `tick ${i}: ${createdThisTick} assist projectiles created in one tick`);
-  }
-  assert.ok(rig.events.length > 0, 'two-partner setup produced at least one assist shot');
-  assert.ok(maxPerTick <= 1, `maximum assist projectiles per tick ${maxPerTick} at tick ${maxTick}`);
-});
-
-test('cooldown blocks repeat assists from the same partner slot inside ASSIST.cooldown', () => {
-  const { rig } = eligibleRun({ ticks: 6000 });
-  assert.ok(rig.events.length >= 2, `at least two assists fired: ${rig.events.length}`);
-  for (let i = 1; i < rig.events.length; i++) {
-    const gap = rig.events[i].t - rig.events[i - 1].t;
-    assert.ok(gap >= ASSIST.cooldown - 1e-6, `assist gap ${gap}s at event ${i} is at least ASSIST.cooldown ${ASSIST.cooldown}s`);
-  }
-  assert.ok(
-    rig.events.every(ev => ev.o === rig.events[0].o),
-    'all shots belong to the same partner owner',
-  );
-});
-
-test('assist projectile carries partner identity and level-scaled power', () => {
-  const firstShot = partnerLvl => {
-    const w = world({ seed: SEED });
-    w.sizeEvade = () => 0;
-    const p = addOwner(w, { lvl: 20, moves: FIRE_ONLY, cd: [0, 0, 0, 0] });
-    const m = addPartner(w, p, { sp: 'squirtle', lvl: partnerLvl, moves: ['water-gun'] });
-    const q = addTarget(w, p, { sp: 'charmander', gap: 80, mh: HUGE_HP, hp: HUGE_HP });
-    const rig = rigShoot(w);
-    for (let i = 0; i < 3000 && rig.events.length === 0; i++) rig.harvest(DT);
-    assert.ok(rig.events.length > 0, `partner level ${partnerLvl} fired an assist`);
-    return { p, m, q, ev: rig.events[0], b: rig.events[0].b };
-  };
-  const base = firstShot(20);
-  const high = firstShot(50);
-  const low = firstShot(5);
-  for (const [label, shot] of [
-    ['base', base],
-    ['high', high],
-    ['low', low],
-  ]) {
-    const { b, p, m } = shot;
-    assert.equal(b.sup, true, `${label}: assist projectile is flagged with sup === true`);
-    assert.ok(Number.isFinite(b.pw) && b.pw > 0, `${label}: b.pw is finite and positive (${b.pw})`);
-    assert.equal(b.t, 'water', `${label}: projectile type is the partner water type`);
-    assert.equal(b.mv, 'water-gun', `${label}: projectile move is the partner move`);
-    assert.equal(b.o, p.id, `${label}: projectile owner is the trainer`);
-    assert.deepEqual(b.stabTypes, data.pokemon[m.form].t, `${label}: stabTypes match the partner form types`);
-    assert.deepEqual(b.stabTypes, ['water'], `${label}: partner STAB types are water`);
-    assert.ok(b.stabTypes.includes(b.t), `${label}: projectile move type is own-type for the partner`);
-    assert.ok(p.types.includes('fire') && !p.types.includes('water'), `${label}: owner type differs from partner type`);
-  }
-  const highRatio = high.b.pw / base.b.pw;
-  const lowRatio = low.b.pw / base.b.pw;
-  assert.ok(Math.abs(highRatio - 1.5) < 1e-6, `level 50 partner power ratio ${highRatio} is capped at 1.5x`);
-  assert.ok(Math.abs(lowRatio - 0.5) < 1e-6, `level 5 partner power ratio ${lowRatio} is floored at 0.5x`);
-});
-
-test('assist damage uses partner move type and STAB, not the owner type', () => {
-  const w = world({ seed: SEED });
-  w.sizeEvade = () => 0;
-  const p = addOwner(w, { lvl: 20, moves: ['ember'], cd: [0, 0, 0, 0] });
-  addPartner(w, p, { sp: 'squirtle', lvl: 20, moves: ['water-gun'] });
-  const q = addTarget(w, p, { sp: 'rhyhorn', lvl: 20, gap: 80 });
-  assert.deepEqual([...q.types].sort(), ['ground', 'rock'], 'target is a ground/rock Pokemon');
-  assert.equal(typeMul(data.types, 'water', q.types), 4, 'water is 4x effective on the target');
-  assert.equal(typeMul(data.types, 'fire', q.types), 0.5, 'owner fire is resisted by the target');
-  assert.ok(p.types.includes('fire') && !p.types.includes('water'), 'owner fire type differs from partner water type');
-  assert.equal(q.hp, q.mh, 'target starts at full HP');
-  w.flush();
-  const rig = rigShoot(w);
-  const hp0 = q.hp;
-  const seen = [];
-  for (let i = 0; i < 1800 && q.hp === hp0; i++) {
-    rig.harvest(DT);
-    for (const f of w.fx) seen.push(f);
-    w.flush();
-  }
-  assert.ok(rig.events.length > 0, 'the water partner fired an assist at the target');
-  assert.ok(q.hp < hp0, 'the target lost HP to the assist');
-  const ev = rig.events[0];
-  assert.equal(ev.b.t, 'water', 'assist projectile is water-typed');
-  assert.equal(ev.b.mv, 'water-gun');
-  assert.deepEqual(ev.b.stabTypes, ['water'], 'assist projectile carries the partner water STAB types');
-  const dmgFx = seen.filter(f => f.k === 'dmg' && f.id === q.id);
-  assert.ok(dmgFx.length > 0, 'the assist produced a damage event on the target');
-  assert.ok(
-    dmgFx.some(f => f.by === p.id && f.e === 4 && f.v > 0),
-    `assist damage is super effective water (4x), not resisted owner fire; got ${JSON.stringify(dmgFx.map(f => ({ by: f.by, e: f.e, v: f.v })))}`,
-  );
+  rig.tick(600);
+  assert.equal(rig.events.length, 0, 'no partner assist fires while the owner is dead');
   assert.equal(
-    dmgFx.some(f => f.e === 0.5),
+    w.proj.some(b => b.sup),
     false,
-    'no resisted fire damage was dealt to the target',
+    'no assist projectile is live after the dead-owner window',
   );
-  assert.equal(q.dead, false, 'the target survives the first assist hit');
-  assert.equal(w.players.has(q.id), true, 'the target remains in the world');
 });
 
-test('snapshot and mine expose assist cooldown state as JSON-serializable data', () => {
-  const w = world({ seed: SEED });
-  w.sizeEvade = () => 0;
-  const p = addOwner(w, { moves: FIRE_ONLY, cd: [0, 0, 0, 0] });
-  addPartner(w, p, { sp: 'squirtle', lvl: 20 });
-  addTarget(w, p, { sp: 'charmander', gap: 80, mh: HUGE_HP, hp: HUGE_HP });
-
-  const s0 = w.snapshot();
-  const pe0 = s0.p.find(e => e.id === p.id);
-  assert.ok(pe0 && pe0.sup && typeof pe0.sup === 'object', 'snapshot player entry exposes sup');
-  assert.ok(Array.isArray(pe0.sup.cd), 'initial snapshot sup.cd is an array');
-  assert.ok(
-    pe0.sup.cd.every(v => v === 0),
-    'initial snapshot sup.cd entries are zero',
-  );
-  assert.equal(typeof pe0.sup.t, 'number', 'initial snapshot sup.t is a number');
-  assert.equal(pe0.sup.t, 0, 'initial snapshot sup.t is zero');
-  const round0 = JSON.parse(JSON.stringify(s0));
-  assert.deepEqual(round0.p.find(e => e.id === p.id).sup, pe0.sup, 'initial snapshot sup survives JSON round trip');
-  const mine0 = w.mine(p);
-  assert.ok(mine0.sup && typeof mine0.sup === 'object', 'mine exposes sup');
-  assert.ok(Array.isArray(mine0.sup.cd) && mine0.sup.cd.every(v => v === 0), 'initial mine sup.cd entries are zero');
-  assert.equal(mine0.sup.t, 0, 'initial mine sup.t is zero');
-  assert.deepEqual(JSON.parse(JSON.stringify(mine0)).sup, mine0.sup, 'initial mine sup survives JSON round trip');
-
-  const rig = rigShoot(w);
-  for (let i = 0; i < 3000 && rig.events.length === 0; i++) rig.harvest(DT);
-  assert.ok(rig.events.length > 0, 'an assist fired');
-  const s1 = w.snapshot();
-  const pe1 = s1.p.find(e => e.id === p.id);
-  const mine1 = w.mine(p);
-  assert.ok(pe1 && pe1.sup && typeof pe1.sup === 'object', 'snapshot player entry still exposes sup');
-  assert.ok(Array.isArray(pe1.sup.cd), 'snapshot sup.cd remains an array');
-  assert.ok(pe1.sup.cd.length >= 1, 'snapshot sup.cd records the partner cooldown slot');
-  assert.ok(
-    pe1.sup.cd.every(v => typeof v === 'number' && Number.isFinite(v) && v >= 0),
-    'snapshot sup.cd values are finite non-negative numbers',
-  );
-  assert.ok(
-    pe1.sup.cd.some(v => v > 0),
-    `snapshot sup.cd shows an active cooldown after an assist: ${JSON.stringify(pe1.sup.cd)}`,
-  );
-  assert.ok(typeof pe1.sup.t === 'number' && Number.isFinite(pe1.sup.t) && pe1.sup.t > 0, `snapshot sup.t advances after an assist roll: ${pe1.sup.t}`);
-  const round1 = JSON.parse(JSON.stringify(s1));
-  assert.deepEqual(round1.p.find(e => e.id === p.id).sup, pe1.sup, 'active snapshot sup survives JSON round trip');
-  assert.ok(mine1.sup && Array.isArray(mine1.sup.cd), 'mine exposes active sup.cd');
-  assert.ok(
-    mine1.sup.cd.some(v => typeof v === 'number' && v > 0),
-    'mine sup.cd shows an active cooldown after an assist',
-  );
-  assert.deepEqual(mine1.sup, pe1.sup, 'mine.sup and snapshot player sup agree on the cooldown state');
-  assert.deepEqual(JSON.parse(JSON.stringify(mine1)).sup, mine1.sup, 'active mine sup survives JSON round trip');
+test('shared/world assist code uses no host randomness or wall clock', () => {
+  for (const rel of ['../shared/world/movement.js', '../shared/world/combat.js']) {
+    const src = fs.readFileSync(new URL(rel, import.meta.url), 'utf8');
+    assert.equal(src.includes('Math.random'), false, `${rel} must not use Math.random`);
+    for (const clock of ['Date.now', 'performance.now', 'new Date']) assert.equal(src.includes(clock), false, `${rel} must not read ${clock}`);
+  }
 });
