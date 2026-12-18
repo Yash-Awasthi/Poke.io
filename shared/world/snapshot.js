@@ -53,6 +53,7 @@ export function WorldSnapshot(Base) {
       }
       const pr = this.proj.map(b => ({
         id: b.id,
+        o: b.o,
         x: Math.round(b.x),
         y: Math.round(b.y),
         r: Math.round(b.r),
