@@ -1,13 +1,13 @@
-# Frontier backlog — pokeio
+﻿# Frontier backlog â€” pokeio
 
 `plan.md` is the corrective-to-enterprise backlog with evidence. This file is the forward queue: the open `plan.md` items, the known blocker, and the state-of-the-art tracks that come after them. Rules: pick one item per iteration; tick `[x]` in place with a `verified-here:` line; prefix a stuck item with `blocked:`; add newly discovered work at the bottom of the owning track.
 
-## P0 — blockers
+## P0 â€” blockers
 
 - [x] **B0.1 First-frame crash kills the render loop.** `public/js/main.js:735` does `$('#dodgeBtn').lastChild.style.height = ...`; when the last child is the whitespace text node after `<div class="cd">`, `style` is undefined and the rAF loop stops after one frame. `docs/FRAMEBUDGET.md` and `docs/LATENCY.md` both record the dead loop. Fix the HUD cooldown nodes to hold dedicated elements, guard every HUD lookup, and add a headless regression check that `window.__pokeio.frames` advances past 30 in an offline game. Then re-shoot `tools/shots.mjs`, `tools/frame-budget.mjs` and `tools/latency.mjs` so the three partial rows in `plan.md` M5.2 have real in-game numbers.
   - verified-here: `public/index.html` dodge button now owns `<div class="cd" id="dodgeCd">`; `public/js/main.js` writes HUD text/styles through null-safe `setText`/`setStyle`, selects move `.cd` per button, guards every HUD lookup in `hud()`, `renderParty()` and `loop()`, exposes `__pokeio.aim` and `__pokeio.frameMs`, and times `loop()` main-thread work. `node --test test/playloop.test.mjs` -> 1 pass (offline loop `frames > 30`, no page errors, HUD visible, `#dodgeCd` updated; skips only when data/ or Chrome is absent). `node tools/frame-budget.mjs` -> 30-entity harness p95 3.8 ms PASS; live offline game 191 frames with HUD, `loop()` work p50 2.6 ms / p95 5.5 ms, rAF p50 16.7 / p95 16.71 ms. `node tools/latency.mjs` -> live click -> frame consumed p50 16.7 ms / p95 23.635 ms, 30/30 consumed; synchronous path p50 0.0210 ms. `node tools/shots.mjs` -> 4/4 after shots in `docs/screenshots/after/`, loop `2 -> 25 frames`, no page errors. Docs `docs/FRAMEBUDGET.md`, `docs/LATENCY.md`, `docs/SCREENSHOTS.md` and plan.md M5.2/M5.4 rows updated; `CHANGELOG.md` records the fix.
 
-## P1 — open plan.md items (file order)
+## P1 â€” open plan.md items (file order)
 
 These stay owned by `plan.md`; listed here only so the queue is visible in one place.
 
@@ -26,25 +26,27 @@ These stay owned by `plan.md`; listed here only so the queue is visible in one p
 - [ ] M5.4 Mobile layout: landscape prompt, safe-area insets, 44 px targets.
 - [ ] M6.1.1 `/health` endpoint (data loaded, players, tick duration p50/p99) and a per-minute log line without player identifiers.
 
-## P2 — frontier tracks
+## P2 â€” frontier tracks
 
 Goal: make the game look and feel state of the art, not only correct. Every item must be provable by a command or a headless run and must keep the determinism hash and the full suite green.
 
-### T1 — Visual identity and rendering
+### T1 â€” Visual identity and rendering
 
 - [ ] V1 Art direction pass: one look for terrain, mons, effects, HUD (palette, outline language, shadow direction). Produce before/after screenshots at 1280x800 and 360x640.
+  - design: `docs/loop/designs/v1-art-direction.md` (iteration 6, approved 2026-12-18; baseline `ba1fb08`, 145/145 tests). Scope: Daylight Field Guide tokens, HUD restyle and 360/landscape layout, terrain repaint + chunk cache, 64Ã—64 buildings and static shape-coded pickups, sprite ink contour/rim/shadow cache, Stamped Ink FX palette/keylines/labels/caps/motion, deterministic 9-shot before/after evidence, and perf/a11y gates. Build tick next; V2 keeps trails, glow sprites and canopy depth overlays.
 - [ ] V2 Renderer polish: ground shadows, sprite outlines or rim light, motion trails on dash/projectiles, soft glow on projectiles and orbs; verify p95 frame time stays under 16 ms with 30 entities.
 - [ ] V3 Camera: subtle look-ahead along aim, zoom punch on knockout, smooth respawn snap; keep interpolation and prediction intact.
 - [ ] V4 Environment: animated water/grass tiles, biome tinting, pickups that pulse; no new asset commits (procedural or existing sprites only).
 - [ ] V5 Hit flashes, damage numbers and death bursts with a pool cap (`BUDGET.fx`) so the effect stream cannot blow the frame budget.
+- [ ] Reduce night-lighting cost: the night overlay measures ~28 ms p95 for 30 entities (day is ~2-5 ms), and the minimap `refreshLocalMini` call costs 20.8 ms cold every 700 ms; profile, cache light sprites/chunk rows, and add night/heavy scenarios to `tools/frame-budget.mjs` so the 16 ms budget covers the full day cycle. (Found during V1 design.)
 
-### T2 — Game feel and audio
+### T2 â€” Game feel and audio
 
 - [ ] G1 Juice pack: hit-stop on heavy hits, knockback vector, pickup magnet, level-up burst; each with a setting under Options.
 - [ ] G2 Sound design pass: distinct cry pitch per evolution stage, hit/catch/level-up cues, one master volume (already exists) and persisted per-category mix if added.
 - [ ] G3 Reduced-motion mode: disables shake, flashes and camera punch while keeping gameplay identical.
 
-### T3 — Mechanics and content depth
+### T3 â€” Mechanics and content depth
 
 - [ ] M1 Boss mechanics: telegraphed moves, phases, reward table; covered by seeded simulations and dominance check.
 - [ ] M2 Move identity: per-kind behaviour (projectile, beam, zone, dash, buff) with documented rules in `shared/rules.js`; tournament re-run to re-publish `docs/BALANCE.md`.
@@ -52,13 +54,13 @@ Goal: make the game look and feel state of the art, not only correct. Every item
 - [ ] M4 Progression: quest/champion loop on top of gyms; world map shows completion; persistence in localStorage.
 - [ ] M5 Mode variety: team mode extensions, sudden-death timers, daily modifiers; each mode has a documented rule set and a test.
 
-### T4 — Netcode and performance
+### T4 â€” Netcode and performance
 
 - [ ] N1 Reconnect resilience: resume a run within 30 s without losing progress.
 - [ ] N2 Binary or delta snapshot experiment behind a measurement: adopt only if `tools/bench-tick.mjs` shows a real wire or CPU win.
 - [ ] N3 Load test gate in CI or a scheduled tool run; publish the degradation point after each netcode change.
 
-### T5 — UX and accessibility
+### T5 â€” UX and accessibility
 
 - [ ] U1 Start screen redesign: single dominant action, game-mode cards, join link, best runs.
 - [ ] U2 Full keyboard navigation with visible focus rings and a documented key map.
@@ -66,13 +68,24 @@ Goal: make the game look and feel state of the art, not only correct. Every item
 - [ ] U4 Mobile landscape and safe-area pass with 44 px touch targets.
 - [ ] U5 Onboarding overlay (same as M5.2 row) plus contextual hints that never repeat.
 
-### T6 — Engineering and release
+### V1 design follow-ups (discovered in iteration 6)
+
+- [ ] Orb readability in dark modes: add pickup light pools to the night canvas and clear discs through the Cave/Haunted vignette, gated by a night/cave frame-budget scenario. (V1 keeps the draw order and adds only the continuous day/dusk tint.)
+- [ ] Photo stamp (`public/js/share.js`) restyle to the `--pk-*` token grammar; currently passes contrast but still uses the old dark band.
+- [ ] Self-host Press Start 2P (licence/OFL check, asset policy) so LAN/offline runs do not depend on Google Fonts; keep a labelled fallback path for capture tools.
+- [ ] Replay page (`public/replay.html`) inline CSS parity with the new token palette.
+- [ ] Raw image cache LRU for `renderer.imgs` (up to ~158 MiB in a long offline session) and label/spin cache follow-ups listed in the V1 perf notes.
+- [ ] Investigate the early-click defect found in the old screenshot tool: clicking #offlineBtn before the attract loop's first draw can leave the player undrawn and intermittently spin at 100% CPU. V1's capture protocol adds a 16-frame pre-click settle and an actor-presence assertion; fix the underlying client race if it reproduces after V1.
+- [ ] Narrow desktop 901-960 px: wrapped two-row `#tools` can brush the top-centre chip slot; move chips below it if the final HUD layout keeps the overlap.
+- [ ] Add a browser CI job (Chrome + fetched assets) or scheduled screenshot/perf workflow if runner cost is acceptable; CI currently runs pure/static tests only.
+
+### T6 â€” Engineering and release
 
 - [ ] E1 Health endpoint and structured log line (same as M6.1.1 row).
 - [ ] E2 Nightly soak and fuzz run with published results in `docs/`.
 - [ ] E3 Reproducible screenshot gallery per release build in `docs/screenshots/`.
 
-### T7 — Absorb the seven reference repos (`C:\_GH\_insp\pokemon`)
+### T7 â€” Absorb the seven reference repos (`C:\_GH\_insp\pokemon`)
 
 Adapt mechanics, data structures and techniques in pokeio's own code; never paste GPL/AGPL/unlicensed source or art. Each item ends with a working change in the game plus a seeded test or measurement.
 
