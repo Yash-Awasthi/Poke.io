@@ -44,6 +44,8 @@ export function WorldProgression(Base) {
       // Legends are only offered by the client once unlocked; LAN friends are trusted not to spoof that.
       const ok = p.wild || p.npc || this.starterSet.has(sp) || (!p.bot && this.legendSet.has(sp));
       if (!ok) sp = this.pick(this.starters);
+      // Discovered hidden sites survive respawn: reset never clears p.disc and draws no extra RNG.
+      const disc = Array.isArray(p.disc) ? p.disc : [];
       Object.assign(p, {
         sp,
         form: this.d.species[sp].base,
@@ -118,7 +120,8 @@ export function WorldProgression(Base) {
         townT: 0,
         town: null,
       });
-      p.bd = p.wild ? (p.bd ?? BOND.wildStart) : clampBond(p.bd ?? BOND.start);
+      p.disc = disc;
+      p.bd = clampBond(p.bd ?? (p.wild ? BOND.wildStart : BOND.start));
       p.bdDist = p.bdDist ?? 0;
       // Trait comes from a pure hash (no main RNG draw), so it leaves the shiny/iv/nat draw order above untouched.
       p.tr = traitFor(this.seed, p.sp, p.iv, p.id, p.rf);

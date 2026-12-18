@@ -47,6 +47,8 @@ export function WorldSnapshot(Base) {
           pf: p.party?.length ? p.party.map(m => [m.form, m.shiny ? 1 : 0, m.fainted ? 1 : 0, Array.isArray(m.hots) ? m.hots.length : 0, m.tr || null, clampBond(m.bd ?? 0)]) : undefined,
           sup: { cd: Array.isArray(p.supCds) ? p.supCds.map(v => Math.round(Math.max(0, v) * 10) / 10) : [], t: Math.round(Math.max(0, p.supT ?? 0) * 10) / 10 },
           hots: Array.isArray(p.hots) ? p.hots.map(h => ({ mv: h.mv, t: Math.round(Math.max(0, h.t) * 10) / 10, heal: Math.round(h.heal || 0) })) : [],
+          disc: Array.isArray(p.disc) ? p.disc.length : 0,
+          ds: Array.isArray(p.disc) ? p.disc.slice() : [],
         });
       }
       const pr = this.proj.map(b => ({
@@ -76,7 +78,17 @@ export function WorldSnapshot(Base) {
         over: Math.ceil(this.over),
         round: this.round,
       };
-      return { t: this.time, p: P, pr, z, br, fx: this.fx.length > BUDGET.fx ? this.fx.slice(-BUDGET.fx) : this.fx, day: +this.daylight().toFixed(3), sky: this.sky.map(s => s.k) };
+      return {
+        t: this.time,
+        p: P,
+        pr,
+        z,
+        br,
+        fx: this.fx.length > BUDGET.fx ? this.fx.slice(-BUDGET.fx) : this.fx,
+        day: +this.daylight().toFixed(3),
+        sky: this.sky.map(s => s.k),
+        sites: (Array.isArray(this.sites) ? this.sites : []).map(s => ({ id: s.id, x: Math.round(s.x), y: Math.round(s.y), t: s.type, n: s.n || s.type || '', r: s.radius })),
+      };
     }
     mine(p) {
       let spec = 0;
@@ -143,6 +155,8 @@ export function WorldSnapshot(Base) {
         })),
         sup: { cd: Array.isArray(p.supCds) ? p.supCds.map(v => Math.round(Math.max(0, v) * 10) / 10) : [], t: Math.round(Math.max(0, p.supT ?? 0) * 10) / 10 },
         hots: Array.isArray(p.hots) ? p.hots.map(h => ({ mv: h.mv, t: Math.round(Math.max(0, h.t) * 10) / 10, heal: Math.round(h.heal || 0) })) : [],
+        disc: Array.isArray(p.disc) ? p.disc.slice() : [],
+        sites: Array.isArray(this.sites) ? this.sites.length : 0,
       };
     }
   };

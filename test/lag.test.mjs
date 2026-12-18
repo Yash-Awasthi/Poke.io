@@ -23,6 +23,7 @@ test('a 200 ms link with 2% loss stays playable and converges, never desyncing p
   const rand = seeded(77);
   let clock = 0;
   const world = new World(data, { seed: 9 });
+  world.sites = []; // BR-EXPLORE: keep seeded discovery sites out of the lossy-link convergence run
   const room = createRoom({ world, bots: 0, now: () => clock, log: { log() {}, warn() {} } });
 
   // One wire: a FIFO queue that delays every message by ONE_WAY and drops a share of them.

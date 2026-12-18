@@ -4,13 +4,13 @@ Each individual Pokémon has one of six traits that change how it fights, moves 
 
 ## How it plays
 
-- **Timid:** moves 12% faster below half HP. A timid wild or bot below 35% HP flees from its foe instead of attacking; a Pokémon in a catch duel stays in the duel.
-- **Aggressive:** its own attacks deal 8% more damage (partner assist shots are unchanged). Aggressive bots and boss wilds notice foes 15% farther and target the lowest HP-share foe in reach, with ties going to the nearest.
-- **Curious:** picks up orbs from 25% farther away. A wandering curious wild or bot heads for the nearest orb within 400 px; a bot only detours to orbs inside the Battle Royale zone margin.
-- **Protective:** takes 8% less damage.
+- **Timid:** moves 12% faster below half HP. A timid bot with a foe in reach, or a timid wild with an aggroed foe, below 35% HP flees from it instead of attacking; a Pokémon in a catch duel stays in the duel.
+- **Aggressive:** its own hits deal 8% more damage (partner assist shots are unchanged). Aggressive bots and boss wilds notice foes 15% farther and target the lowest HP-share foe in reach, with ties going to the nearest.
+- **Curious:** picks up orbs from 25% farther away (wild Pokémon never pick up orbs). A wandering curious wild or bot heads for the nearest orb within 400 px; a bot only detours while stuck, and only to orbs inside the Battle Royale zone margin.
+- **Protective:** takes 8% less damage from hits (not damage over time, field effects or recoil).
 - **Bold:** gains +1 crit stage while at or above half HP; the crit stage stays capped at 3.
-- **Calm:** has no effect on a player's own Pokémon; bots and boss wilds notice foes 25% closer (0.75x radius).
-- Every individual, including starters, caught Pokémon, wilds, bots and non-player character (NPC) leaders, gets a trait from a pure hash of world seed, species, regional form, IVs and individual id. It draws nothing from the world's random-number generator (RNG), stays with the individual across pack/load and swaps, and a caught wild keeps it; respawn recomputes it from fresh IVs. NPC leaders carry a trait, but `thinkLeader` has no trait branch, so the notice-radius and aggressive target-pick rules above apply to bots and boss wilds only.
+- **Calm:** has no effect on a player's own Pokémon; bots and boss wilds notice foes 25% closer (0.75x radius). Ordinary wilds never scan for foes, so Calm does nothing for them.
+- Every individual, including starters, caught Pokémon, wilds, bots and non-player character (NPC) leaders, gets a trait from a pure hash of the world seed, species, IVs and individual id; the hash key also carries a regional-form slot, but spawned wilds, bots and leaders hash their base species with no regional form. It draws nothing from the world's random-number generator (RNG), stays with the individual across pack/load and swaps, and a caught wild keeps the trait it fought with; respawn recomputes it from the new roll. NPC leaders carry a trait, but `thinkLeader` has no trait branch, so the notice-radius and aggressive target-pick rules above apply to bots and boss wilds only.
 - Where to see it: the Info card (`I`) has a `Trait:` line with the name and rule; the HUD (heads-up display) shows a purple `.badge.trait` with the uppercase trait name and the rule on hover; party slot tooltips show the trait line, and move button tooltips append it. Snapshots without `tr` show nothing.
 
 ## Numbers
@@ -38,5 +38,5 @@ Each individual Pokémon has one of six traits that change how it fights, moves 
 - `shared/world/snapshot.js`: `tr` on snapshot player entries and `mine(p)` (including its party entries); the `pf` party tuple carries `tr` as its fifth element.
 - `public/js/main.js` and `public/css/app.css`: `traitRead()`/`traitText()`; Info card line in `card()`, HUD status badge, `renderParty()` slot titles and move button tooltip suffix; `.badge.trait` styles the badge.
 - Determinism and safety: trait selection adds no RNG draws; `traitFor()`/`traitInfo()` tolerate missing and hostile inputs; `persona()`/`traitOf()` reject unknown, non-string and prototype names (`constructor`, `__proto__`, `toString`), so the hooks and interface labels are no-ops; snapshots without `tr` render as before.
-- Tests: `node --test test/personality.test.mjs` (5 tests; not run by this docs slice).
-- Follow-ups: more traits, trait-aware partner assist and AI healing, and a balance/dominance rerun after the combat modifiers.
+- Tests: `node --test test/personality.test.mjs` (5 tests at commit `2950645`; notice-radius, aggressive targeting, boss aggro, curious bot orb seeking and bot flee are not asserted yet; not run by this docs slice).
+- Follow-ups: more traits, tests for the notice-radius and targeting hooks, trait-aware partner assist and AI healing, and a balance/dominance rerun after the combat modifiers.
