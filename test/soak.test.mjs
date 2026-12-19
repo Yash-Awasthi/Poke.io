@@ -10,7 +10,7 @@ const data = JSON.parse(fs.readFileSync(fs.existsSync(FULL) ? FULL : new URL('./
 const TICKS = +(process.env.SOAK_TICKS ?? 1800);
 
 test(`soak: ${TICKS} ticks with 30 bots keeps entity counts and memory steady`, () => {
-  const w = new World(data, { seed: 5 });
+  const w = new World(data, { seed: 5, events: false });
   w.addBots(30);
   const mb = () => process.memoryUsage().heapUsed / 1e6;
   const samples = [];

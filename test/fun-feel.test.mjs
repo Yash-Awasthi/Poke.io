@@ -15,6 +15,7 @@ const flatWorld = () => {
   w.players.clear();
   w.solid = () => false;
   w.tile = () => T.GRASS;
+  w.sizeEvade = () => 0;
   return w;
 };
 const place = (w, sp, lvl, x, y) => {

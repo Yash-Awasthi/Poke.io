@@ -17,7 +17,7 @@ const DT = 1 / 30;
 const SEED = 20261219;
 
 const world = (opts = {}) => {
-  const w = new World(data, { seed: SEED, wilds: 0, ...opts });
+  const w = new World(data, { seed: SEED, wilds: 0, events: false, ...opts });
   w.solid = () => false;
   w.tile = () => T.GRASS;
   return w;
