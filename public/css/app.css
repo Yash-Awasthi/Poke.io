@@ -1938,7 +1938,10 @@ label {
     top: 8px;
     left: 8px;
     width: 186px;
+    max-height: 224px;
     padding: 6px 8px;
+    overflow-y: auto;
+    scrollbar-width: thin;
   }
   #lb {
     top: 8px;

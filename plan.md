@@ -815,4 +815,4 @@ Adapt mechanics, data structures and techniques in pokeio's own code; never past
 
 ### Loop fix cards
 
-- [ ] HUD overlap at 360x640 after the wave-1 merges: `test/hud-headless.test.mjs` "HUD layout has no overlap and keeps at least 30% play band at 1280x800 and 360x640" fails with `#me` overlapping `#areaSign` (area 644) and `#tools` (area 1932); fix the mobile CSS in `public/css/app.css` while keeping 1280x800 green. Card: `.loop/cards/0-2a-fix-hud-mobile-overlap.md`.
+- [x] HUD overlap at 360x640 after the wave-1 merges: `test/hud-headless.test.mjs` "HUD layout has no overlap and keeps at least 30% play band at 1280x800 and 360x640" fails with `#me` overlapping `#areaSign` (area 644) and `#tools` (area 1932); fix the mobile CSS in `public/css/app.css` while keeping 1280x800 green. Card: `.loop/cards/0-2a-fix-hud-mobile-overlap.md`. Fixed: mobile `#me` capped at 224px with `overflow-y: auto`; hud-headless 3/3 pass.
