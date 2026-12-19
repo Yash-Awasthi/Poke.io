@@ -68,6 +68,7 @@ import {
   climateLevelShift,
 } from '/shared/climates.js';
 import { EGG, EGG_TIER_BY_ID, eggProgress } from '/shared/eggs.js';
+import { COOP_CHARTERS, COOP_MEDAL_FEED, COOP_MEDAL_RULE, coopMedalDefaults, coopMedalProgress, coopMedalRecord } from '/shared/coop.js';
 import { HERD } from '/shared/herds.js';
 
 const $ = s => document.querySelector(s);
@@ -1043,6 +1044,8 @@ function onFx(e, players) {
       audio.play('boss');
       say(e.s);
     }
+  } else if (e.k === 'coop') {
+    onCoopEvent(e);
   } else if (e.k === 'assist') {
     // Only the local player's own partner assist is narrated and sounded; nearby bots and other players stay quiet.
     const own = me?.id != null && (mine || e.id === me.id || e.by === me.id || e.owner === me.id);
@@ -1372,6 +1375,20 @@ function tryAchievements(me) {
   }
   return { stats, rows, regions, fresh, freshRegions };
 }
+// BR-COOP-S2: record a cleared expedition in the profile medal ledger, narrate newly earned medals and save.
+function onCoopEvent(e) {
+  if (!profile?.p || !e || e.ev !== 'clear') return;
+  profile.p.coopMedals = coopMedalDefaults(profile.p.coopMedals);
+  const fresh = coopMedalRecord(profile.p.coopMedals, { raid: e.raid === 1, crew: e.crew | 0, boss: e.boss === 1, flawless: e.flawless === 1 });
+  if (e.raid === 1) profile.bump('raids');
+  for (const m of fresh) {
+    const line = COOP_MEDAL_FEED.unlocked(m.n);
+    say(line);
+    feed(line, true);
+  }
+  profile.dirty = true;
+  profile.save();
+}
 // BR-CLUBS: claim completed club goals once each while alive, paying one Rare Candy via src.reward and narrating.
 function tryClubs(me) {
   if (!profile?.p) return null;
@@ -1523,7 +1540,7 @@ function hud(players, now) {
     const bond = bondValue(rawBond) !== null ? bondRead(rawBond) : null;
     setOnce(
       'st',
-      `${p.s}|${me.temp?.k}|${me.temp?.t}|${me.wx?.t}|${me.wx?.s}|${p.pt}|${me.streak}|${me.duel ? 1 : 0}|${p.dl ? 1 : 0}|${me.race ? `R:${me.race.cp}:${Math.ceil(me.race.lim - me.race.t)}` : ''}${(me.raceCd ?? 0) > 0 && !me.race ? `|rc:${Math.ceil(me.raceCd)}` : ''}|${me.ex ? `E:${me.ex.wave}:${me.ex.foes}:${Math.ceil(me.ex.lim - me.ex.t)}` : ''}|${snap?.tc ? `TC:${snap.tc.red}:${snap.tc.blue}:${Math.ceil(snap.tc.lim - snap.tc.t)}` : ''}|${snap?.sv ? `SV:${snap.sv.have}:${snap.sv.need}:${Math.ceil(snap.sv.lim - snap.sv.t)}` : ''}|${assist ? `${assist.cls}:${assist.text}` : ''}${hot ? '|' + hot.key : ''}${env ? '|' + env.kind : ''}${tr ? '|' + tr.name : ''}${bond ? '|bd:' + bond.value + ':' + bond.key : ''}${herd ? `|hd:${herd.id}:${herd.n}:${Math.ceil(herd.t || 0)}` : ''}${me.incubator ? `|eg:${Math.floor(eggProgress(me.incubator) * 100)}:${me.eggs ?? 0}:${me.incubator.need}:${Math.round(me.incubator.walked)}` : (me.eggs ?? 0) > 0 ? `|egs:${me.eggs}` : ''}`,
+      `${p.s}|${me.temp?.k}|${me.temp?.t}|${me.wx?.t}|${me.wx?.s}|${p.pt}|${me.streak}|${me.duel ? 1 : 0}|${p.dl ? 1 : 0}|${me.race ? `R:${me.race.cp}:${Math.ceil(me.race.lim - me.race.t)}` : ''}${(me.raceCd ?? 0) > 0 && !me.race ? `|rc:${Math.ceil(me.raceCd)}` : ''}|${me.ex ? `E:${me.ex.wave}:${me.ex.foes}:${Math.ceil(me.ex.lim - me.ex.t)}` : ''}${me.ex ? `|ex2:${me.ex.room}:${me.ex.boss}:${me.ex.raid ? 1 : 0}:${me.ex.dmg || 0}:${me.ex.kos || 0}` : ''}|${snap?.tc ? `TC:${snap.tc.red}:${snap.tc.blue}:${Math.ceil(snap.tc.lim - snap.tc.t)}` : ''}|${snap?.sv ? `SV:${snap.sv.have}:${snap.sv.need}:${Math.ceil(snap.sv.lim - snap.sv.t)}` : ''}|${assist ? `${assist.cls}:${assist.text}` : ''}${hot ? '|' + hot.key : ''}${env ? '|' + env.kind : ''}${tr ? '|' + tr.name : ''}${bond ? '|bd:' + bond.value + ':' + bond.key : ''}${herd ? `|hd:${herd.id}:${herd.n}:${Math.ceil(herd.t || 0)}` : ''}${me.incubator ? `|eg:${Math.floor(eggProgress(me.incubator) * 100)}:${me.eggs ?? 0}:${me.incubator.need}:${Math.round(me.incubator.walked)}` : (me.eggs ?? 0) > 0 ? `|egs:${me.eggs}` : ''}`,
       () => {
         const box = $('#meStatus');
         if (!box) return;
@@ -1609,6 +1626,12 @@ function hud(players, now) {
           const b = el('span', 'badge', `EXPEDITION ${me.ex.wave}/${me.ex.waves} ${me.ex.foes} foes ${Math.max(0, Math.ceil(me.ex.lim - me.ex.t))}s`);
           b.title = 'Co-op expedition: clear every wave before the timer runs out';
           box.append(b, ' ');
+          if (me.ex.raid) {
+            // BR-COOP-S2: raid charter room/boss badge next to the expedition badge.
+            const rb = el('span', 'badge amber', `RAID ${COOP_CHARTERS.find(c => c.id === me.ex.charter)?.n || me.ex.charter || 'charter'} ${me.ex.room}/${me.ex.rooms}${me.ex.boss ? ' BOSS' : ''}`);
+            rb.title = 'Legendary raid charter: clear every room and defeat the boss leader';
+            box.append(rb, ' ');
+          }
         }
         if (me.race) {
           // BR-ACTIVITIES: Town Circuit timer badge (gate progress and seconds left), keyed into setOnce('st') above.
@@ -2004,6 +2027,15 @@ function openJourney() {
   clubRow.append(clubBar);
   if (club) for (const g of club.goals) clubRow.append(el('div', 'dim', `${g.done ? '[x]' : '[ ]'} ${g.label} ${g.have}/${g.need}${g.claimed ? ' (reward claimed)' : ''}`));
   box.append(clubRow);
+  // BR-COOP-S2: expedition medals with progress rows and the legendary raid charter list inside Journey.
+  profile.p.coopMedals = coopMedalDefaults(profile.p.coopMedals);
+  const medalRows = coopMedalProgress(profile.p.coopMedals);
+  const medalDone = medalRows.filter(r => r.done).length;
+  const medalRow = el('div', 'jRow');
+  medalRow.append(el('b', '', 'Expedition medals'), el('div', 'dim', `${medalDone}/${medalRows.length} earned - ${COOP_MEDAL_RULE}`));
+  for (const r of medalRows) medalRow.append(el('div', 'dim', `${r.done ? '[x]' : '[ ]'} ${r.n} ${r.have}/${r.need} - ${r.desc}`));
+  for (const c of COOP_CHARTERS) medalRow.append(el('div', 'dim', `Raid charter: ${c.n} (${c.site}) - ${c.desc}`));
+  box.append(medalRow);
   // BR-STORY-S2: relic collection journal with found lore and regional mystery progress from the local player's mine().
   const journal = relicJournal(me?.relics, me?.myst);
   const journalFound = journal.filter(r => r.found).length;
@@ -2215,6 +2247,11 @@ function renderMapPanel() {
     ? `Expedition: wave ${me.ex.wave}/${me.ex.waves} - ${me.ex.foes} foes left - ${Math.max(0, Math.ceil(me.ex.lim - me.ex.t))}s`
     : 'Expedition: stand at a hidden exploration site and press E';
   panel.append(el('div', 'dim', expLine));
+  // BR-COOP-S2: room, raid charter / boss state, damage contribution and the raid/invite key hints.
+  const raidLine = me?.ex
+    ? `Co-op room ${me.ex.room}/${me.ex.rooms}${me.ex.raid ? ` - raid charter ${COOP_CHARTERS.find(c => c.id === me.ex.charter)?.n || me.ex.charter}${me.ex.boss ? ' - boss leader up' : ''}` : ''} - damage dealt ${Math.round(me.ex.dmg || 0)} - Q raid charter, Z invite trainers`
+    : `Co-op: E expedition at a site, Q legendary raid charter (${COOP_CHARTERS.length} charters), Z invite nearby trainers`;
+  panel.append(el('div', 'dim', raidLine));
   // BR-SOCIAL: Team Challenge status or social key hints.
   const socialLine = snap?.tc
     ? `Team Challenge: Red ${snap.tc.red}/${snap.tc.need} vs Blue ${snap.tc.blue}/${snap.tc.need} - ${Math.max(0, Math.ceil(snap.tc.lim - snap.tc.t))}s`
@@ -2572,6 +2609,8 @@ addEventListener('keydown', e => {
   else if (e.code === 'KeyP') saveShot();
   else if (e.code === 'KeyT' && !e.repeat) src.race();
   else if (e.code === 'KeyE' && !e.repeat) src.coop();
+  else if (e.code === 'KeyQ' && !e.repeat) src.raid();
+  else if (e.code === 'KeyZ' && !e.repeat) src.invite();
   else if (e.code === 'KeyV' && !e.repeat) socialWith('trade', SOCIAL.tradeRange);
   else if (e.code === 'KeyU' && !e.repeat) socialWith('duel', SOCIAL.duelRange);
   else if (e.code === 'KeyY' && !e.repeat) src.social('team');

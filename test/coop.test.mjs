@@ -410,7 +410,28 @@ test('snapshots and mine expose expedition state only while active; room encodin
   const snap = w.snapshot();
   assert.deepEqual(Object.keys(snap).sort(), [...rootKeys, 'ex'].sort());
   const ex = snap.ex;
-  assert.deepEqual(Object.keys(ex).sort(), ['foes', 'lim', 'members', 'r', 'region', 'site', 't', 'theme', 'wave', 'waves', 'x', 'y']);
+  assert.deepEqual(Object.keys(ex).sort(), [
+    'boss',
+    'bosses',
+    'charter',
+    'foes',
+    'lim',
+    'members',
+    'r',
+    'raid',
+    'region',
+    'room',
+    'rooms',
+    'rx',
+    'ry',
+    'site',
+    't',
+    'theme',
+    'wave',
+    'waves',
+    'x',
+    'y',
+  ]);
   assert.equal(ex.x, site.x);
   assert.equal(ex.y, site.y);
   assert.equal(ex.r, COOP.radius);
@@ -421,7 +442,7 @@ test('snapshots and mine expose expedition state only while active; room encodin
   assert.equal(ex.lim, COOP.time);
   assert.equal(JSON.stringify(snap.p.find(r => r.id === other.id)), otherRow, "other players' rows unchanged");
   const mine = w.mine(p);
-  assert.deepEqual(Object.keys(mine.ex).sort(), ['foes', 'lim', 'members', 'site', 't', 'theme', 'wave', 'waves']);
+  assert.deepEqual(Object.keys(mine.ex).sort(), ['boss', 'charter', 'dmg', 'foes', 'invites', 'kos', 'lim', 'members', 'raid', 'room', 'rooms', 'site', 't', 'theme', 'wave', 'waves']);
   assert.equal(mine.ex.wave, 1);
   assert.equal(Object.hasOwn(w.mine(other), 'ex'), false, 'non-member mine has no exp key');
   const wire = JSON.parse(

@@ -823,6 +823,8 @@ export function WorldCombat(Base) {
           // combo() already announced 'Conducted!' when the target was wet before this hit; don't repeat it.
           if (!(wasWet && type === 'electric')) this.fx.push({ k: 'txt', id: q.id, s: 'Conducted!' });
         }
+        // BR-COOP-S2: damage dealt to an expedition foe counts toward contribution during this wave.
+        if (q.expedition && dmg > 0 && !a.wild && typeof this.noteExpeditionDamage === 'function') this.noteExpeditionDamage(q, a, dmg);
         if (q.boss && !a.wild) (q.raid ??= {})[a.id] = (q.raid[a.id] || 0) + dmg;
         if (q.wild && q.duel && a.duel && String(q.duel.id) === String(a.id) && String(a.duel.id) === String(q.id)) {
           q.hp -= dmg;

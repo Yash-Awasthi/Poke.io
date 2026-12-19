@@ -208,6 +208,12 @@ export class Net {
   coop() {
     this.send({ t: 'coop', op: 'start' });
   }
+  raid() {
+    this.send({ t: 'raid', op: 'start' });
+  }
+  invite() {
+    this.send({ t: 'invite', op: 'expedition' });
+  }
   social(op, id) {
     this.send({ t: 'social', op, id });
   }

@@ -46,6 +46,12 @@ export class Offline {
   coop() {
     this.w.startExpedition(this.me);
   }
+  raid() {
+    this.w.startRaidCharter(this.me);
+  }
+  invite() {
+    this.w.inviteExpedition(this.me);
+  }
   social(op, id) {
     this.w.socialAction(this.me, op, id);
   }

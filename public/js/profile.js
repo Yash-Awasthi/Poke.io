@@ -5,6 +5,7 @@ import { CANDY, candyDefaults, candyLevelDefaults, candyCount, candyBonus as can
 import { researchDefaults } from '../../shared/research.js';
 import { researchStopDefaults } from '../../shared/researchStops.js';
 import { climateCodexDefaults } from '../../shared/climates.js';
+import { coopMedalDefaults } from '../../shared/coop.js';
 // Trainer profile kept in this browser: Pokédex, unlocked starters, per-line catch mastery, shiny unlocks, lifetime stats.
 const KEY = 'pokeio-profile';
 export const STARTERS = [
@@ -62,6 +63,8 @@ export class Profile {
     this.p.stops = researchStopDefaults(this.p.stops);
     // BR-CLIMATE-S3: persistent seasonal climate codex and regional climate survey masks.
     this.p.climateCodex = climateCodexDefaults(this.p.climateCodex);
+    // BR-COOP-S2: expedition medal ledger and clear counters.
+    this.p.coopMedals = coopMedalDefaults(this.p.coopMedals);
     this.dirty = false;
   }
 
