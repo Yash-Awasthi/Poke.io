@@ -3,6 +3,7 @@ import { achievementDefaults } from '../../shared/achievements.js';
 import { clubDefaults } from '../../shared/clubs.js';
 import { CANDY, candyDefaults, candyLevelDefaults, candyCount, candyBonus as candyBonusOf, candyStartLevel, candyAdd as addCandy, candyBuy as buyCandy } from '../../shared/candy.js';
 import { researchDefaults } from '../../shared/research.js';
+import { researchStopDefaults } from '../../shared/researchStops.js';
 // Trainer profile kept in this browser: Pokédex, unlocked starters, per-line catch mastery, shiny unlocks, lifetime stats.
 const KEY = 'pokeio-profile';
 export const STARTERS = [
@@ -56,6 +57,8 @@ export class Profile {
     this.p.candy = candyDefaults(this.p.candy);
     this.p.candyLv = candyLevelDefaults(this.p.candyLv);
     this.p.research = researchDefaults(this.p.research);
+    // BR-RESSTOPS: per-town research stop claim timestamps (seconds) for the 120 s cooldown.
+    this.p.stops = researchStopDefaults(this.p.stops);
     this.dirty = false;
   }
 
