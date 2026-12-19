@@ -104,6 +104,8 @@ export function WorldProgression(Base) {
         party: [],
         pc: p.pc || [],
         duel: null,
+        race: null,
+        raceCd: 0,
         hots: [],
         supT: 0,
         supCds: [],

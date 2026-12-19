@@ -168,6 +168,8 @@ On phones, drag anywhere to move and tap the move buttons. Aiming is automatic.
 - See [`docs/STORY.md`](docs/STORY.md) for the regional relic table and rules.
 - **Region trails:** each region has a three-step trail (visit 2 towns, discover a regional site, earn 1 badge or the league title) tracked in the browser profile; the Journey panel and world map show progress, and finishing pays one Rare Candy.
 - See [`docs/QUESTLINE.md`](docs/QUESTLINE.md) for the region trail rules.
+- **Town Circuit race:** stand calm in a town and press `T` (or `START RACE` in the world map) to start a seeded three-gate race; passing the gates in order within 60 s pays 4x level-chunk EXP and 1 upgrade point once, timeouts and cancels pay nothing, and every race sets a 60 s cooldown.
+- See [`docs/ACTIVITIES.md`](docs/ACTIVITIES.md) for the race rules.
 - **Cries:** real Pokémon cries (`npm run fetch` downloads them) on spawn, swap, evolution and catch.
 - **Quests:** 3 rotating objectives that pay out Rare Candy, held items or bonus EXP.
 - **Area signs:** FireRed-style popups for each region, town and biome.

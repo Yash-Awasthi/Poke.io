@@ -35,6 +35,9 @@ export class Offline {
   challenge(id, badges) {
     this.w.challenge(this.me, id, badges);
   }
+  race() {
+    this.w.startRace(this.me);
+  }
   upgrade(i) {
     this.w.upgrade(this.me, i);
   }

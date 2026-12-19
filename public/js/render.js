@@ -567,6 +567,15 @@ export class Renderer {
       }
     }
 
+    // 3c. BR-ACTIVITIES: local Town Circuit gates drawn under entities; colours come only from FX_TOKENS.
+    if (me?.race && Array.isArray(me.race.gates)) {
+      for (let i = 0; i < me.race.gates.length; i++) {
+        const gt = me.race.gates[i];
+        if (!gt || !Number.isFinite(gt.x) || !Number.isFinite(gt.y) || !vis(gt.x, gt.y, 100)) continue;
+        drawRaceGate(g, gt.x, gt.y, i === me.race.cp, i < me.race.cp, now, z);
+      }
+    }
+
     // 4. Battle-royale ring floor decal (moved before orbs/entities).
     if (snap.br) this.drawZone2(snap.br, cx, cy, z, now, M);
     // 4b. BR-CATCH duels: dashed arena ring around each live pair, under orbs/entities.
@@ -1995,4 +2004,27 @@ function drawAssistMark(g, b, now, z, motion) {
 
 function emitSparks(renderer, b) {
   renderer.emit(b.x, b.y, 1, [FX_TOKENS.super, FX_TOKENS.ballRed], { spd: 30, up: 40, life: 0.3, size: 3 });
+}
+
+// BR-ACTIVITIES: Town Circuit gate ring under the runner (active gate pulses slightly, passed gates dim).
+function drawRaceGate(g, x, y, active, done, now, z = 1) {
+  if (!g || !Number.isFinite(x) || !Number.isFinite(y)) return;
+  const s = z || 1;
+  g.save();
+  g.translate(x, y);
+  const rad = (active ? 26 + Math.sin(now * 0.006) * 3 : 18) / s;
+  g.lineWidth = (active ? 4 : 3) / s;
+  g.strokeStyle = done ? FX_TOKENS.ink : active ? FX_TOKENS.level : FX_TOKENS.paper;
+  g.globalAlpha = done ? 0.35 : 0.9;
+  g.beginPath();
+  g.ellipse(0, 0, rad, rad * 0.55, 0, 0, Math.PI * 2);
+  g.stroke();
+  if (active) {
+    g.strokeStyle = FX_TOKENS.paper;
+    g.lineWidth = 2 / s;
+    g.beginPath();
+    g.ellipse(0, 0, rad * 0.55, rad * 0.3, 0, 0, Math.PI * 2);
+    g.stroke();
+  }
+  g.restore();
 }

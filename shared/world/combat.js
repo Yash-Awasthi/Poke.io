@@ -68,7 +68,7 @@ export function WorldCombat(Base) {
     startDuel(a, q) {
       if (!a || !q || a === q || a.dead || q.dead) return false;
       if (!q.wild || q.boss || q.npc || a.wild || a.npc) return false;
-      if (this.mode === 'br' || a.duel || q.duel) return false;
+      if (this.mode === 'br' || a.duel || q.duel || a.race) return false;
       if (this.players.get(a.id) !== a || this.players.get(q.id) !== q) return false;
       a.duel = { id: q.id, t: 0 };
       q.duel = { id: a.id, t: 0 };

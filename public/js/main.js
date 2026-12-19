@@ -24,6 +24,7 @@ import { joinLink, copyText } from './join.js';
 import { prefersReducedMotion, motionMode, nextMotion } from './feedback.js';
 import { THEME, MOTION, TYPE_UI, STATUS_UI, typeUi, statusUi, paintType, clearType } from './tokens.js';
 import { QUESTLINE, QUESTLINE_FEED, questlineClaim, questlineProgress, questlineRecord } from '/shared/questline.js';
+import { RACE } from '/shared/activities.js';
 
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => {
@@ -1087,7 +1088,7 @@ function hud(players, now) {
     const bond = bondValue(rawBond) !== null ? bondRead(rawBond) : null;
     setOnce(
       'st',
-      `${p.s}|${me.temp?.k}|${me.temp?.t}|${me.wx?.t}|${me.wx?.s}|${p.pt}|${me.streak}|${me.duel ? 1 : 0}|${p.dl ? 1 : 0}|${assist ? `${assist.cls}:${assist.text}` : ''}${hot ? '|' + hot.key : ''}${env ? '|' + env.kind : ''}${tr ? '|' + tr.name : ''}${bond ? '|bd:' + bond.value + ':' + bond.key : ''}`,
+      `${p.s}|${me.temp?.k}|${me.temp?.t}|${me.wx?.t}|${me.wx?.s}|${p.pt}|${me.streak}|${me.duel ? 1 : 0}|${p.dl ? 1 : 0}|${me.race ? `R:${me.race.cp}:${Math.ceil(me.race.lim - me.race.t)}` : ''}${(me.raceCd ?? 0) > 0 && !me.race ? `|rc:${Math.ceil(me.raceCd)}` : ''}|${assist ? `${assist.cls}:${assist.text}` : ''}${hot ? '|' + hot.key : ''}${env ? '|' + env.kind : ''}${tr ? '|' + tr.name : ''}${bond ? '|bd:' + bond.value + ':' + bond.key : ''}`,
       () => {
         const box = $('#meStatus');
         if (!box) return;
@@ -1148,6 +1149,16 @@ function hud(players, now) {
           box.append(b, ' ');
         }
         if (me.temp) box.append(`${me.temp.k === 'mega' ? 'MEGA' : 'DMAX'} ${me.temp.t}s `);
+        if (me.race) {
+          // BR-ACTIVITIES: Town Circuit timer badge (gate progress and seconds left), keyed into setOnce('st') above.
+          const b = el('span', 'badge', `RACE ${me.race.cp}/${me.race.gates?.length ?? RACE.gates} ${Math.max(0, Math.ceil(me.race.lim - me.race.t))}s`);
+          b.title = 'Town Circuit: reach the highlighted gate before the timer runs out';
+          box.append(b, ' ');
+        } else if (me.raceCd > 0) {
+          const b = el('span', 'badge', `RACE CD ${Math.ceil(me.raceCd)}s`);
+          b.title = 'Town Circuit cooldown';
+          box.append(b, ' ');
+        }
         if (p.pt) box.append('SAFE');
       },
     );
@@ -1467,6 +1478,13 @@ function renderMapPanel() {
   const panel = $('#mapPanel');
   panel.textContent = '';
   panel.append(el('div', 'mapHead', `${flyCost} · click a visited town`));
+  // BR-ACTIVITIES: race status line above the region rows; hidden/neutral text when idle.
+  const raceLine = me?.race
+    ? `Race: gate ${me.race.cp}/${me.race.gates?.length ?? RACE.gates} - ${Math.max(0, Math.ceil(me.race.lim - me.race.t))}s left - press T`
+    : (me?.raceCd ?? 0) > 0
+      ? `Race cooldown: ${Math.ceil(me.raceCd)}s`
+      : 'Race: stand calm in a town and press T or START RACE';
+  panel.append(el('div', 'dim', raceLine));
   const rows = regionRows(data, {
     towns: renderer.towns,
     visited,
@@ -1558,6 +1576,10 @@ $('#infoBtn').onclick = toggleInfo;
 $('#mapBtn').onclick = toggleMap;
 $('#worldMap').onclick = toggleMap;
 $('#mapPanel').onclick = e => e.stopPropagation();
+$('#raceBtn').onclick = e => {
+  e.stopPropagation();
+  src?.race();
+};
 $('#dexBtn').onclick = () => openDex();
 $('#journeyBtn').onclick = openJourney;
 $('#journeyBtn2').onclick = openJourney;
@@ -1759,6 +1781,7 @@ addEventListener('keydown', e => {
   else if (e.code === 'KeyI') toggleInfo();
   else if (e.code === 'KeyO') toggleMap();
   else if (e.code === 'KeyP') saveShot();
+  else if (e.code === 'KeyT' && !e.repeat) src.race();
   else if (e.code === 'KeyJ') {
     if ($('#journey').hidden) openJourney();
     else {

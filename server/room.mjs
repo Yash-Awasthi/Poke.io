@@ -105,6 +105,7 @@ export function createRoom({ world, mode = 'ffa', max = 30, bots = 20, view = VI
     fly: m => Number.isInteger(m.town) && m.town >= 0 && m.town < world_towns.length,
     reward: m => REWARDS.has(m.kind),
     challenge: m => Number.isInteger(m.id) && m.id > 0 && Number.isInteger(m.badges) && m.badges >= 0 && m.badges <= 8,
+    race: m => m.op === 'start',
     respawn: m => typeof m.sp === 'string' && m.sp.length > 0 && m.sp.length <= 40,
     chat: m => typeof m.s === 'string',
   };
@@ -137,6 +138,7 @@ export function createRoom({ world, mode = 'ffa', max = 30, bots = 20, view = VI
     fly: (m, p) => world.fly(p, m.town),
     reward: (m, p) => world.reward(p, m.kind),
     challenge: (m, p) => world.challenge(p, m.id, m.badges),
+    race: (m, p) => world.startRace(p),
     respawn: (m, p) => world.respawn(p, m.sp, cleanOpts(m.opts)),
     chat: (m, p) => {
       const s = m.s.trim().slice(0, 120),
