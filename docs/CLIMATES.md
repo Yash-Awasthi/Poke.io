@@ -79,3 +79,12 @@ World time drives a deterministic 360 s year (`SEASON.period`): Winter at phase 
 - **Combined climate + terrain combat:** `terrainCombat` reactions (water conduction, grass/volcano fire patches, snow/ice patches) stack multiplicatively with the biome native boost (1.3), sky boost and `CLIMATE_BOOST` (1.12).
 
 Deferred follow-ups (`BR-CLIMATE-S3`): minimap climate tint/overlay, ambient particle/audio hooks, climate questline/story steps and climate-aware trainer type pools.
+
+## Climate depth S3 (BR-CLIMATE-S3)
+
+- **Minimap tint:** the corner minimap blends each sampled tile's terrain colour toward its current seasonal climate tint (`CLIMATE_TINT`, `climateTintRgb`, strength 0.34) using the same pure `climateAt(seed, tx, ty, biome, seasonPhase(time))` lookup; it refreshes with the existing 700 ms cadence.
+- **Ambient particles and sound hooks:** `CLIMATE_AMBIENT_FX` gives each climate a unique particle kind (snow, wind, pollen, leaf, mist, rain, sand, ember, drip or wisp), drift rate and an existing sound cue. `Renderer.drawClimateAmbient` draws them from a separate seeded drop table under the motion `ambientDrops` budget (0 under reduced motion), even when the regional sky is clear. `main.js` plays `climateAmbientCue(me.climate)` once each time the local climate changes.
+- **Climate-aware trainer and ambush pools:** ambushers prefer species matching both the trigger types and the local climate before falling back to trigger-only or climate-only pools. Gym/league leaders prefer species matching their gym type and the climate at their home town (never dropping their gym type). Wanderers prefer own type plus local climate for their display species and challenge party using hash-only pools with zero main-RNG draws.
+- **Seasonal codex persistence and climate story/survey steps:** `profile.p.climateCodex` stores sanitized `{ climates: { id: seasonMask }, regions: { region: climateMask } }` masks. Walking a climate in any season records it via `climateCodexSee`; each climate records its four seasons and unlocks an original `CLIMATE_STORY` field note. Climate story steps track observing 3 climates, observing one climate in 2 seasons and completing a regional climate survey. Each region's survey lists the climates present in its biome mix (`climateSurveyFor`, `climateSurveyProgress`) and appears in the Journey region rows, while the Journey codex and map panel show recorded counts and story progress.
+
+Design record: `docs/loop/designs/climate-s3.md`. Tests: `node --test test/climate-s3.test.mjs` (8 tests).

@@ -4,6 +4,7 @@
 // humidity and altitude field on top of the biome's baseline and classifies the tile to one of ten climates.
 // Climates carry the Pokémon types native to that environment, a representative sky and a small type boost.
 import { B } from './biomes.js';
+import { REGIONS } from './regions.js';
 
 /**
  * @typedef {{ id: string, n: string, temp: number, hum: number, alt: number, types: readonly string[], sky: string }} Climate
@@ -268,3 +269,242 @@ export const CLIMATE_CODEX = Object.freeze(
     }),
   ),
 );
+
+// ---- BR-CLIMATE-S3: minimap tint, ambient hooks, climate story/codex persistence and regional surveys ----
+
+// Frozen RGB tint per climate for minimap overlays; blended over the terrain minimap colour.
+export const CLIMATE_TINT = Object.freeze({
+  alpine: Object.freeze([214, 234, 255]),
+  highland: Object.freeze([190, 176, 148]),
+  temperate: Object.freeze([196, 226, 160]),
+  woodland: Object.freeze([150, 196, 128]),
+  wetland: Object.freeze([146, 190, 178]),
+  tropical: Object.freeze([120, 198, 168]),
+  arid: Object.freeze([232, 204, 132]),
+  volcanic: Object.freeze([232, 136, 104]),
+  cavern: Object.freeze([140, 132, 160]),
+  mist: Object.freeze([186, 180, 214]),
+});
+
+// How strongly the climate tint is blended over a minimap terrain colour.
+export const CLIMATE_TINT_MUL = 0.34;
+
+/** Blend a packed 0xRRGGBB minimap colour toward a climate's tint; unknown climates return the base colour. Pure. */
+export function climateTintRgb(rgb, climateId, strength = CLIMATE_TINT_MUL) {
+  const base = Number.isFinite(rgb) ? rgb & 0xffffff : 0;
+  const tint = typeof climateId === 'string' && Object.hasOwn(CLIMATE_TINT, climateId) ? CLIMATE_TINT[climateId] : null;
+  if (!tint) return base;
+  const t = Number.isFinite(strength) ? Math.max(0, Math.min(1, strength)) : CLIMATE_TINT_MUL;
+  const mix = (c, i) => Math.max(0, Math.min(255, Math.round(c * (1 - t) + tint[i] * t)));
+  return (mix((base >> 16) & 255, 0) << 16) | (mix((base >> 8) & 255, 1) << 8) | mix(base & 255, 2);
+}
+
+// Ambient particle kind, audio cue (an existing sound.js CUE_NAMES member) and drift rate per climate.
+export const CLIMATE_AMBIENT_FX = Object.freeze({
+  alpine: Object.freeze({ p: 'snow', cue: 'roll', rate: 0.22 }),
+  highland: Object.freeze({ p: 'wind', cue: 'roll', rate: 0.5 }),
+  temperate: Object.freeze({ p: 'pollen', cue: 'orb', rate: 0.12 }),
+  woodland: Object.freeze({ p: 'leaf', cue: 'roll', rate: 0.2 }),
+  wetland: Object.freeze({ p: 'mist', cue: 'resist', rate: 0.08 }),
+  tropical: Object.freeze({ p: 'rain', cue: 'roll', rate: 1.4 }),
+  arid: Object.freeze({ p: 'sand', cue: 'roll', rate: 1.0 }),
+  volcanic: Object.freeze({ p: 'ember', cue: 'resist', rate: 0.3 }),
+  cavern: Object.freeze({ p: 'drip', cue: 'orb', rate: 0.9 }),
+  mist: Object.freeze({ p: 'wisp', cue: 'orb', rate: 0.1 }),
+});
+
+// Particle count cap for the climate ambient layer (further bounded by the motion budget).
+export const CLIMATE_AMBIENT_CAP = 96;
+
+/** Frozen ambient hook for a climate id; unknown/prototype ids fall back to the Temperate hook. */
+export function climateAmbientFx(climateId) {
+  return typeof climateId === 'string' && Object.hasOwn(CLIMATE_AMBIENT_FX, climateId) ? CLIMATE_AMBIENT_FX[climateId] : CLIMATE_AMBIENT_FX.temperate;
+}
+
+/** Audio cue name for a climate's ambient hook (always a cue from sound.js CUE_NAMES). */
+export function climateAmbientCue(climateId) {
+  return climateAmbientFx(climateId).cue;
+}
+
+/** Short original field-note story step shown once a climate is recorded in the codex. */
+export const CLIMATE_STORY = Object.freeze({
+  alpine: 'Field note: the pass wind carries snow even under a clear sky.',
+  highland: 'Field note: ridges funnel gusts along the trail markers.',
+  temperate: 'Field note: mild air and level roads suit long walks.',
+  woodland: 'Field note: damp leaves muffle every footstep.',
+  wetland: 'Field note: warm mist rises off the standing water.',
+  tropical: 'Field note: warm rain arrives and leaves without warning.',
+  arid: 'Field note: heat shimmers and sand grains tick against stone.',
+  volcanic: 'Field note: ash drifts down like grey snow and embers wink in the cracks.',
+  cavern: 'Field note: every drip echoes twice before it fades.',
+  mist: 'Field note: the fog thickens until sound seems to come from everywhere.',
+});
+
+export const CLIMATE_CODEX_RULE =
+  'Walk through a climate in any season to record it in the Climate codex; each climate keeps its own seasonal checklist and contributes to your regional climate survey.';
+
+export const CLIMATE_FEED = Object.freeze({
+  first(climateName, seasonName, note) {
+    const tail = note ? ` ${note}` : '';
+    return `Climate recorded: ${climateName} (${seasonName}).${tail}`;
+  },
+  season(climateName, seasonName) {
+    return `Climate codex: ${climateName} in ${seasonName}.`;
+  },
+  survey(regionName) {
+    return `Climate survey complete in ${regionName}!`;
+  },
+});
+
+const CLIMATE_INDEX = Object.freeze(Object.fromEntries(CLIMATES.map((c, i) => [c.id, i])));
+const SEASON_INDEX_LO = Object.freeze(Object.fromEntries(SEASON.names.map((n, i) => [n.toLowerCase(), i])));
+const CLIMATE_MASK_ALL = (1 << CLIMATES.length) - 1;
+const SEASON_MASK_ALL = (1 << SEASON.names.length) - 1;
+const isPlain = v => !!v && typeof v === 'object' && !Array.isArray(v);
+const validRegionIdx = r => Number.isInteger(r) && r >= 0 && r < REGIONS.length;
+
+/** Season index 0..3 for a season name (case-insensitive) or integer, or -1 when invalid. Pure. */
+export function seasonIndex(season) {
+  if (typeof season === 'number' && Number.isInteger(season) && season >= 0 && season < SEASON.names.length) return season;
+  if (typeof season === 'string') {
+    const k = season.trim().toLowerCase();
+    return Object.hasOwn(SEASON_INDEX_LO, k) ? SEASON_INDEX_LO[k] : -1;
+  }
+  return -1;
+}
+
+/**
+ * Sanitize a saved climate codex ledger into own climate season masks and own integer region climate masks.
+ * Malformed values, unknown ids, prototype keys and zero masks are dropped; returned objects keep Object.prototype.
+ */
+export function climateCodexDefaults(saved) {
+  const out = { climates: {}, regions: {} };
+  if (!isPlain(saved)) return out;
+  if (Object.hasOwn(saved, 'climates') && isPlain(saved.climates)) {
+    const cm = saved.climates;
+    for (const c of CLIMATES) {
+      if (!Object.hasOwn(cm, c.id)) continue;
+      const v = cm[c.id];
+      const m = typeof v === 'number' && Number.isFinite(v) ? Math.trunc(v) & SEASON_MASK_ALL : 0;
+      if (m) out.climates[c.id] = m;
+    }
+  }
+  if (Object.hasOwn(saved, 'regions') && isPlain(saved.regions)) {
+    const rg = saved.regions;
+    for (const key of Object.keys(rg)) {
+      if (!/^(0|[1-9]\d*)$/.test(key)) continue;
+      const r = Number(key);
+      if (!validRegionIdx(r)) continue;
+      const v = rg[key];
+      const m = typeof v === 'number' && Number.isFinite(v) ? Math.trunc(v) & CLIMATE_MASK_ALL : 0;
+      if (m) out.regions[r] = m;
+    }
+  }
+  return out;
+}
+
+/**
+ * Record observing a climate in a season (and optionally a region) into the codex ledger.
+ * Mutates only sanitized masks when something new is recorded; invalid input fails closed without mutation.
+ */
+export function climateCodexSee(state, climateId, season, region = null) {
+  const denied = { added: false, first: false, seasonNew: false, regionNew: false, climate: null, season: -1, seasonName: null, region: -1 };
+  if (!isPlain(state) || typeof climateId !== 'string' || !Object.hasOwn(CLIMATE_BY_ID, climateId)) return denied;
+  const si = seasonIndex(season);
+  if (si < 0) return denied;
+  const ci = CLIMATE_INDEX[climateId],
+    bit = 1 << si,
+    cbit = 1 << ci,
+    r = validRegionIdx(region) ? region : -1;
+  const cur = Object.hasOwn(state, 'climates') && isPlain(state.climates) ? state.climates : null;
+  const curR = Object.hasOwn(state, 'regions') && isPlain(state.regions) ? state.regions : null;
+  const oldMask = cur && Object.hasOwn(cur, climateId) && typeof cur[climateId] === 'number' && Number.isFinite(cur[climateId]) ? Math.trunc(cur[climateId]) & SEASON_MASK_ALL : 0;
+  const oldReg = r >= 0 && curR && Object.hasOwn(curR, r) && typeof curR[r] === 'number' && Number.isFinite(curR[r]) ? Math.trunc(curR[r]) & CLIMATE_MASK_ALL : 0;
+  const first = oldMask === 0,
+    seasonNew = !(oldMask & bit),
+    regionNew = r >= 0 && !(oldReg & cbit);
+  if (seasonNew || regionNew) {
+    if (!cur) state.climates = {};
+    if (seasonNew) state.climates[climateId] = oldMask | bit;
+    if (regionNew) {
+      if (!curR) state.regions = {};
+      state.regions[r] = oldReg | cbit;
+    }
+  }
+  return { added: seasonNew || regionNew, first, seasonNew, regionNew, climate: climateId, season: si, seasonName: SEASON.names[si], region: r };
+}
+
+/** Regional climate survey definition: the distinct climates in a region's biome mix (null for invalid regions). */
+export function climateSurveyFor(region) {
+  if (!validRegionIdx(region)) return null;
+  const climates = regionClimates(REGIONS[region].mix).map(c => Object.freeze({ id: c.id, n: c.n }));
+  return Object.freeze({ region, name: REGIONS[region].n, climates: Object.freeze(climates) });
+}
+
+/** Read-only climate survey progress for a region from a codex ledger (null for invalid regions). */
+export function climateSurveyProgress(state, region) {
+  const row = climateSurveyFor(region);
+  if (!row) return null;
+  const regs = isPlain(state) && Object.hasOwn(state, 'regions') && isPlain(state.regions) ? state.regions : {};
+  const raw = Object.hasOwn(regs, region) && typeof regs[region] === 'number' && Number.isFinite(regs[region]) ? Math.trunc(regs[region]) & CLIMATE_MASK_ALL : 0;
+  const steps = row.climates.map(c => Object.freeze({ id: c.id, n: c.n, seen: !!(raw & (1 << CLIMATE_INDEX[c.id])) }));
+  const have = steps.filter(s => s.seen).length;
+  return { region, name: row.name, steps: Object.freeze(steps), have, need: steps.length, complete: have >= steps.length };
+}
+
+/** Number of regions whose every survey climate has been recorded in the codex ledger. */
+export function climateRegionsSurveyed(state) {
+  let n = 0;
+  for (let r = 0; r < REGIONS.length; r++) {
+    const sv = climateSurveyProgress(state, r);
+    if (sv && sv.complete) n++;
+  }
+  return n;
+}
+
+// Global climate story step targets (observe climates, one climate across seasons, finish one regional survey).
+export const CLIMATE_STORY_GOALS = Object.freeze({ observe: 3, seasons: 2, surveys: 1 });
+
+/** Read-only climate story and codex progress from a codex ledger: rows, counts and three ordered story steps. */
+export function climateStoryProgress(state) {
+  const clean = climateCodexDefaults(state);
+  const rows = CLIMATES.map(c => {
+    const mask = clean.climates[c.id] || 0;
+    const seasons = SEASON.names.map((_, i) => !!(mask & (1 << i)));
+    return Object.freeze({ id: c.id, n: c.n, seasons: Object.freeze(seasons), count: seasons.filter(Boolean).length, note: CLIMATE_STORY[c.id] || '' });
+  });
+  const climates = rows.filter(r => r.count > 0).length;
+  const seasonEntries = rows.reduce((a, r) => a + r.count, 0);
+  const maxSeasons = rows.reduce((a, r) => Math.max(a, r.count), 0);
+  const surveys = climateRegionsSurveyed(clean);
+  const steps = [
+    {
+      k: 'observe',
+      have: Math.min(climates, CLIMATE_STORY_GOALS.observe),
+      need: CLIMATE_STORY_GOALS.observe,
+      done: climates >= CLIMATE_STORY_GOALS.observe,
+      text: `Observe ${CLIMATE_STORY_GOALS.observe} different climates`,
+    },
+    {
+      k: 'season',
+      have: Math.min(maxSeasons, CLIMATE_STORY_GOALS.seasons),
+      need: CLIMATE_STORY_GOALS.seasons,
+      done: maxSeasons >= CLIMATE_STORY_GOALS.seasons,
+      text: `Observe one climate in ${CLIMATE_STORY_GOALS.seasons} seasons`,
+    },
+    { k: 'survey', have: Math.min(surveys, CLIMATE_STORY_GOALS.surveys), need: CLIMATE_STORY_GOALS.surveys, done: surveys >= CLIMATE_STORY_GOALS.surveys, text: 'Complete a regional climate survey' },
+  ].map(s => Object.freeze(s));
+  const done = steps.filter(s => s.done).length;
+  return {
+    rows: Object.freeze(rows),
+    climates,
+    seasonEntries,
+    maxSeasons,
+    surveys,
+    steps: Object.freeze(steps),
+    done,
+    total: steps.length,
+    complete: done >= steps.length,
+    max: Object.freeze({ climates: CLIMATES.length, seasons: CLIMATES.length * SEASON.names.length }),
+  };
+}
