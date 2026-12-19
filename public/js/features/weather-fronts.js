@@ -211,6 +211,7 @@ export default {
 
   keys: {
     Period(state, ev) {
+      if (!state || typeof state.send !== 'function') return false;
       state.send({ f: ID, act: 'forecast' });
       return true;
     },
