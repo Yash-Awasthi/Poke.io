@@ -121,7 +121,10 @@ export function WorldCoop(Base) {
     }
 
     /** Create the active expedition record and spawn its first wave. Draws 8 RNG per spawned foe. */
-    openExpedition(p, site, { theme, charter = null } = {}) {
+    /** @param {any} [opts] */
+    openExpedition(p, site, opts = {}) {
+      const theme = opts.theme;
+      const charter = opts.charter || null;
       const th = theme || expeditionTheme(site, this.seed);
       const refLvl = Number.isFinite(p.lvl) ? Math.max(5, Math.floor(p.lvl)) : 5;
       const waves = COOP_ROOMS.length;
