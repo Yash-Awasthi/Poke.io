@@ -823,7 +823,7 @@ export function WorldCombat(Base) {
               )
             ];
         const prevN = a.chain && a.chain.id === q.id && this.time - a.chain.t < 1.5 ? a.chain.n : 0;
-        const cap = o.cap || hitCap(prevN, crit ? 1 : 0, this.staleN > 0);
+        const cap = o.cap || Math.max(0.35, hitCap(prevN, crit ? 1 : 0, this.staleN > 0));
         // Partner shots use the partner's own types for STAB and ignore the owner's Protean/Adaptability.
         const stabTypes = o.stabTypes || a.types,
           stab = stabTypes.includes(type) || (!o.stabTypes && a.A.protean) ? (!o.stabTypes && a.A.adaptability ? 2 : 1.5) : 1;
