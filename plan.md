@@ -837,181 +837,353 @@ Adapt mechanics, data structures and techniques in pokeio's own code; never past
 - [ ] Wave 10 live-QA red: client feature panels never run in normal play (`public/js/features/registry.js` `loadReady` false when module loads after window load; zero `#hud [id^=feat-]` panels after 8 s). Card `.loop/cards/0-11a-fix-feature-panel-boot.md`.
 - [ ] Wave 10 live-QA red: forcing panel mount shows 85 roots / 81 visible fixed at 0,0 covering `#me`, `#tools`, `#lb`, `#mini`, `#moves`, `#questBox`; client panel roots must default hidden and show only when active/opened. Card `.loop/cards/0-11b-fix-feature-panel-layout.md`.
 
-## Reference-repo adoption graph (2026-12-20; 58 ideas from docs/reference-repos/CONSOLIDATED.md)
+## Reference-repo adoption graph (final, 2026-12-20)
 
-Source list: `docs/reference-repos/CONSOLIDATED.md` (table ids #1-#63; #39 and #55 merged into other rows = 58
-unique items). Per-repo notes: `docs/reference-repos/<repo>.md`. Clean-room rule: ideas only, never copy
-code/art/data from Arena-2D (no licence), Tuxemon (GPL-3.0), pokerogue (AGPL-3.0); no PokeAPI/ripped assets.
+Source list: `docs/reference-repos/CONSOLIDATED.md` (63 numbered rows; row #39 is fold-only into #10/#31, so
+62 actionable items; composites expand to lettered sub-items: 55a/b, 57a-c, 58a-f, 59a-d, 60a-c, 61a-d, 62a-d,
+63a-g). Per-repo notes: `docs/reference-repos/<repo>.md`. Eight independent reviews and their dispositions are
+in `docs/reference-repos/plan-review/` (`CONSOLIDATED.md` summarises every fix applied here).
 
-### How to run the graph
+### Clean-room boundary (RULES section 12 + per-repo licence notes)
 
-- Waves use `.loop/RULES.md` cards (10 leads max, 2 leaves/lead, 2 rounds x 2 cards per pack; cards in one round
-  never share a file; new files only unless a lane explicitly owns an existing file).
-- A lane = one owner for its listed files during that phase. Lanes in one phase run in parallel only when their
-  work is done; dependencies are per idea/lane, so a lane may start as soon as its `Depends` are merged even if
-  other lanes in the previous phase are still running.
-- Every card adds `test/<id>.test.mjs`; never edit existing hash-pinned suites (`determinism`, `replay`,
-  `playtest`, `invariants`, `room`, `server`, `fuzz`) in a parallel lane; run them in the stage gate.
-- Generated `shared/features/index.js` and `public/js/features/index.js` are never hand-edited; run
-  `node tools/gen-features.mjs` in the merge/integration step.
-- Hot files (RULES section 7: `shared/sim.js`, `shared/world/core.js`, `shared/world/snapshot.js`,
-  `public/js/main.js`, `public/js/render.js`, both registries) stay orchestrator-only after Phase 0; Phase 0
-  switch is one serial card/lane.
-
-### Phase 0 - Split megafiles and add seams (no feature adoption; behavior/hashes unchanged)
-
-Parallel split lanes own only NEW chunk files; a final serial switch lane imports them, deletes old files and
-runs the baseline tests. Line ranges from the 2026-12-20 research pass (verify exact cuts at split time):
-
-| Lane | From (current) | New chunk files (line range) |
-|---|---|---|
-| P0-w1 | `shared/world/combat.js` (1076) | `combat-duel.js` (1-279), `combat-cast.js` (280-668), `combat-math.js` (669-770), `combat-hit.js` (771-991), `combat-reward.js` (992-1076) |
-| P0-w2 | `shared/world/ai.js` (882) | `ai-util.js` (1-33), `ai-spawn.js` (34-204, 722-747), `ai-behave.js` (205-391, 474-587), `ai-boss.js` (392-473), `ai-herd.js` (588-721), `ai-leader.js` (748-882) |
-| P0-w3 | `shared/world/progression.js` (744) | `prog-create.js` (1-245), `prog-moves.js` (246-384), `prog-items.js` (385-534), `prog-grow.js` (535-744) |
-| P0-w4 | `shared/world/core.js` (572), `shared/world/snapshot.js` (284) | `core-state.js` (1-153), `core-lookup.js` (154-290), `core-players.js` (addPlayer/addBots/removePlayer ~290-307), `core-input.js` (setInput ~308-322), `core-tick.js` (tick/recycle ~323-372), `core-weather.js` (373-442), `core-sites.js` (443-572); `snap-player.js` (13-105), `snap-world.js` (106-141), `snap-mine.js` (142-284) + shared imports helper |
-| P0-w5 | `public/js/render.js` (2673) | extract pure art to `public/js/render-world-art.js` (1913-2774) and terrain to `public/js/render-terrain.js` (951-1148) |
-| P0-t | tools/tests | `.loop`-safe tooling hardening: `tools/gen-features.mjs` atomic writes + duplicate-id error; `tools/smoke-features.mjs` fails on `featureState.off.size>0`/dup ids/total `snap.f` budget and honors `on:false`; `tools/check.mjs` parallel check; `tools/api-map.mjs` hook text refresh; add smoke to CI |
-| P0-z (serial, after P0-w1..w5) | integration | update mixin chain in `shared/sim.js`, delete old `combat/ai/progression/core/snapshot` files; switch `render.js` to imports; client seam in `public/js/features/registry.js` + `main.js` + `render.js`: expose frame `fx` via feature `onEvent(ev)`, `state.seed/life/runMode`, `state.underWorld` (draw before entities); regen indexes. Gate: `npm test` 859/859, `smoke 84 ok`, snapshot/playtest digests unchanged |
-
-`public/js/main.js` is not split up front (top-level closure on src/snap/me/profile/life makes extraction risky);
-phase 0 seam edit covers feature needs. Optional later extraction if a hot-file edit queue forms: imports 1-75,
-bootstrap 131-208, loop/clientState 675-802, onFx/say/feed 896-1208, hud/party/journey/map 1586-2629,
-settings/keydown 2739-2927 (own lane P3-D only).
-
-### Phase 0b - Split existing feature modules (parallel; new chunk files only, switched in P0-z)
-
-The existing 86 shared / 101 client feature modules include extension points shared by 2+ ideas and many >300-line
-single-owner blockers. Split them in Phase 0 too, before feature lanes start, so parallel lanes edit disjoint
-sibling modules. Rules: one registered feature `id` stays in its existing parent file (thin composition shell);
-pure chunks live in `shared/features/parts/<feature>/` (flat `gen-features.mjs` scans only top-level `isFile`
-entries, so `parts/` is ignored) or `public/js/features/parts/`; parent re-exports moved pure functions and calls
-chunk hooks so `snap.f` ids/shapes and hash-pinned digests stay byte-identical. New/refactored feature files
-<=250 lines. `tools/gen-features.mjs`/`smoke-features.mjs`/`api-map.mjs` skip `parts/` + `_*.js`/`*.part.js`.
-
-| Lane | Existing shared feature(s) | New parts (subdirectory) | Ideas | Split owners in Phase 2 |
-|---|---|---|---|---|
-| P0-s1 | `arena-grammar.js` (257), `arena-league.js` (449) | arena-grammar: dash / trial / core; arena-league: bracket / lobby / snapshot | 1,9,13,18,49,54,56 | P2-A #1, P2-F #9, P2-C #13, P3-B #18/#54 |
-| P0-s2 | `emerald-controls.js` (361), `slot-cast.js` (388) | emerald: dodge / aim / shared; slot-cast: gate / apply / snapshot | 2,6,10,14,26,39,49,55,56 | P2-E #2, P2-B #10/#14/#39/#49/#55, P1-F5 #6/#26, P3-C #56 |
-| P0-s3 | `move-depth.js` (393), `move-tags.js` (329) | move-depth: status-score / install / snapshot; move-tags: tutor / row / snapshot | 3,20,24,46,60 | P2-A #3, P1-F6 #20, P1-F3 #24, P2-C #46, P2-E #60 |
-| P0-s4 | `damage-preview.js` (382), `battle-props.js` (147), `clause-duel.js` (364), `fight-rhythm.js` (153) | preview: intel / hooks; battle: math / check; clause: model / guard / snapshot; rhythm: cap (re-export hitCap) / streak | 4,5,9,14,15,16,17,22,26,55,61 | P2-A #4/#15, P3-A #5, P2-E #16/#17, P1-F3 #22, P1-F5 #26, P2-F #9, P2-B #14/#55 |
-| P0-s5 | `threat-marker.js` (342), `ability-link.js` (281), `lure-module.js` (379), `auto-swap.js` (347) | threat: read / scan; link: rules / hooks; lure: pool / runtime; swap: pick / panel / snapshot | 6,12,13,16,20,31,38,46,49,58,62 | P2-C #12/#13/#31/#38/#46/#62, P2-E #16/#58, P2-B #49, P1-F5 #6, P1-F6 #20 |
-| P0-s6 | `type-font.js` (375), `daily-modifiers.js` (426), `run-nodes.js` (427), `team-audit.js` (440), `social-chronicle.js` (379), `radar-sonar.js` (384), `biome-native.js` (302), `weather-fronts.js` (255), `sustain-aura.js` (213), `terrain-react.js` (191), `juice-pack.js` (126), `learnset-audit.js` (232) | font geom/hooks; daily plan/runtime; run path/state/hooks; audit cover/hooks; chronicle wrap/hooks; radar scan/hooks; native lookup/hooks; fronts path/hooks; sustain events/ticks; terrain patches/pips; juice hitstop/knock/magnet; data-audit/learnset-feature | 3,8,9,11,12,16,18,21,22,25,28,30,32,33,34,35,38,42,43,47,48,54,60 | P2-F #8/#9/#42, P2-D #11/#32/#34/#35, P2-C #12/#38, P2-E #16/#43/#47/#60, P3-B #18/#28/#54, P1-F6 #21, P1-F3 #22, P1-F4 #25/#30, P2-H #33, P2-A #3 |
-| P0-s7 | client modules: `emerald-controls.js` (381), `slot-cast.js` (384), `move-tags.js` (326), `move-depth.js` (238), `damage-preview.js` (393), `threat-marker.js` (313), `arena-grammar.js` (402), `arena-league.js` (397), `run-nodes.js` (419), `auto-swap.js` (423), `fight-rhythm.js` (153), `juice-pack.js` (190) + `juice-burst.js` (387), `trait-field.js` (378), `boss-bounty.js` (369), `daily-draft.js` (387), `daily-modifiers.js` (378), `trade-offers.js` (387), `start-records.js` (387), `wanderer-codex.js` (359), `lure-module.js` (382), `geyser-field.js` (364), `safe-area-pass.js` (481), `onboarding-overlay.js` (410), `context-hints.js` (306), `keymap-help.js` (373), `keyboard-nav.js` (399), `touch-targets.js` (383), `discovery-keep.js` (626), `sound-options.js`/`sound-mix.js`/`sound-cut.js` | extract HUD strip vs panel vs state/DOM per module into `public/js/features/parts/<feature>/` (e.g. emerald-steady-hud / controls-panel; move-pips for recovery/heat; hit-explain/odds-card siblings; threat aim-telegraph; run-nodes-panel; discovery-keep store/view; keymap-data for hud-keycaps; safe-area rotate-hint; audio panels) | 2,3,4,5,8,9,10,11,12,14,15,16,17,18,31,33,34,39,40,42,44,47,49,52,53,54,55,56,57,58,59,60,61,62 | Same Phase 2/3 lanes; client files never shared in a round. `zz-panel-dock.js` (405) is a seam, do not split; `aim-lookahead.js` (353) camera-only, not edited by aim-template; keep `clause-duel.js` untouched as sibling for #9 |
-
-67 of 84 shared modules exceed 300 lines; only the overlapping files above are split up front. Untouched >300-line
-modules (`team-audit`, `route-graph`, `seasonal-bounty`, `collection-gallery`, `camp-blueprints`, `sky-omens`,
-`relic-offer`, `activity-exchange`, `region-badges`, `club-emblems`, `geyser-field`, `tourney-board`, etc.) stay
-single-owner and are split only if a later lane needs them.
-
-### Phase 1 - Platform foundations (after P0-z; lanes own their files, run in parallel)
-
-| Lane | Ideas | New files / owned existing files | Depends | Gate |
-|---|---|---|---|---|
-| P1-F1 | #19 priority event bus with relay/veto | new `shared/event-bus.js`; owns `core-tick.js`, `combat-hit.js`, `combat-cast.js`, `combat-reward.js` dispatch seams | P0-z | determinism/replay/playtest digests unchanged; bus default no-op |
-| P1-F2 | #23 forked RNG streams, #27 named roll ledger, #29 seed-fixed scenario corpus | owns `shared/rng.js`, `core-state.js`; new `tools/` + `test/helpers` corpus | P0-z | det/replay/playtest/fuzz green; ledger state serializable |
-| P1-F3 | #22 ruleset profiles, #24 data overlays | `shared/rulesets.js`, `shared/data-overlay.js`; owns `rules.js`, `sim.js` constructor seam | P0-z | existing rules tests + determinism unchanged; default profile = current |
-| P1-F4 | #25 typed data schema, #30 data contract lint | `shared/data-schema.js`, `tools/data-contract.mjs`; owns `tools/check.mjs` | P0-z | data-audit + lint green |
-| P1-F5 | #26 input epochs + typed per-side errors, #6 legal action oracle (server gate) | owns `core-input.js`, `server/room.mjs`, `public/js/net.js`; new `shared/features/action-oracle.js` + client | P0-z | room/server/fuzz/predict/lag tests green |
-| P1-F6 | #20 ability/item hook model, #21 condition registry | new `shared/ability-hooks.js`, `shared/conditions.js`, `shared/features/trait-forge.js`; owns `combat-hit.js`/`combat-math.js` hook calls (after F1) | P1-F1 | abilities/items/tests green; default identity hooks no-op |
-
-### Phase 2 - First adoption lanes (can start when own P1 deps merged; disjoint file ownership)
-
-| Lane | Ideas | Owned files (exclusive in P2) | P1 deps |
+| Repo | Licence | Allowed | Forbidden |
 |---|---|---|---|
-| P2-A combat-hit/math | #1 arena soft-wire, #3 move traits+effect bundle, #4 why-this-hit trace, #7 kill-share ledger, #15 comeback/positioning mods, #20/#21 integrations if not done, #41 item snatch | `combat-hit.js`, `combat-math.js`, `rules.js` (read/ARENA flag), new `shared/move-traits.js` + feature modules | F1,F2,F3,F6 |
-| P2-B combat-cast/reward | #10 move action profiles, #14 recast chain, #39 move timings (fold), #49 move tempo, #55 momentum/delayed casts, #52 boss segments | `combat-cast.js`, `combat-reward.js`; new feature modules (+ client pips in P2-E) | F1,F2,F3 |
-| P2-C AI | #12 active-partner field traits, #13 four-tier Ace AI, #31 aim/reaction model (+ threat-marker), #38 rarity tiers, #46 wanderer doctrines, #51 persistent wanderer stables, #62 counter-swap, #58 ace-sightcones | `ai-behave.js`, `ai-spawn.js`, `ai-boss.js`, `ai-leader.js`, `shared/aiProfiles.js`, `rules.js` BOT_TIERS | F1,F2,F3 |
-| P2-D movement/props | #11 breakable arena props, #32 active-time status clock, #34 ground surfaces, #35 zone widgets, #44 field-move permits, #50 stride ailments | `movement.js`, `core-lookup.js`; new feature modules (prefer hooks from F1/F6) | F1,F2,F6 |
-| P2-E new modules + client | #2 aim-template, #16 matchup sheet, #17 bout summary, #18 tower boons shared+client, #40 boss momentum, #43 coat markings, #47 trainer rapport, #48 contract DAG, #53 respawn card, #58 scene-scripts/training-vigour/dialogue-reader/idle-cadence, #59 arena-radio/trail-recipes, #60 provenance-codes/loadout-code, #62 drill-range/status-primer/device-keycaps (+ client UI cards for #4,#5,#8,#9,#10,#14,#35,#36,#37,#42,#49,#50,#52,#54,#57,#60) | new `shared/features/<id>.js` + `public/js/features/<id>.js` only (no existing files; panel via dock; state.send) | F5 for oracle/UI, F1 for event consumers |
-| P2-F progression/systems | #8 reward draft, #9 arena vows, #36 egg gacha, #37 coin purse, #42 daily contract overlay, #45 evolution rites, #57 ranch hand-off/evo defer/passport | `prog-grow.js`, `prog-items.js`, `prog-create.js`, `shared/eggs.js`, `shared/daily.js`, `server/room.mjs` meta (after F5) | F1,F2,F3,F5 |
-| P2-G tools/QA | #61 observe-sinks/duration-odds/drift gate/report ledger | `tools/`, new test fixtures only | F4 |
-| P2-H runtime | #33 hitstop on impact/prop breaks | `core-tick.js` (owned after F1), new `impact-stop` feature + client | F1 |
+| Arena-2D | none stated | Behaviour/threshold ideas rewritten in pokeio code | Any source, French strings, stat tables, asset URLs, sprites |
+| Tuxemon | GPL-3.0 | Behaviour ideas only, original reimplementation | Any code translation, data row, string table, creature name, art/audio |
+| pokerogue | AGPL-3.0 | Behaviour/system ideas only | Any code, constants, tables, names, art/audio/assets |
+| pokemon-showdown | MIT (code) | Clean-room schema/pattern ideas; original code | Data rows, learnsets, names, protocol strings, fixtures, PokeAPI data |
+| pkmn-engine | MIT | Technique/spec ideas; original code | Zig source, generated manifests/fixtures, protocol names |
+| PokemonGameEngine | MIT (code only) | System/UI ideas; original code | C# code, bundled third-party libs/tilesets/art/data |
+| pokemon-emerald-arena | MIT (code) | Retrofit/control ideas; original code | ROM/decomp, PMD/CC assets, sprites/cries, BPS patching |
 
-### Phase 3 - Dependent/composite features (start per-item when deps merged)
+Do not add new PokeAPI rows/assets or reference-repo PokeAPI URLs; pokeio's existing git-ignored `data/game.json`
+stays as is. Every card states its clean-room note and "Docs/evidence to hand to orchestrator" text.
 
-| Lane | Ideas | Depends on |
+### Counts and measured inputs (corrected 2026-12-20)
+
+- Feature modules: 84 shared (`shared/features/*.js`, excluding `index.js`/`registry.js`) and 102 client
+  (`public/js/features/*.js`, excluding `index.js`/`registry.js`); 92 test files; baseline `npm test`
+  859 pass / 0 fail (concurrency 2), smoke 84 modules, typecheck clean.
+- Current megafiles (line counts): `shared/world/combat.js` 1080, `ai.js` 885, `progression.js` 747,
+  `core.js` 573, `snapshot.js` 285, `public/js/render.js` 2774 (one `export class Renderer` lines 139-1912),
+  `public/js/main.js` 2927.
+- `.loop/api.md` is 2208 lines / 87 KB (not ~300); R0 slims/sections it to `.loop/api/<domain>.md` or ~300 lines.
+- `.loop/cards/INDEX.md` has 219 rows and `.loop/pause` exists: R0 reconciles stale Loop fix rows and resumes.
+
+### Execution contract (frozen before any lane starts)
+
+1. **Lanes, not phase barriers:** a lane may start as soon as its `Depends` lanes/parts are merged (see tables);
+   lane = one owner of every existing file it lists for that phase. Feature cards are new-files-only; existing-file
+   edits happen in the lane's serial seam card (one per lane per wave). Hot files (RULES section 7: `shared/sim.js`,
+   `shared/world/core.js`, `shared/world/snapshot.js`, `public/js/main.js`, `public/js/render.js`, both
+   `features/registry.js`) are edited only in the orchestrator-only Phase 0 switch lanes Z1-Z3 and declared
+   orchestrator integration cards; no feature lane edits them.
+2. **Card naming:** card files use lane-scoped ids; worktrees `C:\_GH\_wt\<lane>-<n>`, branches
+   `req/<lane>-<slug>` (avoids `req-19` idea/lane collisions). Cards are passed by absolute orchestrator path;
+   `api.md` is copied into each worktree or exposed at a tracked path (P0-t `api-map --out`).
+3. **Tests:** each card owns one new test `test/<lane>-<card>-<slug>.test.mjs` (never `test/<id>.test.mjs`).
+   Leaves write only owned files and run `node --check`; leads run prettier on changed owned files, the new card
+   test, `node tools/gen-features.mjs`, `node tools/smoke-features.mjs`, `node tools/check.mjs`, and
+   `npm run typecheck` when `shared/**` changed. Existing/global suites are orchestrator-only at lane/phase gates.
+4. **Global suites (orchestrator-only, never edited by lanes):** hash/digest: `determinism`, `replay`, `playtest`
+   (also reads `plan.md`/design docs), `duel`, `early-depth`, `body-size-world`, `mapgen`, `typed-forms`,
+   `typed-moves`, `visual-check`; source/text-pinned: `assist`, `bases-s2`, `climate`, `climate-s2`, `coop`,
+   `eggs`, `hosted`, `questline`, `social`, `story-s2`, `theme-static`, `sprite-style`, `static`,
+   `body-size-render`, `a11y`, `sound-a11y`, `load`, `types`, `runtime`, `fuzz`, `room`, `server`,
+   `clubs`, `achievements`, `hud-headless`, `fx`, `playloop`, `sound-settings`, `terrain`, `format:check`.
+   Every card declares `Expected digest delta: none | <suites old->new>`; only the orchestrator re-baselines
+   pinned/source tests in integration commits (old/new digest table keyed to card id). Phase 0 split switches and
+   Phase 1 default-no-op seams require exact equality to the R0 baseline; feature additions after Phase 1 declare
+   their new `snap.f` keys/digest deltas.
+5. **Smoke states:** `declared-off` (`on:false`, allowed only with an approved waiver line), `runtime-off`
+   (`world.featureState.off.size > 0`, hard fail), duplicate/missing id/non-array/zero index (hard fail).
+   Budget: per-feature fragment <= 2 KB and total `snap.f` <= 16 KB (numeric cap, revisit only with baseline).
+   Smoke prints machine-checkable fields: modules count, declared-off, runtime-off, duplicates, max fragment,
+   total fragment bytes. A client smoke tool covers all 102 client modules with null/empty state and hook throws.
+6. **Client boot/module budget:** each client wave records module count, menu-graph bytes, and serialized headless
+   boot (`a11y.browser` H1/H2 alone, `hud-headless` alone) with page ready < 10 s (20 s timeout margin). No new
+   `#tools` buttons; panels follow direct-`#hud` `feat-<id>` root contract with `data-feat-overlay="1"` opt-out
+   for overlays (dock is not edited by feature lanes).
+7. **Parts convention:** splits move code into `shared/features/parts/<feature>/` and
+   `public/js/features/parts/<feature>/`. Parent top-level file keeps the one registered `id`, default export and
+   every existing named export (re-export moved names), composes parts, and is the only file importing its parts;
+   parts never import the parent; client parts keep `/shared/...` absolute imports. Preserve snapshot shapes,
+   caps, sorts, ties, `undefined` returns, init wrappers once per world, and `gen-features` index order (no new
+   top-level feature files except genuinely new ideas). A shared helper `tools/feature-files.mjs` excludes
+   `parts/`, `_*.js`, `*.part.js` in `gen-features`, `smoke-features`, `api-map`; `check`/`typecheck`/`loc-rate`
+   include parts (documented). New/refactored parts aim <=250 lines.
+8. **Contract-first freeze (P0.5):** after P0-z, `.loop/api/<domain>.md` freezes: shared feature hooks; client
+   hooks `onSnapshot(state,f)`, `onEvent(state,ev)`, `drawUnderWorld(ctx,cam,state)`, `drawWorld`, `drawHud`,
+   `keys`, `panel`, optional entity tint; `state` fields `{id,snap,f,me,now,seed,life,runMode,inGame,spectating,
+   audio,presentationQueue,settings,send}`; generic world seams `world.opts`, `dataPatch`, `emitEvent`,
+   `featurePass`, `featureHoldEvo`, `features`; event catalogue with payload/order/relay-veto (dmg, ko, duelEnd,
+   spawn, catch, trade, bondGain, status, levelUp, break, heal, duelStart, siteFound); RNG stream handles. No
+   Phase 1/2 card adds a new hot-file hook without amending the contract and naming an owner.
+
+### R0 - Setup (orchestrator + test-helper pack; no feature work)
+
+- **Ops-0:** delete `.loop/pause`; record baseline `.loop/notes/baseline.md`: test pass/fail counts, smoke 84,
+  check/typecheck/format exit codes, determinism/replay/playtest digest values, snapshot fragment count/bytes,
+  client module count/menu-graph bytes/boot times, pinned-suite list. Add `tools/baseline.mjs` capture/compare.
+- **Ops-1:** verify every Phase 0 split cut against current method boundaries; write `.loop/notes/p0-cuts.md`
+  (per chunk: start/end symbol, mixin factory name, imports/constants, concatenation order). Split cards generate
+  slices from this map and assert the union covers every source line exactly once with parity check.
+- **Ops-2:** slim/section `.loop/api.md` (domain files, ~300-line index) and add the P0.5 contract text; update
+  `tools/api-map.mjs` hooks/parts/`--out`; copy api map into worktrees before dispatch.
+- **Ops-3:** reconcile `.loop/cards/INDEX.md` Loop fix rows against merged cards (0-11a/b merged); update
+  `docs/REPO_SYNTHESIS.md` skeleton (R8) and plan-loop status.
+- **Ops-4:** amend `.loop/RULES.md` for post-split hot-file list, card-test permission, lane worktree naming,
+  parts convention, smoke declared-off rule and lane-scoped card paths; add a plan-lint script
+  `tools/check-plan.mjs` (item->lane->files unique, dependencies ordered, no same-phase file collision).
+- **R0b helper pack (1 lead + carders):** `test/helpers/` fixture/full-data loader, `bootWorld`, fake
+  player/event, JSON digest, snapshot budgets; new-test policy note; carders produce W1 (Phase 0) cards.
+
+### Phase 0 - Splits, seams and tooling (parallel; orchestrator switch lanes Z1-Z4)
+
+| Lane / stage | Work | Depends | Gate |
+|---|---|---|---|
+| P0-t (first) | `tools/feature-files.mjs`; `gen-features.mjs` skip parts/`_*.js`/`*.part.js`, atomic write, reject flat helpers, duplicate/missing-id report; `smoke-features.mjs` registry-filtered (on:false/dups/bad ids), runtime-off fail, JSON budget fields, client smoke tool `smoke-client-features.mjs`, `check.mjs` parallel parity, `api-map.mjs` skip/derive hook text/`--out`, `loc-rate.mjs` merge-window/per-file-net/JSON + refactor exemption, baseline tool; npm scripts `smoke`/`api-map`/`loc-rate`/`features`; CI add gen-features + smoke steps preserving runtime-pinned strings; `test/tooling-features.test.mjs` | — (must merge before any P0-s parent switch or P0-z) | tooling tests + old counts parity |
+| P0-w1 | split `combat.js` (1080) into self-contained mixin factories: `combat-util.js` (TRAIT_LIST/HEAL_ONE/HEAL_ALL/hitCap import), `combat-duel.js` (1-279), `combat-cast.js` (280-668), `combat-math.js` (669-770), `combat-hit.js` (771-991), `combat-reward.js` (992-1080) | — | range partition + parse + parity |
+| P0-w2 | split `ai.js` (885): `ai-util.js` (1-33, exports traitOf/noticeMul/WILD_TELLS/BOT_FOE_RANGE/BOSS_AGGRO_RANGE), `ai-spawn.js` (34-204 + 722-747), `ai-behave.js` (205-391 + 474-587 with method-boundary comment fixes), `ai-boss.js` (392-473), `ai-herd.js` (588-721), `ai-leader.js` (748-885) | — | same |
+| P0-w3 | split `progression.js` (747): `prog-create.js` (1-245), `prog-moves.js` (246-384 + LEARNSET_SRC/TUTOR_SRC/ownTypePool 10-43), `prog-items.js` (385-534), `prog-grow.js` (535-747 + learned()) | — | same |
+| P0-w4 | split `core.js` (573): `core-state.js` (1-153, only innermost Base default), `core-lookup.js` (154-290), `core-players.js` (291-308), `core-input.js` (309-323), `core-tick.js` (324-372), `core-weather.js` (373-442), `core-sites.js` (443-573); split `snapshot.js` (285): `snap-world.js` = `snapshot()` 13-141, `snap-mine.js` = `mine(p)` 142-284 + closers/imports | — | same |
+| P0-w5 | render split (corrected): `public/js/render-world-art.js` = top-level functions 1914-2774 + moved constants (`ENV_ZONE_STYLE`, `SITE_*`, `ASSIST_DASH`, `TWO_PI`, imports `FX_TOKENS`, `rgbaCss`, `OUTLINE`, `rng`, `drawZoneRing`); `public/js/render-terrain.js` = Renderer terrain helper mixin/functions for methods 951-1124 (`drawChunkProps`, `drawTerrainChunks`, `drawTileInline`, `drawTerrainInline`, `drawTreeShakes`); keep `drawZone2` 1125-1153 in `render.js`; `render.js` imports helpers | Ops-1 cut map | node --check; a11y colour literal budget updated with color count check |
+| P0-w6 | split `shared/rules.js` (258) into `shared/rules-core.js` (type/damage/pow math), `shared/rules-arena.js` (`ARENA`, `arenaSoftMul`, `STALEMATE`), `shared/rules-bots.js` (`BOT_TIERS`), `shared/rules-progression.js` (progress constants); parent `rules.js` re-exports all names unchanged | — | export parity + tests |
+| P0-s* (feature splits) | corrected per-part table below; each split card owns its parent shell switch in-lane (not deferred to Z), keeps one id + re-exports + default; parent merges only after P0-t | P0-t | each parent's existing tests + smoke + baseline digest unchanged |
+| P0-s7a..s7i (client splits) | client parents + parts in ~4-module packs (corrected list below); in-lane shell switch; preserve panel/dock/keys; client smoke | P0-t | client smoke + affected browser tests (serialized) |
+| Z1 (hot, orchestrator) | switch `shared/sim.js` mixin chain to new world chunk factories, keep `World*` group names (types.test regex), duplicate-method guard; delete old world files after updating source-reading tests (assist, bases-s2, climate, climate-s2, coop, eggs, hosted, questline, social, story-s2 + grep all old path references); keep one-wave shims only if needed | P0-w1..w4, P0-w6, P0-t | full `npm test` green, typecheck, baseline digest equality, smoke 84 |
+| Z2 (hot, orchestrator) | switch `render.js` imports to `render-world-art.js` / `render-terrain.js`; update source-grep suites (theme-static, sprite-style, static, body-size-render, a11y/browser colour baseline) | P0-w5, P0-t | a11y/hud/fx/playloop alone + baseline colors |
+| Z3 (hot, client seam, after Z2) | `registry.js`: add `featureOnEvent(state,ev)`, `featureDrawUnderWorld(ctx,cam,state)`, optional `featureEntityTint(state,p)`; `main.js`: populate `clientState.{seed,life,runMode,inGame,spectating,audio,presentationQueue,settings}` per frame (assign in loop, never in the object literal; getters for reassigned life), dispatch `featureOnEvent` per `f.fx` event, feature key dispatch fix (skip editable/dialog/drawer/settings targets; object-map handler returns its result), pass context to renderer; `render.js`: single fstate per frame, underWorld call after `drawDuels` (~671) before orbs/entities, drawWorld after FX, drawHud end; `zz-panel-dock.js` opt-out `data-feat-overlay`; world opts/dataPatch seam; `state.send` paired-feature contract/dev warning; optional settings/presentation/profile seams documented for #33/#58/#59 | Z2, P0-t | browser tests serialized, key/chat/dialog guards, smoke + client smoke |
+| Z4 (orchestrator gate) | regen indexes + api-map; run full local suite (data+Chrome, concurrency 2), smoke, check, typecheck, format; compare baseline digests; write `.loop/notes/p0-gate.md` | Z1,Z2,Z3 + all P0-s | Phase 0 exit gate |
+
+#### Phase 0 corrected world split notes
+
+All world chunks are `export function World<Chunk>(Base) { return class extends Base { ... } }` with their own
+imports/rules/util names; only the innermost mixin (`core-state`) has `Base = class {}`; outer mixins omit
+constructors; compose in `sim.js`; duplicate-method guard must stay green. `snapshot()` stays one method;
+`mine(p)` is its own chunk. Every cut generated from `.loop/notes/p0-cuts.md` asserts exact line partition
+(no gaps/overlaps) and export/behavior parity before merge. `movement.js` stays single-owner P2-D (not split);
+`shared/world/trainers.js` (573) and `shared/trainers.js` (101) stay single-owner P2-C (not split);
+`shared/world/eggs.js` (308), `shared/eggs.js`, `shared/candy.js` P2-F; `shared/abilities.js`, `shared/items.js`,
+`shared/typedMoves.js` P1-F6 (read-only where noted); `shared/world/events.js`/`story.js` read-only; `shared/world/bases.js`
+read-only (P2-F if #57 needs an edge); `shared/world/util.js` frozen after P0; `server/room.mjs` serial queue
+P1-F5 then P2-F; `server.mjs` P2-F (#42 route); `public/js/net.js` P1-F5; `public/js/offline.js` P1-F5 (protocol
+parity), then read-only; `public/js/input.js` P3-C; `public/js/audio.js`/`sound.js` P3-C; `public/js/profile.js`
+P3-C; `public/js/replayview.js` P3-C; `public/index.html` only named P3-C card; `public/css/app.css` no owner
+unless a named client wave card owns it.
+
+#### Phase 0b corrected shared feature split matrix (parent switch in-lane; `parts/<feature>/... -> owner lane`)
+
+| Split pack | Existing file(s) -> parts (ranges/method boundaries) | Part owner lanes (Phase 1/2/3) |
 |---|---|---|
-| P3-A odds/analysis | #5 exact odds card | #4 (P2-A) |
-| P3-B composites | #18 tower boons, #28 combat tape, #54 ascension ladder, #57 evo-defer, #60 world-checkpoint | #8/#37 (P2-F), #19/#27 (P1), #38 (P2-C), #45 (P2-F), #23 (P1) |
-| P3-C hot client/server serial lane | #56 wind-up commitment/input buffer + `public/js/input.js`, #58 audio-handoff + `public/js/audio.js`, #59 profileMigrate + `public/js/profile.js`, #62 device-keycaps if `index.html` edit needed, #28 replayview filter | #10/#14 (P2-B), #26 (P1-F5) |
-| P3-D promising backlog | #63 runners-up (faction standing, catch charter, town stalls, park catch census, mentor move offers, contagious outbreak, stride quota) only if gaps reopen | P2 complete |
+| s1 | `arena-grammar` -> core (11-96,151-177,217-247), dash (98-117), trial (119-137,185-203); `arena-league` -> shared (12-171), bracket (173-283), lobby (284-385), snapshot (420-447), hooks parent 387-418 | arena-grammar parts: P2-A (read-only wrapper/soft); arena-league parts: P3-B (#18/#54); P2-C reads |
+| s2 | `emerald-controls` -> shared (7-138), dodge (140-152,179-199), aim (153-271), parent hooks 276-360; `slot-cast` -> validate (12-260), gate (262-344), apply (345-363), snapshot (365-373) | emerald parts: P3-C (#2 client/#56); slot-cast parts: P2-B (#10/#14/#39/#49/#55); P1-F5 reads validate |
+| s3 | `move-depth` -> state (61-65,94-105), status-score (25-59,67-93,106-222), slot-rows (223-360), install (362-391); `move-tags` -> tutor (1-119,136-204), row (120-135,205-311), snapshot (313-329) | both: P2-A (#3/#4); P2-C/P2-E1 read via parent exports |
+| s4 | `damage-preview` -> model (5-196), intel (198-328), hooks (330-382, D owner hooks); `battle-props` -> math (9-68), check (70-78); `clause-duel` -> model (5-36,38-196), guard (198-295), snapshot (296-363); `fight-rhythm` -> cap (3-23), streak (1,25-154) | damage-preview: P3-A (#5) after P2-A #4 read; battle-props: P2-A; clause-duel: P2-F (#9); fight-rhythm: P2-B (#14/#55); P2-A #15 reads trace |
+| s5 | `threat-marker` -> read (1-205), scan (206-341); `ability-link` -> rules (1-87,164-175), hooks (88-163,176-279); `lure-module` -> shared (9-103), pool (105-126), runtime (128-284 + named hooks from 287-379); `auto-swap` -> shared (5-131), pick (132-179,188-192,248-273), panel (181-239), snapshot (274-345) | threat-marker: P2-C (#31); ability-link: P2-C (#12/#20 read); lure-module: P2-C (#12/#38); auto-swap: P2-C (#49/#62; P2-B reads shared) |
+| s6 | `type-font` -> geom (1-23,27-176,210-233), hooks (25,177-209,235-373); `daily-modifiers` -> plan (6-122), state (123-210,301-344), hooks (211-300,345-425); `run-nodes` -> path (1-98), state (99-256), hooks (257-426); `team-audit` -> cover (14-98,165-300), hooks (100-163,304-439); `social-chronicle` -> shared (6-171), wrap (173-271), hooks (273-378); `radar-sonar` -> scan (26-213,277-313; geometry if >250), hooks (214-260,314-383); `biome-native` -> lookup (5-18,78-97,107-133), hooks (1-40,52-76,98-106,136-302); `weather-fronts` -> path (12-55,78-101,127-140), hooks (56-77,102-256); `sustain-aura` -> events (1-124), ticks (126-204); `terrain-react` -> effects (7-12,32-88), pips (13-29,36-46,90-181); `juice-pack` -> impact (52-73), magnet (75-119) parent rest; `learnset-audit` -> data-audit (7-130), feature (131-232) | type-font: P2-E1; daily-modifiers: P2-F; run-nodes: P2-F; team-audit: P2-E1; social-chronicle: P2-E1; radar-sonar: P2-E1; biome-native: P2-C; weather-fronts: P2-D; sustain-aura: P2-D; terrain-react: P2-D; juice-pack impact: P2-H (magnet P2-D read); learnset-audit: P1-F4 (P2-E1 #60 reads) |
+| s6b (added candidates) | split strong multi-idea modules: `wanderer-codex` (codex/roster), `team-relay` (score/hooks), `tourney-board` (board/purse), `spar-circuit` (duel/invites), `daily-draft` (offers/hooks, shared+client), `boss-bounty` (reward/table), `bond-gifts` (gift/keepsake), `discovery-keep` (store/view shared+client), `rival-pact` (pact/roster); borderline single-owner exceptions: `hunt-board` P2-E1, `font-blessing` P2-E1, `climate-survey` P3-B? keep read-only, `type-aptitude` P2-C | wanderer-codex: P2-C; team-relay: P2-B; tourney-board: P3-B; spar-circuit: P2-F; daily-draft: P2-F; boss-bounty: P2-A; bond-gifts: P2-F; discovery-keep: P3-B; rival-pact: P2-E1 |
 
-### Master item map (all consolidated ids)
+#### Phase 0b corrected client split packs (P0-s7a..s7i; each parent stays thin shell with same id/hooks/exports)
 
-| # | Item | Stage-lane | Target module / files | Depends | Effort |
+- s7a: `emerald-controls` (extract steady HUD/panel), `slot-cast` (HUD/panel), `move-tags`/`move-depth` (HUD strip/panel/state)
+  -> part owners P3-C, P2-B, P2-A.
+- s7b: `damage-preview` (preview host/hit-explain/odds hosts), `threat-marker` (telegraph), `fight-rhythm` (meter/halo),
+  `arena-grammar` -> P3-A, P2-C, P2-B, P2-A.
+- s7c: `arena-league` (HUD/panel), `run-nodes` (panel), `auto-swap` (panel), `boss-bounty` (HUD/reward panel)
+  -> P3-B, P2-F, P2-C, P2-A.
+- s7d: `juice-pack`/`juice-burst` (options/draw), `trait-field`, `aim-lookahead` (camera-only, no edit by aim-template),
+  `lure-module` -> P2-H, P2-E1, P3-C (read-only), P2-C.
+- s7e: `daily-draft`/`daily-modifiers` (strip/panel), `trade-offers` (list/prompt), `start-records` (DOM/HUD),
+  `wanderer-codex` (list/detail) -> P2-F, P2-F, P2-E1, P2-C.
+- s7f: `geyser-field` (world/panel), `terrain-react`, `sustain-aura`, `weather-fronts`, `ability-link`,
+  `biome-native` -> P2-D, P2-D, P2-D, P2-D, P2-C, P2-C.
+- s7g: `safe-area-pass` (rotate-hint), `onboarding-overlay`, `context-hints` (hints-data), `keymap-help`
+  (keymap-data), `keyboard-nav` (focus helpers), `touch-targets` (audit) -> P2-E1.
+- s7h: `discovery-keep` (store/view), `relic-mystery`/`relic-offer` (if >300 HUD/panel), `seasonal-bounty` (HUD/panel),
+  `photo-safari`, `climate-survey`, `club-emblems` -> P3-B (discovery), P2-E1/P2-F as listed per feature.
+- s7i: `sound-options`/`sound-mix`/`sound-cut` (options panels), `form-cries`, `ko-zoom-punch`, `share.js`
+  (if #60 loadout share UI needs) + omitted counterparts (`team-audit`, `type-font`, `social-chronicle`, `radar-sonar`,
+  `ko-zoom-punch`, `form-cries`) -> P3-C, P3-C, P2-E1, P3-C/P2-E1.
+Client namesakes in `public/js/features/` and `shared/features/` are distinct files and may split in parallel;
+client modules >300 lines not listed stay single-owner until a lane names them. New top-level client modules are
+allowed only for new ideas; parts live in `public/js/features/parts/<feature>/`; parent shell keeps default id/hooks
+and all named exports used by tests; client registry keys/panels preserve order and `zz-panel-dock` only gains the
+overlay opt-out in Z3.
+
+### Phase 1 - Platform foundations (starts as deps merge; serial ownership transfers explicit)
+
+| Lane | Sub-items | Owns (existing / new) | Depends | Gate |
+|---|---|---|---|---|
+| P1-F2 | #23 rng streams -> #27 roll ledger -> #29 corpus/roll-fixture (internal order) | existing `shared/rng.js`, `core-state.js`, `core-lookup.js` RNG sites, `snap-world.js` RNG state export, RNG draw-site edits in combat-cast/hit/reward/math, ai-spawn/behave, `shared/world/movement.js`, `prog-*.js`; new `shared/features/roll-ledger.js`, `roll-fixture.js`, `test/helpers` corpus tools | Z4 | det/replay/playtest/fuzz green; main stream unchanged; serializable ledger state; feature cosmetics use hash32 |
+| P1-F3 | #22 rulesets/rule-table -> #24 data overlays (module-only) | new `shared/rulesets.js`, `shared/data-overlay.js`, `shared/features/rule-table.js`, `public/js/features/clause-forge.js` optional; owns `shared/rules-arena.js`/`rules-core.js` (after P0-w6) | Z4 | default profile identical; determinism green; overlay module-only documented |
+| P1-F4 | #25 data schema -> #30 data contract + client diagnostics | new `shared/data-schema.js`, `shared/features/data-contract.js`, `public/js/features/data-contract.js`, `tools/data-contract.mjs`; owns `tools/check.mjs`, `learnset-audit` parts (#25/#30) | Z4, P1-F3 | schema/lint green; tests |
+| P1-F5 | #26 input epochs/replay q/errors -> #6 action oracle (replaces room intent gate) | existing `core-input.js`, `server/room.mjs`, `public/js/net.js`, `public/js/offline.js`, `shared/replay-player.js` q log; new `shared/features/action-oracle.js`; part owner `slot-cast/validate` read-only | Z4, P1-F3 (soft; required if oracle reads rulesets) | property test every oracle action accepted, else rejected; room/server/fuzz/predict/lag green; oracle provider API for later input ideas |
+| P1-F1 | #19 priority event bus with relay/veto + event catalogue | new `shared/event-bus.js`; owns `core-tick.js`, `combat-hit.js`, `combat-cast.js`, `combat-reward.js` dispatch seams only | Z4, P1-F2 | bus no-op default; each catalogued event fired once; determinism/replay/playtest equal baseline |
+| P1-F6 | #20 ability/item hook model -> #21 condition registry + `shared/world/conditions.js` mixin | new `shared/ability-hooks.js`, `shared/conditions.js`, `shared/world/conditions.js`, `shared/features/trait-forge.js`, `condition-registry.js`; owns combat-hit/math hook anchors after F1 (serial transfer); owns `shared/abilities.js`, `items.js` read/consumption; parts move-tags/move-depth/ability-link as needed | P1-F1 | identity hooks default no-op; conditions tests; sim/typed/battle-props/duel tests green |
+| P1-gate | orchestrator hash/source refresh | update pinned expectations only for declared #23/#26 changes; source tests for edited files; api-map refresh; baseline compare | P1-F1..F6 | declared digest table old/new; full local suite green |
+
+### Phase 2 - First adoption lanes (parallel with item-level deps; each lane owns listed files/parts)
+
+| Lane | Sub-items (internal order) | Owns (existing / new / parts) | Depends | Gate |
+|---|---|---|---|---|
+| P2-A | #1 arena-soft, #3 move-traits+move-fx, #4 hit-explain trace+client, #7 kill-share, #15 comeback-mods, #41 item-snatch (#20/#21 integration only if F6 deferred) | existing `combat-hit.js`, `combat-math.js` (one seam card per wave), read-only `rules-arena.js`; new `shared/move-traits.js`, `shared/features/{arena-soft,move-fx,hit-explain,kill-share,comeback-mods,item-snatch}.js` + client `move-fx.js`/`hit-explain.js`; parts arena-grammar core/dash, move-depth, move-tags, battle-props, boss-bounty (#7) | P1-F1,F2,F3,F6 | #4 trace API frozen for P3-A; no rules.js ownership; tests |
+| P2-B | #10 move-profiles (+#39 folded) -> #14 recast-chain -> #49 move-tempo -> #55a momentum-cast / #55b delayed-attacks; #52 boss-segments independent | existing `combat-cast.js`, `combat-reward.js` (seam cards), slot-cast parts, team-relay parts, fight-rhythm parts; new `shared/features/{move-profiles,recast-chain,move-tempo,momentum-cast,delayed-attacks,boss-segments}.js`; client pips/delayed files owned here or explicit P2-E2 cards | P1-F1,F2,F3,F5; #21 soft; P2-A read-only for #52 wrapper via bus | #39 folded no duplicate row; #31 timing contract shared with P2-C; #52 wrap/bus no combat-hit edit |
+| P2-C | #13 ace-tier -> #31 aim-model (+threat-marker parts) / #46 foe-doctrine / #62a counter-swap; #12 active-field-traits -> #38 rarity-tier; #51 trainer-stables; #58b ace-sightcones | existing `ai-behave.js`, `ai-spawn.js`, `ai-boss.js`, `ai-leader.js`, `shared/world/trainers.js`, `shared/trainers.js`, `shared/rules-bots.js`, `shared/aiProfiles.js`; new `shared/features/{active-field-traits,ace-tier,aim-model,rarity-tier,foe-doctrine,trainer-stables,counter-swap,ace-sightcones}.js`; parts threat-marker, ability-link, lure-module, auto-swap, biome-native, wanderer-codex | P1-F1,F2,F3,F6 | #13->#31/#46/#62/#58b; #12->#38; #31 no reverse dep on P2-C; tests |
+| P2-D | #11 arena-props -> #34 ground-surfaces (soft #11 fallback) ; #32 status-clock; #35 zone-widgets; #44 field-permits; #50 stride-ailments | existing `shared/world/movement.js`, `core-lookup.js` (seam cards); new `shared/features/{arena-props,status-clock,ground-surfaces,zone-widgets,field-permits,stride-ailments}.js` + clients; parts weather-fronts, terrain-react, sustain-aura, geyser-field client if needed | P1-F1,F2,F6 | Hook/bus ownership only; no edits to P2-A/B files; #32/#34/#35/#50 after #21; tests |
+| P2-F | #37 coin-purse (early no-dep); #8 reward-draft; #9 arena-vows (four enforceable clauses first; inverse/stat-flip soft dep P2-A); #36 egg-gacha; #42 daily-contract (`data/events/` JSON + parseContract, disposable room meta, server.mjs route); #45 evo-rites -> #57a ranch-handoff, #57b evo-defer (shared `featureHoldEvo` seam), #57c partner-passport | existing `prog-grow.js`, `prog-items.js`, `prog-create.js`, `prog-moves.js`, `shared/eggs.js`, `shared/world/eggs.js`, `shared/candy.js`, `shared/daily.js`, `server/room.mjs` (after F5), `server.mjs` (#42); new feature modules listed + clients; parts daily-modifiers, run-nodes, social-chronicle? (no, E1), clause-duel, daily-draft, spar-circuit, bond-gifts | P1-F1,F2,F3,F5; #9 P1-F3/F1 | #45->#57 order; single owner of #57; evolution precedence tests; #37 per-run soft coin only; daily contract validation tests |
+| P2-E1 new modules+client (standalone; no hot edits) | #16 matchup-sheet (soft #31), #17 bout-summary (#7/#19 soft), #40 boss-momentum (#19 soft), #43 coat-markings (needs Z3 entity tint), #47 trainer-rapport, #48 contract-dag (`shared/contracts.js` allowed), #53 respawn-card (soft #52, Z3 overlay opt-out), #58a scene-scripts, #58c training-vigour, #58d dialogue-reader (Z3 presentation queue), #58f idle-cadence (Z3 entity draw seam), #59a arena-radio, #59b trail-recipes, #59c world-scripts, #59d profile-migrate shared module, #60a provenance-codes, #60b loadout-code, #62b drill-range, #62c status-primer, #61a observe-sinks, #6 client `action-oracle.js`/`input-errors.js`, #2 shared `aim-template.js` only | new shared/features + public/js/features pairs; `shared/learnset-source.js`, `shared/team-code.js`, `shared/contracts.js`, `shared/scripts/`, `shared/profileMigrate.js`; parts type-font, team-audit, social-chronicle, radar-sonar, rival-pact, trade-offers? (P2-F); no hot files | P1-F1,F5; #43/#53/#58d/#58f need Z3 seams; #60b soft P1-F3 | paired shared+client; overlay opt-out; client smoke + boot budget; tests per sub-item |
+| P2-E2 client HUD/panel cards | client halves for #4, #8, #9, #10, #14, #35, #36, #37, #42, #45, #49, #50, #52, #57, #60 (exact new client modules or explicitly owned P0-s7 parts) | new `public/js/features/<id>.js` or named parts; never #5/#18/#54; no hot edits | per item: owner shared lane merged | never card before shared half merges; dock contract; client smoke |
+| P2-G1 | #61a observe-sinks only (optional early) | new `shared/features/observe-sinks.js` | P1-F4 | feature-only |
+| P2-H | #33 impact-stop (compose/replace juice-pack hitstop; no double freeze; Options toggle via Z3 settings seam) | existing `core-tick.js` (after F1 serial transfer), juice-pack impact part; new `shared/features/impact-stop.js` + client | P1-F1; P2-D soft (#11 prop break) | test no double freeze; options toggle; tests |
+
+### Phase 3 - Dependent/composite/hot-client lanes
+
+| Lane | Sub-items (deps per item) | Owns | Gate |
+|---|---|---|---|
+| P3-A | #5 odds-card (#4, soft #27) | new `shared/features/odds-card.js`, `public/js/features/odds-card.js`; damage-preview parts model/intel/hooks | deterministic odds tests; client smoke |
+| P3-B | #18 tower-boons (#8,#37); #28 combat-tape (#19,#27); #54 ascension (#38); #60c world-checkpoint (#23, soft #27, #60ab codec if shared) + optional rewind-duel (#60c) | new `shared/features/{tower-boons,combat-tape,ascension,world-checkpoint,rewind-duel}.js` + clients; `shared/world/state.js`; parts arena-league, tourney-board, discovery-keep; no #57 (P2-F owns) | #18 only here; per-item deps; round-trip state/RNG stream tests |
+| P3-C serial hot-client/server lane | #2 client aim-template + input hold/release (P2-E1 shared, #26); #56 windup/PP-at-release/landing dodge/input buffer (shared emerald dodge/aim parts + core input/room echo; #10,#26,#2,#6); #58e audio-handoff (`audio.js`/`sound.js` + state.audio; after P2-E1 scene/dialogue/idle); #59d profileMigrate wiring (`profile.js` after profile writers #37/#47/#51/#59d or schema gate); #62d device-keycaps (`index.html` only if needed; after P2-E1 #62/P2-C #13); #28 replayview filter (`replayview.js`, state.replay guard; after P3-B #28/#19/#27) | existing `public/js/input.js`, `audio.js`, `sound.js`, `profile.js`, `replayview.js`, `public/index.html` only named card; shared emerald-controls parts (dodge/aim/shared) + P0-s2 emerald parts; new client/input feature modules; refresh source-asserting tests | serial one hotspot owner; browser tests alone; profile migrate idempotence/rename-map tests; replay no-op guard |
+| P3-G | #61b duration-odds memo (#5,#27); #61c release drift gate/allowlist/check-release.mjs/docs/FEEDBACK.md/test/player-reports (#28,#27,F4); #61d player-report ledger (#4,#27); #61a if not P2-G1 | new `shared/features/duration-odds.js` + client tooltip; `tools/check-release.mjs`, release manifest/allowlist templates, `docs/FEEDBACK.md`, `test/player-reports/` | exact tool files; no broad tools ownership |
+| P3-D | #63a-g runners-up deferred | none (backlog) | all P2 lanes (A,B,C,D,E1,E2,F,G1,H) + P3-A,B,C,G merged/deferred; adopt as individual cards only if gaps reopen |
+
+### Master item map (canonical ids, subitems, stage-lane, depends, effort, class)
+
+Class: `F` feature-only new modules, `W` feature wrapper/init-wrap of world methods, `S` needs generic
+seam/bus already frozen, `E` needs existing-file edit (named owner), `T` tool/test only.
+
+| # | Canonical module(s) / files | Stage-lane | Depends | Effort | Class |
 |---|---|---|---|---|---|
-| 1 | Arena soft-wire | P2-A | `shared/features/arena-soft.js`, campaign hit mul | — | S |
-| 2 | Aim template fire-on-release | P2-E | `aim-template` shared+client | — | M |
-| 3 | Move traits + effect bundle | P2-A | `shared/move-traits.js`, `move-fx` | — | M |
-| 4 | Why-this-hit calc trace | P2-A (+P2-E client) | `hit-explain`/trace seam | — | M |
-| 5 | Exact odds card | P3-A | `odds-card` shared+client | 4 | L |
-| 6 | Legal action oracle | P1-F5 (+P2-E) | `action-oracle` shared+client, room gate | — | M |
-| 7 | Kill-share ledger | P2-A | `kill-share` | 19 optional | M |
-| 8 | Reward draft luck/tier lock | P2-F | `reward-draft` shared+client | 23 optional | L |
-| 9 | Arena vows run clauses | P2-F | `arena-vows` shared+client | 22,19 optional | M |
-| 10 | Move action profiles (windup/active/recovery) | P2-B | `move-profiles` shared+client pips | — | M |
-| 11 | Breakable arena props | P2-D | `arena-props` shared+client | 19 optional | L |
-| 12 | Active-partner field traits | P2-C | `active-field-traits` | 23 optional | S |
-| 13 | Four-tier Ace AI | P2-C | `ace-tier`, `rules.js` BOT_TIERS | — | M |
-| 14 | Recast chain | P2-B | `recast-chain` shared+client | 10 | M |
-| 15 | Comeback/positioning mods | P2-A | `comeback-mods` | 19 optional | M |
-| 16 | Pre-fight matchup sheet | P2-E | `matchup-sheet` client+shared frag | — | S |
-| 17 | Bout summary with MVP | P2-E | `bout-summary` shared+client | — | M |
-| 18 | Tower boon market | P3-B | `tower-boons` shared+client | 8,37 | L |
-| 19 | Priority event bus relay/veto | P1-F1 | `shared/event-bus.js` + core/combat seams | — | L |
-| 20 | Ability/item hook model | P1-F6 | `shared/ability-hooks.js`, `trait-forge` | 19 | L |
-| 21 | Named condition lifecycle registry | P1-F6 | `shared/conditions.js`, `condition-registry` | 19 | M |
-| 22 | Rule table with ruleset inheritance | P1-F3 | `shared/rulesets.js`, `rule-table` | — | M |
-| 23 | Forked RNG streams + serializable state | P1-F2 | `shared/rng.js`, `core-state.js` | — | S |
-| 24 | Data overlays per format/feature | P1-F3 | `shared/data-overlay.js` | 22 optional | M |
-| 25 | Typed data schema + diagnostics | P1-F4 | `shared/data-schema.js`, check tool | — | S |
-| 26 | Input epoch + typed per-side errors | P1-F5 | `core-input.js`, `server/room.mjs`, `net.js` | — | S |
-| 27 | Named roll ledger | P1-F2 | `roll-ledger` + rand seam | 23 | M |
-| 28 | Combat tape event stream | P3-B | `combat-tape` shared+client | 19,27 | L |
-| 29 | Seed-fixed scenario corpus | P1-F2 | tools/test fixtures | 23,27 | M |
-| 30 | Data contract lint + manifest | P1-F4 | `tools/data-contract.mjs` | 25 | S |
-| 31 | Level-scaled aim/reaction + locked telegraph | P2-C | `aim-model` + `threat-marker` client | 13 optional | M |
-| 32 | Active-time status clock | P2-D | `status-clock` shared+client ring | 21 | S |
-| 33 | Hitstop on impact/prop breaks | P2-H | `impact-stop` shared+client | 19 optional | S |
-| 34 | Elemental ground surfaces | P2-D | `ground-surfaces` shared+client | 21,11 optional | L |
-| 35 | Zone widgets substitute/smoke/screens/Protect | P2-D | `zone-widgets` shared+client visuals | 21 | M |
-| 36 | Egg gacha tickets with pity | P2-F | `egg-gacha` shared+client | 23 optional | M |
-| 37 | Coin purse wages/interest/shop | P2-F | `coin-purse` shared+client | — | M |
-| 38 | Tiered wild rarity + miss pity | P2-C | `rarity-tier` | 23 optional | M |
-| 39 | Telegraphed move timings | P2-B | fold into 10/31 | 10 | M |
-| 40 | Boss momentum stack boons | P2-E | `boss-momentum` shared+client | 19 optional | S |
-| 41 | Contact item snatch drain/immunity | P2-A | `item-snatch` | 19 optional | M |
-| 42 | Daily contract overlay served by room | P2-F | `daily-contract` + room meta | 23 optional | S-M |
-| 43 | Individual coat markings | P2-E | `coat-markings` client + seed | — | S |
-| 44 | Field-move permits | P2-D | `field-permits` | — | M |
-| 45 | Evolution rites | P2-F | `evo-rites` shared+client | — | M |
-| 46 | Wanderer doctrines | P2-C | `shared/aiProfiles.js`, `foe-doctrine` | 13 optional | L |
-| 47 | Trainer rapport | P2-E | `trainer-rapport` shared+client | — | S-M |
-| 48 | Branching contract graph | P2-E | `shared/contracts.js`, `contract-dag` client | — | M |
-| 49 | Move tempo repeat-slot heat | P2-B | `move-tempo` shared+client pips | 10 optional | M |
-| 50 | Stride ailments distance tick | P2-D | `stride-ailments` shared+client | 21 | M |
-| 51 | Persistent wanderer stables | P2-C | `trainer-stables` | — | M |
-| 52 | Boss health segments + break payouts | P2-B | `boss-segments` shared+client | 19 optional | M |
-| 53 | Respawn score card | P2-E | `respawn-card` client+feature | — | S |
-| 54 | Ascension ladder endless tier | P3-B | `ascension` shared+client | 38 | L |
-| 55 | Momentum ramp + delayed attacks (burrow/dive/rocks) | P2-B | `momentum-cast`, `delayed-attacks` shared+client | 10 | M |
-| 56 | Wind-up commit/PP release/landing dodge/input buffer | P3-C | `public/js/input.js` + feature/client | 10,26 | S |
-| 57 | Ranch hand-off / evo defer / partner passport | P2-F | `ranch-handoff`, `evo-defer`, `partner-passport` | 45,23 optional | M |
-| 58 | Scene scripts, ace sightcones, training vigour, dialogue reader, audio hand-off, idle cadence | P2-E/P2-C/P3-C | `scene-scripts`, `ace-sightcones`, `training-vigour`, `dialogue-reader`, `audio-handoff` (P3-C), `idle-cadence` | 45 optional | S-M |
-| 59 | Arena radio, trail recipes, profile migrations | P2-E (+P3-C profileMigrate) | `arena-radio`, `trail-recipes`, `public/js/profile.js` migrate | — | S-M |
-| 60 | Provenance codes, loadout code, world checkpoint | P2-E (+P3-B checkpoint) | `provenance-codes`, `loadout-code`, `world-checkpoint` | 23 for checkpoint | S-L |
-| 61 | Observe sinks, duration odds, drift gate, report ledger | P2-G | tools/tests/docs | 4,5,27,28 | S-M |
-| 62 | Counter-swap, drill range, status primer toasts, device keycaps | P2-C/P2-E | AI + client feature modules | 13 optional | S-L |
-| 63 | Runners-up (faction standing, catch charter, town stalls, park census, mentor offers, outbreak, stride quota) | P3-D | backlog, only if gaps reopen | P2 complete | S-L |
+| 1 | `arena-soft` (combat-hit soft mul; read rules-arena) | P2-A | soft #22 | S | E (P2-A) |
+| 2 | `aim-template` shared P2-E1; client `aim-template.js` + `input.js` P3-C | P2-E1 + P3-C | #26, #6 soft | M | S/E(P3-C) |
+| 3 | `shared/move-traits.js`, `move-fx` (+client) | P2-A | #19 soft, #21 soft | M | S/E |
+| 4 | `hit-explain` shared trace + client | P2-A + P2-E2 | #19 soft, #3 soft | M | S |
+| 5 | `odds-card` shared+client | P3-A | #4, #27 soft | L | F |
+| 6 | `shared/features/action-oracle.js` replaces room intent gate; client `action-oracle.js`/`input-errors.js` | P1-F5 + P2-E1 | #26 internal, #22 soft, #21 soft | M | E(P1-F5)+F |
+| 7 | `kill-share` (+ summary via #17) | P2-A | #19 soft | M | W/E |
+| 8 | `reward-draft` shared+client | P2-F (+E2 client) | #23 soft | L | W |
+| 9 | `arena-vows` (four clauses first; inverse soft P2-A) | P2-F (+E2 client) | #22, #19 soft | M | W/S |
+| 10 | `move-profiles` + client pips | P2-B (+E2 client) | #19 soft, #26 soft | M | W/E |
+| 11 | `arena-props` shared+client | P2-D | #19 soft | L | W/F |
+| 12 | `active-field-traits` | P2-C | #23 soft, #20/#21 soft | S | F/W |
+| 13 | `ace-tier` + `rules-bots.js` BOT_TIERS | P2-C | — | M | E(P2-C) |
+| 14 | `recast-chain` shared+client | P2-B (+E2) | #10 soft, #21 soft | M | W |
+| 15 | `comeback-mods` (+trace via #4) | P2-A | #19 soft | M | S |
+| 16 | `matchup-sheet` shared frag + client | P2-E1 | #31 soft | S | F |
+| 17 | `bout-summary` shared+client | P2-E1 | #7 soft, #19 | S | F |
+| 18 | `tower-boons` shared+client | P3-B | #8, #37 | L | F/W |
+| 19 | `shared/event-bus.js` + event catalogue | P1-F1 | — | L | E(F1) |
+| 20 | `shared/ability-hooks.js`, `trait-forge` | P1-F6 | #19 | L | E(F6) |
+| 21 | `shared/conditions.js`, `shared/world/conditions.js`, `condition-registry` | P1-F6 | #19 | M | E(F6) |
+| 22 | `shared/rulesets.js`, `rules-core/arena`, `rule-table`, optional `clause-forge` client | P1-F3 | — | M | F/E |
+| 23 | `shared/rng.js` forked streams (serialized state) | P1-F2 | — | S | E(F2) |
+| 24 | `shared/data-overlay.js` (module-only; dataPatch via Z3 opts) | P1-F3 | #22 soft | M | F/E(Z3) |
+| 25 | `shared/data-schema.js` + tool/check validation | P1-F4 | — | S | T/F |
+| 26 | input epochs + typed `{t:'err'}` + `q` replay log | P1-F5 | — | S | E(F5) |
+| 27 | `shared/features/roll-ledger.js` + labeled rand seam | P1-F2 | #23 | M | E/F |
+| 28 | `combat-tape` shared+client + replay filter P3-C | P3-B (+P3-C) | #19, #27 | L | S/F |
+| 29 | `roll-fixture` helper + seed-fixed scenario corpus | P1-F2 | #23, #27 | M | T |
+| 30 | `data-contract` shared+client + manifest handshake | P1-F4 | #25 | S | F/E |
+| 31 | `aim-model` + `threat-marker` parts/client | P2-C | #13 soft, #10/#39 soft | M | E/parts |
+| 32 | `status-clock` shared+client ring | P2-D | #21 | S | W/F |
+| 33 | `impact-stop` (compose `juice-pack` impact; no double freeze; Options) | P2-H | #19 soft, #11 soft | S | E/F |
+| 34 | `ground-surfaces` shared+client | P2-D | #21, #11 soft | L | S/F |
+| 35 | `zone-widgets` shared+client visuals | P2-D | #21 | M | S/F |
+| 36 | `egg-gacha` shared+client | P2-F (+E2) | #23 soft | M | W/F |
+| 37 | `coin-purse` (per-run soft coin wallet only) | P2-F (+E2) | — | M | W/F |
+| 38 | `rarity-tier` | P2-C | #23 soft, #12 soft | M | W/F |
+| 39 | fold-only: move-timings into #10/#31 (no separate row/card) | — | #10 | — | — |
+| 40 | `boss-momentum` shared+client | P2-E1 | #19 soft | S | F |
+| 41 | `item-snatch` | P2-A | #19 soft | M | S |
+| 42 | `daily-contract`: `shared/daily.js` parseContract + `data/events/` JSON + server route + offline UTC fallback + client | P2-F (+E2) | #23 soft, #26 soft | S-M | E(P2-F) |
+| 43 | `coat-markings` client + Z3 entity tint seam | P2-E1 | Z3 seam | S | F |
+| 44 | `field-permits` + movement pass seam | P2-D | — | M | W/E(P2-D) |
+| 45 | `evo-rites` + shared `featureHoldEvo` seam | P2-F | — | M | E(P2-F) |
+| 46 | `shared/aiProfiles.js`, `foe-doctrine` | P2-C | #13 soft | L | E(P2-C) |
+| 47 | `trainer-rapport` shared+client | P2-E1 | — | S-M | F |
+| 48 | `shared/contracts.js`, `contract-dag` shared+client | P2-E1 | — | M | F |
+| 49 | `move-tempo` shared+client pips | P2-B (+E2) | #10 soft | M | W/F |
+| 50 | `stride-ailments` shared+client | P2-D | #21 | M | S/F |
+| 51 | `trainer-stables` | P2-C | #47 soft | M | W/F |
+| 52 | `boss-segments` shared+client (bus/wrapper) | P2-B (+E2) | #19 soft | M | W/F |
+| 53 | `respawn-card` client (overlay opt-out) | P2-E1 | #52 soft | S | F |
+| 54 | `ascension` shared+client | P3-B | #38 | L | F |
+| 55a | `momentum-cast` | P2-B | #10, #11 soft | S | W |
+| 55b | `delayed-attacks` (+client markers) | P2-B (+E2) | #10, #11 soft | M | S/F |
+| 56 | windup commit/PP release/landing dodge/input buffer | P3-C | #10,#26,#2,#6 | S | E(P3-C) |
+| 57a | `ranch-handoff` | P2-F (+E2) | #45 (internal) | M | W/F |
+| 57b | `evo-defer` (pending evolution choice, precedence with #45) | P2-F (+E2) | #45 (internal) | M | E(P2-F)/F |
+| 57c | `partner-passport` | P2-F (+E2) | — | S | F |
+| 58a | `scene-scripts` | P2-E1 | #45 not required | L | F |
+| 58b | `ace-sightcones` | P2-C | #13 soft | M | S/F |
+| 58c | `training-vigour` | P2-E1 | — | S | F |
+| 58d | `dialogue-reader` (+Z3 presentation queue) | P2-E1 | Z3 seam | S | F |
+| 58e | `audio-handoff` (`audio.js`/`sound.js`, state.audio) | P3-C | P2-E1 scene/dialogue | S | E(P3-C) |
+| 58f | `idle-cadence` (+Z3 entity draw seam) | P2-E1 | Z3 seam | S | F |
+| 59a | `arena-radio` | P2-E1 | — | S-M | F |
+| 59b | `trail-recipes` | P2-E1 | — | M | F |
+| 59c | `world-scripts` (`shared/scripts/` + feature) | P2-E1 | — | L | F |
+| 59d | `shared/profileMigrate.js` + `profile.js` wiring + rename maps | P2-E1 + P3-C | #37/#47/#51 soft (or schema gate) | S | F/E(P3-C) |
+| 60a | `shared/learnset-source.js`, `provenance-codes` | P2-E1 | — | S | F |
+| 60b | `shared/team-code.js`, `loadout-code` shared+client | P2-E1 | #22 soft | S | F |
+| 60c | `shared/world/state.js`, `world-checkpoint`, optional `rewind-duel` | P3-B | #23, #27 soft, #60ab if codec | L | E(P3-B) |
+| 61a | `observe-sinks` | P2-G1 | P1-F4 soft | S | F |
+| 61b | `duration-odds` shared+client memo | P3-G | #5, #27 | S | F |
+| 61c | drift gate/allowlist/check-release/docs/FEEDBACK/test/player-reports | P3-G | #28, #27, P1-F4 | M | T |
+| 61d | player-report regression ledger | P3-G | #4, #27 | S | T |
+| 62a | `counter-swap` (auto-swap parts) | P2-C | #13 soft | M | E(parts) |
+| 62b | `drill-range` | P2-E1 | — | S | F |
+| 62c | `status-primer` toast (overlay opt-out) | P2-E1 | — | S | F |
+| 62d | `device-keycaps` (+`index.html` only if needed) | P3-C | P2-E1 #62/P2-C #13 | S | E(P3-C) |
+| 63a-g | runners-up: faction standing, catch charter, town stalls, park catch census, mentor offers, outbreak, stride quota | P3-D backlog | all P2/P3 merged/deferred | S-L | deferred |
 
-### Stage gates
+Canonical naming policy: module/file names in this table are authoritative over prose aliases in per-repo notes
+(e.g. `active-field-traits` not lead-traits, `foe-doctrine`, `respawn-card`, `dialogue-reader`, `profileMigrate`
+module / `profile-migrate` feature id, `rule-table`, `data-overlay`). `#37` introduces a per-run soft coin purse
+only, not a persistent economy; `#63` town stalls stays deferred pending a separate persistent-token decision.
 
-- P0 gate: full `npm test` (859/859, concurrency 2), `node tools/smoke-features.mjs` (84 modules), `node tools/check.mjs`,
-  `npm run typecheck`, `npm run format:check`; determinism/replay/playtest/snapshot digests unchanged.
-- P1/P2 lane gate: card-owned new test + `node --check` owned files; `node tools/smoke-features.mjs` shows 0 disabled
-  modules and per-feature fragment <=2 KB; merge `--no-ff` + smoke on master; physical batch gate after each phase:
-  `npm test`, `typecheck`, `lint:syntax`, `format:check` and existing hash-pinned tests (re-baseline only when an
-  explicit declared change, e.g. #23 stream routing or #26 snapshot ack, lands in that lane).
-- P2/P3 exit: full suite green, live browser QA (boot, HUD, panels drawer hidden default, new features triggerable),
-  `docs/reference-repos/CONSOLIDATED.md` items ticked with `verified-here:` evidence, R8 synthesis doc
-  `docs/REPO_SYNTHESIS.md` updated with measured impact; BR-13/BR-15 ticked only then.
+### Deferred / not in #1-#63 (from repo notes, explicit dispositions)
+
+- Fold into existing rows when touched: Arena-2D destructible pillar cover -> #11; emerald flood grid + electric
+  conduction -> #34; practice sandbox with unsaved team/next-opponent chord -> #62b drill-range; backup-and-migrate
+  stable key -> #59d profileMigrate; hold-to-charge -> #2/#10/#55; results-while-walking toasts -> #61c feed.
+- Parked (not planned; revisit only with owner request): Arena-2D speed-inverting warp field, HP chip-trail bar,
+  stick aim grace, ghost-wall phasing/edge wrap, PokemonGameEngine fog-duel scouting HUD, height planes/elevation
+  masks, bag new-item pip, daycare compatibility UI, triptych shader, emerald no-dead-end Struggle fallback,
+  hold-drag-release catch aim slow-mo.
+- Rejected: any direct use of reference repo source/data/assets; Showdown/Tuxemon skip lists remain skipped.
+
+### Stage gates (exact commands; environment split)
+
+**Per-card (lead before commit/push):** owned paths + unique test file listed; leaf-only `node --check` on owned
+JS; lead runs `npx prettier --write` changed owned files, `node --test test/<lane>-<card>-<slug>.test.mjs`,
+`node tools/gen-features.mjs`, `node tools/smoke-features.mjs` (output: modules = top-level count, declared-off
+reported, runtime-off 0, duplicates 0, max <= 2 KB, total <= 16 KB), `node tools/smoke-client-features.mjs` for
+client changes (or `node tools/smoke-features.mjs` extended), `node tools/check.mjs`, `npm run typecheck` if
+shared changed; `node --test test/runtime.test.mjs` for tools/server/test/new JS; `clubs`/`achievements` when a
+new `snap.f` key is registered; card declares `Expected digest delta`, clean-room note, docs/evidence handoff,
+player trigger, counted lines (300-450; literal data <=150; no stubs/commented code).
+
+**Per-lane (merge queue, one JSON/plan-lint entry per lane):** `git merge origin/master` clean; regenerate
+indexes + smoke + card tests after merge; lane `check` + prettier clean; orchestrator runs `git merge --no-ff`,
+smoke on master, logs state; browser/headless suites never run concurrently with lanes; only orchestrator runs
+them alone (`--test-concurrency=2` for full suite, browser files serialized). Intentional digest re-baseline only
+by orchestrator, old/new recorded. Clean merged worktrees/branches.
+
+**Per-phase barrier (orchestrator):** dependency barrier (lane merged green or explicitly deferred and dependents
+blocked); `git ls-files` clean for generated indexes; shared + client smoke exit 0 with counts; `check` parallel
+parity; `format:check`; `typecheck`; CI-equivalent fixture/no-Chrome run `FUZZ_MS=10000 node --test
+--test-concurrency=2` (skips expected for browser); local full run with `data/game.json` + Chrome alone; record
+pass/fail/skip counts; baseline digest compare (Phase 0 exact equality; Phase 1 default-no-op equality except
+declared #23/#26; feature phases declared deltas); global/source-test integrity; `api-map` refreshed before next
+carding wave; `loc-rate` logged with corrected merge-window/per-file net (refactor move lanes excluded); docs/
+CHANGELOG/plan ticks/`docs/REPO_SYNTHESIS.md`/CONSOLIDATED `verified-here:` every 5 merges and at phase exits;
+CI green on Node matrix with gen-features + smoke steps.
+
+**Final gate (P2/P3 exit):** every id/subitem #1-#63 has status delivered (feature id, card, commit, test) or
+explicit backlog/rejected; full local suite green with counts; CI fixture matrix green; smoke/shared+client/
+check/typecheck/format/runtime/load/types green; total `snap.f` and client boot/module ceilings recorded against
+baseline; live browser QA desktop + 360x640 (boot menu, HUD, panels hidden default then triggerable, one player
+trigger per new feature, zero page/console errors); `docs/REPO_SYNTHESIS.md` filled with measured impact;
+CONSOLIDATED rows/subitems ticked `verified-here:`; BR-13/BR-15 ticked only then; no leftover worktrees/branches
+or temp/generated artifacts; final `.loop/state.md`.

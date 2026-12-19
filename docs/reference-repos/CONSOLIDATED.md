@@ -7,7 +7,7 @@ Rules: ideas only, clean-room reimplementations in pokeio's own code. No code, d
 or other assets copied from any repo; GPL/AGPL/no-licence repos (Tuxemon, pokerogue, Arena-2D) are
 behaviour references only (RULES.md section 12). Already-delivered slices from each report are dropped.
 
-Total raw ideas: 90; deduplicated/merged below into 58 ranked items.
+Total raw ideas: 90; deduplicated into 63 numbered rows (62 actionable items; #39 is fold-only into #10/#31; composites expand to lettered sub-items in plan.md).
 
 ## P0 - adopt first (high impact, clear gaps, low-to-medium effort)
 
