@@ -208,7 +208,7 @@ function rewardFor(seed, tid, slot) {
 
 function kindFor(seed, tid, slot) {
   const h = hash32(seed, SEED_SALT, tid, slot);
-  const raw = MEDAL_KINDS[h % MEDAL_KINDS.length];
+  const raw = /** @type {"bracket" | "circuit" | "contest" | "fish" | "race"} */ (MEDAL_KINDS[h % MEDAL_KINDS.length]);
   return MEDAL_SET.has(raw) ? raw : MEDAL_KINDS[0];
 }
 

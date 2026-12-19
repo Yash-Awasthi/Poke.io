@@ -287,7 +287,7 @@ function tickSmithy(p, dt) {
   const extra = dt * SMITHY_EXTRA;
   if (!(extra > 0)) return;
   for (const [key, cap] of OWN_TIMERS) {
-    if (!(cap > 0)) continue;
+    if (!(Number(cap) > 0)) continue;
     easeTimer(p, key, extra);
   }
   for (const key of CAMP_TIMERS) easeTimer(p.camp, key, extra);
