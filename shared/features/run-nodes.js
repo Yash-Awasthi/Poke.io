@@ -324,7 +324,7 @@ function input(world, p, msg) {
       row.depth = 0;
       say(world, me, MSG.abandoned((me && me.name) || 'A trainer'), row);
     } else {
-      say(world, me, MSG.notActive(), row);
+      say(world, me, MSG.notActive('abandon'), row);
     }
     return;
   }
