@@ -4,6 +4,7 @@
 // reward first wins with EXP/orbs. Travel and telegraphs draw zero main-RNG values; only spawn (8 per
 // addPlayer) and challenge parties (place/autoUpgrade) touch the stream, like leaders.
 import { TIER_PAD, WANDER, WANDERERS, WANDER_FEED, hash32, wandererDwell, wandererRoute, wandererSlot } from '../trainers.js';
+import { climateById } from '../climates.js';
 import { HELD_NAMES, REGIONS, T, TILE, WORLD, clamp } from './util.js';
 
 const rx = (v, lo, hi) => clamp(Math.round(v), lo, hi);
@@ -61,11 +62,29 @@ export function WorldTrainers(Base) {
       const town = this.wandererNearestTown(anchor.x, anchor.y);
       return town ? this.wandererTownSpot(town) : [rx(anchor.x, TILE * 3, WORLD - TILE * 3), rx(anchor.y, TILE * 3, WORLD - TILE * 3)];
     }
-    wandererDisplaySpecies(region, type, slot) {
+    wandererDisplaySpecies(region, type, slot, climateId = null) {
       const S = this.starters;
       if (!Array.isArray(S) || !S.length) return null;
-      let pool = S.filter(b => this.typed(b, [type]) && this.inGen(b, region));
-      if (!pool.length) pool = S.filter(b => this.typed(b, [type]));
+      // BR-CLIMATE-S3: prefer the wanderer's type plus local climate types, then the old type/region ladder, then climate types.
+      const ctypes = climateById(climateId)?.types || [],
+        pools = [];
+      if (ctypes.length) {
+        pools.push(b => this.typed(b, [type]) && this.typed(b, ctypes) && this.inGen(b, region));
+        pools.push(b => this.typed(b, [type]) && this.typed(b, ctypes));
+      }
+      pools.push(
+        b => this.typed(b, [type]) && this.inGen(b, region),
+        b => this.typed(b, [type]),
+      );
+      if (ctypes.length) {
+        pools.push(b => this.typed(b, ctypes) && this.inGen(b, region));
+        pools.push(b => this.typed(b, ctypes));
+      }
+      let pool = [];
+      for (const ok of pools) {
+        pool = S.filter(ok);
+        if (pool.length) break;
+      }
       if (!pool.length) pool = S;
       return pool[hash32(this.seed, 'wsp', region | 0, slot | 0, type) % pool.length];
     }
@@ -95,7 +114,7 @@ export function WorldTrainers(Base) {
           }
         });
       }
-      const sp = this.wandererDisplaySpecies(region, entry.type, slot);
+      const sp = this.wandererDisplaySpecies(region, entry.type, slot, this.climateAt(x, y));
       if (!sp) return null;
       const npc = {
         kind: 'wanderer',
@@ -391,9 +410,32 @@ export function WorldTrainers(Base) {
         S = this.starters;
       if (!Array.isArray(S) || !S.length) return null;
       const deep = this.maxDepth ? b => this.maxDepth(b) >= stage : () => true;
-      let pool = S.filter(b => deep(b) && this.typed(b, [n.type]) && this.inGen(b, n.region));
-      if (!pool.length) pool = S.filter(b => deep(b) && this.typed(b, [n.type]));
-      if (!pool.length) pool = S.filter(b => deep(b));
+      // BR-CLIMATE-S3: party pools prefer the wanderer type plus the climate at their feet, then type, then climate.
+      const cid = this.climateAt(t.x, t.y),
+        ctypes = climateById(cid)?.types || [],
+        typeOk = b => this.typed(b, [n.type]),
+        climateOk = ctypes.length ? b => this.typed(b, ctypes) : null,
+        pools = [];
+      if (climateOk)
+        pools.push(
+          b => deep(b) && typeOk(b) && climateOk(b) && this.inGen(b, n.region),
+          b => deep(b) && typeOk(b) && climateOk(b),
+        );
+      pools.push(
+        b => deep(b) && typeOk(b) && this.inGen(b, n.region),
+        b => deep(b) && typeOk(b),
+      );
+      if (climateOk)
+        pools.push(
+          b => deep(b) && climateOk(b) && this.inGen(b, n.region),
+          b => deep(b) && climateOk(b),
+        );
+      pools.push(deep);
+      let pool = [];
+      for (const ok of pools) {
+        pool = S.filter(ok);
+        if (pool.length) break;
+      }
       if (!pool.length) pool = S;
       const base = pool[hash32(this.seed, 'wparty', n.region, n.idx, i) % pool.length];
       let sp = base;

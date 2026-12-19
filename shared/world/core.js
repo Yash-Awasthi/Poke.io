@@ -27,6 +27,7 @@ import {
   starterList,
 } from './util.js';
 import { BOT_TIERS, pickTeam } from '../rules.js';
+import { FIELD_WEATHER, fieldBoost, skyWeatherKind, weatherKind, weatherType } from '../fieldWeather.js';
 import { DISCOVER_RADIUS, SITE_TYPES, buildSites, hash32 } from '../sites.js';
 import { buildRelics } from '../story.js';
 import { climateAt as climateForTile, regionSkyPool, seasonPhase } from '../climates.js';
@@ -106,6 +107,8 @@ export function WorldCore(Base = class {}) {
       this.legends = Object.keys(data.species).filter(n => data.species[n].leg && data.pokemon[data.species[n].base]);
       this.legendSet = new Set(this.legends);
       if (mode === 'br') this.initZone();
+      // BR-6: one world-level field weather shared by every entity (null when no weather move/ability is active).
+      this.field = null;
       this.sky = REGIONS.map(() => ({ k: 'clear', t: 20 + this.rand() * 60 }));
       // BR-WORLDEVENTS: seeded rare world events (off with events:false or in Battle Royale).
       this.eventsOn = events !== false;
@@ -302,6 +305,7 @@ export function WorldCore(Base = class {}) {
     }
     tick(dt) {
       this.time += dt;
+      this.stepField(dt);
       for (const p of this.players.values()) {
         const d0 = Array.isArray(p.disc) ? p.disc.length : 0;
         const r0 = Array.isArray(p.relics) ? p.relics.length : 0;
@@ -364,6 +368,45 @@ export function WorldCore(Base = class {}) {
     }
     skyAt(x, y) {
       return this.sky[this.regionOf(x, y)].k;
+    }
+    // BR-6: field weather state. One shared field overrides the regional sky while active; no RNG is drawn.
+    fieldKind() {
+      const f = this.field;
+      return f && f.t > 0 && Object.hasOwn(FIELD_WEATHER.kinds, f.k) ? f.k : null;
+    }
+    setWeather(v, time = FIELD_WEATHER.time, by = null) {
+      const k = weatherKind(v);
+      if (!k) return null;
+      const f = { k, t: Number.isFinite(time) && time > 0 ? time : FIELD_WEATHER.time, by: by?.id ?? null };
+      this.field = f;
+      return f;
+    }
+    clearWeather() {
+      this.field = null;
+    }
+    stepField(dt) {
+      const f = this.field;
+      if (!f) return;
+      if (Number.isFinite(f.t) && (f.t -= dt) <= 0) this.field = null;
+    }
+    // Effective weather kind at a world position: active field weather wins over the region sky.
+    weatherAt(x, y) {
+      const k = this.fieldKind();
+      if (k) return k;
+      return skyWeatherKind(this.skyAt(x ?? 0, y ?? 0));
+    }
+    weatherTypeAt(p) {
+      const k = this.weatherAt(p?.x ?? 0, p?.y ?? 0);
+      return k ? weatherType(k) : null;
+    }
+    fieldMul(type) {
+      return fieldBoost(this.fieldKind(), type);
+    }
+    // Terrain weather only affects grounded entities: Flying types and levitators float above it.
+    grounded(p) {
+      if (!p) return false;
+      const types = Array.isArray(p.types) ? p.types : [];
+      return !types.includes('flying') && !p.A?.hover;
     }
     flush() {
       this.fx = [];

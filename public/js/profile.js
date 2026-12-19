@@ -5,6 +5,7 @@ import { CANDY, candyDefaults, candyLevelDefaults, candyCount, candyBonus as can
 import { researchDefaults } from '../../shared/research.js';
 import { researchStopDefaults } from '../../shared/researchStops.js';
 import { eggPouchDefaults } from '../../shared/eggs.js';
+import { climateCodexDefaults } from '../../shared/climates.js';
 // Trainer profile kept in this browser: Pokédex, unlocked starters, per-line catch mastery, shiny unlocks, lifetime stats.
 const KEY = 'pokeio-profile';
 export const STARTERS = [
@@ -62,6 +63,8 @@ export class Profile {
     this.p.stops = researchStopDefaults(this.p.stops);
     // BR-EGGS-S3: persisted egg pouch (incubator, waiting eggs, hatched count, boost stock) synced with the server.
     this.p.eggs = eggPouchDefaults(this.p.eggs);
+    // BR-CLIMATE-S3: persistent seasonal climate codex and regional climate survey masks.
+    this.p.climateCodex = climateCodexDefaults(this.p.climateCodex);
     this.dirty = false;
   }
 
