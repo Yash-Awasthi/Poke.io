@@ -176,6 +176,8 @@ On phones, drag anywhere to move and tap the move buttons. Aiming is automatic.
 - See [`docs/ACHIEVEMENTS.md`](docs/ACHIEVEMENTS.md) for the achievement list and titles.
 - **Co-op expeditions:** stand at a hidden exploration site and press `E` to start a seeded three-wave dungeon expedition; nearby humans join the crew automatically, clearing it pays EXP to every contributor (and one Rare Candy each when two or more contributed), and a 150 s timer or an empty crew ends it with no reward.
 - See [`docs/COOP.md`](docs/COOP.md) for the expedition rules.
+- **Social actions:** near another trainer press `V` to trade your first benched partner or `U` for a friendly duel (deterministic team-power score, both heal 15% and gain bond); in team mode press `Y` to start a 90-second Team Challenge, first team to 10 KOs wins EXP and bond for its members.
+- See [`docs/SOCIAL.md`](docs/SOCIAL.md) for the trading, duel and Team Challenge rules.
 - **Cries:** real Pokémon cries (`npm run fetch` downloads them) on spawn, swap, evolution and catch.
 - **Quests:** 3 rotating objectives that pay out Rare Candy, held items or bonus EXP.
 - **Area signs:** FireRed-style popups for each region, town and biome.

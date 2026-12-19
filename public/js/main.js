@@ -27,6 +27,7 @@ import { QUESTLINE, QUESTLINE_FEED, questlineClaim, questlineProgress, questline
 import { RACE } from '/shared/activities.js';
 import { BASE, BASE_DECOR, baseRadius } from '/shared/bases.js';
 import { ACHIEVEMENTS, ACHIEVEMENT_FEED, achievementEarn, achievementEquip, achievementDefaults, achievementProgress, achievementStats, achievementTitle } from '/shared/achievements.js';
+import { SOCIAL } from '/shared/social.js';
 
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => {
@@ -955,6 +956,29 @@ function relicTotal(live) {
   if (typeof live?.relicTotal === 'number' && Number.isFinite(live.relicTotal) && live.relicTotal > 0) return Math.floor(live.relicTotal);
   return 25;
 }
+// BR-SOCIAL: nearest other living human row within range and the target-based trade/duel helper.
+function nearestHuman(range) {
+  if (!me || !snap) return null;
+  const own = (snap.p || []).find(q => q.id === me.id);
+  if (!own || me.dead) return null;
+  let best = null,
+    bd = range;
+  for (const q of snap.p || []) {
+    if (!q || q.id === me.id || q.w || q.np || q.bt || q.d) continue;
+    const d = Math.hypot(q.x - own.x, q.y - own.y);
+    if (d <= bd) {
+      bd = d;
+      best = q;
+    }
+  }
+  return best;
+}
+function socialWith(op, range) {
+  if (!me || !src) return;
+  const t = nearestHuman(range);
+  if (!t) return;
+  src.social(op, t.id);
+}
 // BR-BASES: own snapshot row and the context action for KeyB (pitch a first camp, huddle at camp, or move camp).
 function ownRow() {
   return me && snap ? (snap.p || []).find(q => q.id === me.id) || null : null;
@@ -1128,7 +1152,7 @@ function hud(players, now) {
     const bond = bondValue(rawBond) !== null ? bondRead(rawBond) : null;
     setOnce(
       'st',
-      `${p.s}|${me.temp?.k}|${me.temp?.t}|${me.wx?.t}|${me.wx?.s}|${p.pt}|${me.streak}|${me.duel ? 1 : 0}|${p.dl ? 1 : 0}|${me.race ? `R:${me.race.cp}:${Math.ceil(me.race.lim - me.race.t)}` : ''}${(me.raceCd ?? 0) > 0 && !me.race ? `|rc:${Math.ceil(me.raceCd)}` : ''}|${me.ex ? `E:${me.ex.wave}:${me.ex.foes}:${Math.ceil(me.ex.lim - me.ex.t)}` : ''}|${assist ? `${assist.cls}:${assist.text}` : ''}${hot ? '|' + hot.key : ''}${env ? '|' + env.kind : ''}${tr ? '|' + tr.name : ''}${bond ? '|bd:' + bond.value + ':' + bond.key : ''}`,
+      `${p.s}|${me.temp?.k}|${me.temp?.t}|${me.wx?.t}|${me.wx?.s}|${p.pt}|${me.streak}|${me.duel ? 1 : 0}|${p.dl ? 1 : 0}|${me.race ? `R:${me.race.cp}:${Math.ceil(me.race.lim - me.race.t)}` : ''}${(me.raceCd ?? 0) > 0 && !me.race ? `|rc:${Math.ceil(me.raceCd)}` : ''}|${me.ex ? `E:${me.ex.wave}:${me.ex.foes}:${Math.ceil(me.ex.lim - me.ex.t)}` : ''}|${snap?.tc ? `TC:${snap.tc.red}:${snap.tc.blue}:${Math.ceil(snap.tc.lim - snap.tc.t)}` : ''}|${assist ? `${assist.cls}:${assist.text}` : ''}${hot ? '|' + hot.key : ''}${env ? '|' + env.kind : ''}${tr ? '|' + tr.name : ''}${bond ? '|bd:' + bond.value + ':' + bond.key : ''}`,
       () => {
         const box = $('#meStatus');
         if (!box) return;
@@ -1189,6 +1213,13 @@ function hud(players, now) {
           box.append(b, ' ');
         }
         if (me.temp) box.append(`${me.temp.k === 'mega' ? 'MEGA' : 'DMAX'} ${me.temp.t}s `);
+        if (snap?.tc) {
+          // BR-SOCIAL: Team Challenge score/timer badge, keyed into setOnce('st') above.
+          const tc = snap.tc;
+          const b = el('span', 'badge', `TEAM ${tc.red}/${tc.need} - ${tc.blue}/${tc.need} ${Math.max(0, Math.ceil(tc.lim - tc.t))}s`);
+          b.title = 'Team Challenge: first team to the KO target wins';
+          box.append(b, ' ');
+        }
         if (me.ex) {
           // BR-COOP: expedition wave/foes/timer badge, keyed into setOnce('st') above.
           const b = el('span', 'badge', `EXPEDITION ${me.ex.wave}/${me.ex.waves} ${me.ex.foes} foes ${Math.max(0, Math.ceil(me.ex.lim - me.ex.t))}s`);
@@ -1568,6 +1599,11 @@ function renderMapPanel() {
     ? `Expedition: wave ${me.ex.wave}/${me.ex.waves} - ${me.ex.foes} foes left - ${Math.max(0, Math.ceil(me.ex.lim - me.ex.t))}s`
     : 'Expedition: stand at a hidden exploration site and press E';
   panel.append(el('div', 'dim', expLine));
+  // BR-SOCIAL: Team Challenge status or social key hints.
+  const socialLine = snap?.tc
+    ? `Team Challenge: Red ${snap.tc.red}/${snap.tc.need} vs Blue ${snap.tc.blue}/${snap.tc.need} - ${Math.max(0, Math.ceil(snap.tc.lim - snap.tc.t))}s`
+    : 'Social: V trade, U friendly duel with nearest trainer, Y team challenge (team mode)';
+  panel.append(el('div', 'dim', socialLine));
   // BR-BASES: camp status line and one-place decoration shelf inside the world map panel.
   if (me) {
     const camp = el('div', 'dim');
@@ -1899,6 +1935,9 @@ addEventListener('keydown', e => {
   else if (e.code === 'KeyP') saveShot();
   else if (e.code === 'KeyT' && !e.repeat) src.race();
   else if (e.code === 'KeyE' && !e.repeat) src.coop();
+  else if (e.code === 'KeyV' && !e.repeat) socialWith('trade', SOCIAL.tradeRange);
+  else if (e.code === 'KeyU' && !e.repeat) socialWith('duel', SOCIAL.duelRange);
+  else if (e.code === 'KeyY' && !e.repeat) src.social('team');
   else if (e.code === 'KeyB' && !e.repeat) baseAuto();
   else if (e.code === 'KeyJ') {
     if ($('#journey').hidden) openJourney();

@@ -1007,6 +1007,8 @@ export function WorldCombat(Base) {
       }
       // BR-COOP: report expedition foes to the active expedition after the normal KO bookkeeping.
       if (p.expedition && typeof this.expeditionFoeDefeated === 'function') this.expeditionFoeDefeated(p, killer);
+      // BR-SOCIAL: Team Challenge KOs are credited to the killer's team.
+      if (this.tc && killer && typeof this.scoreTeamChallenge === 'function') this.scoreTeamChallenge(killer);
     }
   };
 }
