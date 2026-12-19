@@ -1,6 +1,6 @@
 // WorldAi: ai methods, mixed into World by sim.js.
 import { BOSS, BOT_FEEL, BOT_TIERS, MELEE, STALEMATE, sameTeam } from '../rules.js';
-import { TRAITS } from '../personality.js';
+import { TRAITS, TRAIT_INFO } from '../personality.js';
 import { BIOMES, BOSS_EVERY, HELD_NAMES, KIND, NEAR, REGIONS, T, TILE, WORLD, clamp, typeMul } from './util.js';
 import { climateById, climateLevelShift, climateAggroBonus, climateTreat } from '../climates.js';
 import { EGG } from '../eggs.js';
@@ -20,6 +20,15 @@ function noticeMul(trait) {
   if (trait === 'calm') return 0.75;
   return 1;
 }
+// Short field tell for a wild's trait, read by world.traitTell(p) on a kindred-spirit encounter.
+const WILD_TELLS = Object.freeze({
+  timid: 'It eyes the exits.',
+  aggressive: 'It bares its teeth at anything that moves.',
+  curious: 'It tilts its head toward every glint.',
+  protective: 'It plants itself between you and the tall grass.',
+  bold: 'It meets your gaze without flinching.',
+  calm: 'It breathes slow and even.',
+});
 
 /** @param {new (...args: any[]) => any} Base */
 export function WorldAi(Base) {
@@ -184,6 +193,14 @@ export function WorldAi(Base) {
         else if (this.rand() < 0.05) this.ambush(p, ['bug', 'flying', 'grass'], 'fell out of the tree', ...beside);
         else if (typeof this.giveEgg === 'function' && this.rand() < EGG.bumpChance) this.giveEgg(p, 'tree');
       }
+    }
+    traitTell(p) {
+      const t = p?.tr;
+      if (typeof t === 'string' && Object.prototype.hasOwnProperty.call(TRAIT_INFO, t)) {
+        const info = TRAIT_INFO[t];
+        return { id: t, n: info.n, d: info.d, quip: WILD_TELLS[t] || '' };
+      }
+      return { id: 'unknown', n: 'Unknown', d: 'No known trait.', quip: '' };
     }
     think(p, dt) {
       // BR-FUN-R3: trained bots (not NPC leaders or wilds) watch incoming shots every tick and roll sideways.
