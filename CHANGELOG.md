@@ -10,6 +10,10 @@ data manifest.
 
 ### Added
 
+- Wave 6 feature modules: club-achievements, club-flair, relic-mystery, relic-offer, site-trial, site-compass, damage-preview, threat-marker, clause-duel, team-audit, fossil-dig, fossil-revive, camp-stew, stew-boon, hunt-board, hunt-rank, radar-sonar, radar-chain, type-font, font-blessing. Fix 0-7a emerald-controls typecheck landed. Smoke 84 modules ok; two regressions carded 0-8a/b.
+
+### Added
+
 - Wave 5 feature modules: boss-bounty, hunt-bounty, social-chronicle, rival-pact. Fix 0-6a move-tags/night-scout typecheck landed; remaining emerald-controls typecheck carded 0-7a. Smoke 64 modules ok.
 
 ### Added
