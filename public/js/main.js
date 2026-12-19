@@ -33,7 +33,7 @@ import { CANDY, CANDY_FEED } from '/shared/candy.js';
 import { RESEARCH, RESEARCH_FEED, RESEARCH_RULE } from '/shared/research.js';
 import { Research } from './research.js';
 import { climateById, CLIMATES, CLIMATE_AMBIENT, seasonPhase, seasonName, climateLevelShift } from '/shared/climates.js';
-import { EGG, eggProgress } from '/shared/eggs.js';
+import { EGG, EGG_TIER_BY_ID, eggProgress } from '/shared/eggs.js';
 
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => {
@@ -1731,6 +1731,28 @@ function openJourney() {
     );
   }
   box.append(codex);
+  // BR-EGGS-S2: dedicated egg and incubator inventory panel.
+  const eggPanel = el('div', 'jRow');
+  eggPanel.append(el('b', '', `Eggs${me?.hatched ? ` - ${me.hatched} hatched` : ''}`));
+  const inc = me?.incubator;
+  if (inc) {
+    const tier = EGG_TIER_BY_ID[inc.tier] || EGG_TIER_BY_ID.common;
+    eggPanel.append(
+      el(
+        'div',
+        'dim',
+        `Incubator: ${tier.n} egg (${inc.src || 'wild'}) - ${Math.floor(eggProgress(inc) * 100)}% (${Math.round(inc.walked)}/${inc.need} px) - pool: ${(inc.pool || []).map(sp => data.species[sp]?.n || sp).join(', ')}`,
+      ),
+    );
+  } else eggPanel.append(el('div', 'dim', 'Incubator: empty - Day-Care, tree bumps, quests and raids give eggs'));
+  const waiting = Array.isArray(me?.waiting) ? me.waiting : [];
+  if (waiting.length) {
+    waiting.forEach((e, i) => {
+      const tier = EGG_TIER_BY_ID[e.tier] || EGG_TIER_BY_ID.common;
+      eggPanel.append(el('div', 'dim', `Waiting ${i + 1}: ${tier.n} egg (${e.src || 'wild'}) - pool: ${(e.pool || []).map(sp => data.species[sp]?.n || sp).join(', ')}`));
+    });
+  } else eggPanel.append(el('div', 'dim', `Waiting eggs: 0/${EGG.max}`));
+  box.append(eggPanel);
   let total = 0,
     got = 0;
   REGIONS.forEach((r, i) => {
@@ -1819,7 +1841,7 @@ function renderMapPanel() {
   if (me) {
     const inc = me.incubator;
     const eggLine = inc
-      ? `Eggs: incubating ${inc.src || 'wild'} ${Math.floor(eggProgress(inc) * 100)}% (${Math.round(inc.walked)}/${inc.need} px)${me.eggs ? ` - ${me.eggs} waiting` : ''} - hatched ${me.hatched ?? 0}`
+      ? `Eggs: incubating ${EGG_TIER_BY_ID[inc.tier]?.n || 'Common'} ${inc.src || 'wild'} egg ${Math.floor(eggProgress(inc) * 100)}% (${Math.round(inc.walked)}/${inc.need} px)${me.eggs ? ` - ${me.eggs} waiting` : ''} - hatched ${me.hatched ?? 0}`
       : `Eggs: ${me.eggs ?? 0}/${EGG.max} waiting - hatched ${me.hatched ?? 0} - stand in a Pokemon Center 20 s for Day-Care eggs`;
     panel.append(el('div', 'dim', eggLine));
   }

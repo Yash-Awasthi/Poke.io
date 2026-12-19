@@ -14,8 +14,25 @@ export const EGG_RULE = 'Stand in a Pokemon Center for 20 s (60 s cooldown), sha
 
 export const EGG_SRC = Object.freeze({ daycare: 'Day-Care', tree: 'tree', quest: 'quest', raid: 'raid' });
 
+// BR-EGGS-S2: egg rarity tiers. Source determines tier; need stays EGG.need, tier raises hatch level and display name.
+export const EGG_TIERS = Object.freeze([
+  Object.freeze({ id: 'common', n: 'Common', hatchLvl: 5, tier: 0 }),
+  Object.freeze({ id: 'uncommon', n: 'Uncommon', hatchLvl: 8, tier: 1 }),
+  Object.freeze({ id: 'rare', n: 'Rare', hatchLvl: 10, tier: 2 }),
+]);
+export const EGG_TIER_BY_SRC = Object.freeze({ daycare: 'common', tree: 'common', quest: 'rare', raid: 'uncommon', wild: 'common' });
+export const EGG_TIER_BY_ID = Object.freeze(Object.fromEntries(EGG_TIERS.map(t => [t.id, t])));
+/** Rarity tier id for an egg source; unknown sources are common. */
+export function eggTierFor(src) {
+  return typeof src === 'string' && Object.hasOwn(EGG_TIER_BY_SRC, src) ? EGG_TIER_BY_SRC[src] : 'common';
+}
+/** Tier metadata for a source (always returns a frozen EGG_TIERS row). */
+export function eggTierInfo(src) {
+  return EGG_TIER_BY_ID[eggTierFor(src)] || EGG_TIER_BY_ID.common;
+}
+
 export const EGG_FEED = Object.freeze({
-  got: src => `Received a Pokemon Egg from ${EGG_SRC[src] || 'the wild'}!`,
+  got: src => `Received a ${eggTierInfo(src).n} Pokemon Egg from ${EGG_SRC[src] || 'the wild'}!`,
   hatch: name => `Your egg hatched into ${name}!`,
   full: 'Your egg pouch is full.',
   daycare: 'A Day-Care egg is ready!',
