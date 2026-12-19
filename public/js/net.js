@@ -202,8 +202,17 @@ export class Net {
   challenge(id, badges) {
     this.send({ t: 'challenge', id, badges });
   }
-  race() {
-    this.send({ t: 'race', op: 'start' });
+  race(op = 'start') {
+    this.send({ t: 'race', op });
+  }
+  fish() {
+    this.send({ t: 'fish', op: this.meState?.fish ? 'reel' : 'start' });
+  }
+  contest() {
+    this.send({ t: 'contest', op: 'start' });
+  }
+  bracket() {
+    this.send({ t: 'bracket', op: 'start' });
   }
   base(op, k) {
     this.send({ t: 'base', op, k });

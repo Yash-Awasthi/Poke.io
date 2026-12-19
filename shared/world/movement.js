@@ -209,6 +209,8 @@ export function WorldMovement(Base) {
         if (p.dead) this.endRace(p, 'dead');
         else this.stepRace(p, dt);
       }
+      // BR-ACTIVITIES-S2: shared activity cooldown and fishing/contest/bracket timers, also before the dead return.
+      this.stepActivities(p, dt);
       if (p.dead) {
         p.deadT += dt;
         if (p.duel) this.endDuel(p, 'gone');

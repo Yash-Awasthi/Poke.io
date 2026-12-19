@@ -2,7 +2,7 @@
 // per animation step. Nothing here talks to the socket server; the file is the whole session.
 import { World } from '/shared/sim.js';
 import { prep } from '/shared/rules.js';
-import { decodeReplay } from '/shared/replay-player.js';
+import { decodeReplay, applyReplayAction } from '/shared/replay-player.js';
 import { Renderer } from '/js/render.js';
 
 const statusEl = document.querySelector('#status');
@@ -27,7 +27,7 @@ async function main() {
   const renderer = new Renderer(document.querySelector('#game'), document.querySelector('#mini'), data);
   const total = replay.log.length;
 
-  let w, byName, i, paused, ended, acc;
+  let w, byName, i, paused, ended, acc, actList, actAt, actionsDone;
   const reset = () => {
     w = new World(data, {
       seed: replay.seed,
@@ -38,14 +38,42 @@ async function main() {
       mapFeatures: replay.mapFeatures !== false,
     });
     byName = new Map();
-    for (const pl of replay.players) byName.set(pl.name, w.addPlayer(pl.name, pl.sp, pl.opts ? { opts: pl.opts } : undefined));
+    for (const pl of replay.players) {
+      const p = w.addPlayer(pl.name, pl.sp, pl.opts ? { opts: pl.opts } : undefined);
+      // Optional starting spot (BR-ACTIVITIES-S2): applied after addPlayer so the seed draw order is unchanged.
+      if (Array.isArray(pl.at) && pl.at.length === 2 && Number.isFinite(pl.at[0]) && Number.isFinite(pl.at[1])) {
+        p.x = pl.at[0];
+        p.y = pl.at[1];
+        p.hx = p.x;
+        p.hy = p.y;
+      }
+      byName.set(pl.name, p);
+    }
     if (replay.bots) w.addBots(replay.bots);
+    actList = Array.isArray(replay.actions)
+      ? replay.actions
+          .map((a, k) => ({ a, k }))
+          .sort((x, y) => x.a.t - y.a.t || x.k - y.k)
+          .map(x => x.a)
+      : [];
+    actAt = 0;
+    actionsDone = !actList.length;
     renderer.setMap(w.world);
     renderer.camInit = false;
     i = 0;
     acc = 0;
     paused = false;
     ended = !total;
+  };
+  // Recorded room actions (race/fish/contest/bracket) run before the tick of their frame index; later ones at the end.
+  const runActions = upTo => {
+    while (actAt < actList.length && (upTo === Infinity || actList[actAt].t <= upTo)) {
+      const a = actList[actAt++];
+      const p = byName.get(a.n);
+      if (!p) throw new Error(`replay action names unknown player ${a.n}`);
+      applyReplayAction(w, p, a.m);
+    }
+    if (upTo === Infinity) actionsDone = true;
   };
   reset();
 
@@ -56,7 +84,9 @@ async function main() {
   };
 
   const step = () => {
+    const frame = i;
     const f = replay.log[i++];
+    runActions(frame);
     const p = byName.get(f.n);
     if (!p) throw new Error(`replay frame names unknown player ${f.n}`);
     w.setInput(p, { ix: f.ix, iy: f.iy, aim: f.aim, use: f.use, dodge: f.dodge, throw: f.throw });
@@ -93,8 +123,10 @@ async function main() {
         acc += elapsed;
         while (!ended && acc >= replay.dt) {
           acc -= replay.dt;
-          if (i >= total) ended = true;
-          else step();
+          if (i >= total) {
+            ended = true;
+            if (!actionsDone) runActions(Infinity);
+          } else step();
         }
       }
       draw();

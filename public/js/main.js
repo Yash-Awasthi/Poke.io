@@ -24,7 +24,7 @@ import { joinLink, copyText } from './join.js';
 import { prefersReducedMotion, motionMode, nextMotion } from './feedback.js';
 import { THEME, MOTION, TYPE_UI, STATUS_UI, typeUi, statusUi, paintType, clearType } from './tokens.js';
 import { QUESTLINE, QUESTLINE_BADGES, QUESTLINE_FEED, questlineClaim, questlineHostedClear, questlineJournal, questlineProgress, questlineRecord, questlineStamp } from '/shared/questline.js';
-import { RACE } from '/shared/activities.js';
+import { RACE, CIRCUIT, FISHING, CONTEST, BRACKET, MEDALS, MEDAL_FEED, routeHint, medalDefaults, medalAdd, medalCount, medalTotal, medalPoints } from '/shared/activities.js';
 import { BASE, BASE_DECOR, baseRadius } from '/shared/bases.js';
 import {
   ACHIEVEMENTS,
@@ -362,6 +362,8 @@ function card(form, live) {
     // BR-ACHIEVEMENTS: equipped title from the profile ledger, appended only when one is selected.
     const title = profile?.p?.achievements ? achievementTitle(profile.p.achievements) : null;
     if (title) box.append(el('div', 'dim', `Title: ${title.n}`));
+    // BR-ACTIVITIES-S2: medal summary on the Info card, shown only once at least one medal is owned.
+    if (profile?.p?.medals && medalTotal(profile.p.medals) > 0) box.append(el('div', 'dim', `Medals: ${medalTotal(profile.p.medals)} (${medalPoints(profile.p.medals)} activity pts)`));
     // BR-ACHIEVEMENTS-S2: worn cosmetic flair from the achievements ledger.
     const flair = profile?.p?.achievements ? achievementCosmetic(profile.p.achievements) : null;
     if (flair) box.append(el('div', 'dim', `Flair: ${flair.n}`));
@@ -926,6 +928,15 @@ function onFx(e, players) {
   }
   // BR-EGGS-b: winning a friendly duel advances the daily duel research task.
   if (e.k === 'txt' && e.duel === 1 && e.win === 1 && e.id === me?.id) researchDone(research.on({ k: 'duel' }));
+  // BR-ACTIVITIES-S2: a world medal fx adds the medal to the lifetime profile ledger once and narrates it.
+  if (e.k === 'txt' && typeof e.medal === 'string' && mine) {
+    if (medalAdd(profile.p.medals, e.medal)) {
+      profile.dirty = true;
+      profile.save();
+      say(typeof e.s === 'string' && e.s ? e.s : MEDAL_FEED.earned(e.medal));
+      audio.play('lvl');
+    }
+  }
   if (e.sg && mine && me?.id != null) {
     // Signature casts keep their cueForEvent cue below; this own-cast block adds the impact sting and one coalesced dialog line.
     const nowMs = performance.now();
@@ -1565,7 +1576,7 @@ function hud(players, now) {
     const bond = bondValue(rawBond) !== null ? bondRead(rawBond) : null;
     setOnce(
       'st',
-      `${p.s}|${me.temp?.k}|${me.temp?.t}|${me.wx?.t}|${me.wx?.s}|${p.pt}|${me.streak}|${me.duel ? 1 : 0}|${p.dl ? 1 : 0}|${me.race ? `R:${me.race.cp}:${Math.ceil(me.race.lim - me.race.t)}` : ''}${(me.raceCd ?? 0) > 0 && !me.race ? `|rc:${Math.ceil(me.raceCd)}` : ''}|${me.ex ? `E:${me.ex.wave}:${me.ex.foes}:${Math.ceil(me.ex.lim - me.ex.t)}` : ''}${me.ex ? `|ex2:${me.ex.room}:${me.ex.boss}:${me.ex.raid ? 1 : 0}:${me.ex.dmg || 0}:${me.ex.kos || 0}` : ''}|${snap?.tc ? `TC:${snap.tc.red}:${snap.tc.blue}:${Math.ceil(snap.tc.lim - snap.tc.t)}` : ''}|${snap?.sv ? `SV:${snap.sv.have}:${snap.sv.need}:${Math.ceil(snap.sv.lim - snap.sv.t)}` : ''}|${assist ? `${assist.cls}:${assist.text}` : ''}${hot ? '|' + hot.key : ''}${env ? '|' + env.kind : ''}${tr ? '|' + tr.name : ''}${bond ? '|bd:' + bond.value + ':' + bond.key : ''}${herd ? `|hd:${herd.id}:${herd.n}:${Math.ceil(herd.t || 0)}` : ''}${me.incubator ? `|eg:${Math.floor(eggProgress(me.incubator) * 100)}:${me.eggs ?? 0}:${me.incubator.need}:${Math.round(me.incubator.walked)}` : (me.eggs ?? 0) > 0 ? `|egs:${me.eggs}` : ''}`,
+      `${p.s}|${me.temp?.k}|${me.temp?.t}|${me.wx?.t}|${me.wx?.s}|${p.pt}|${me.streak}|${me.duel ? 1 : 0}|${p.dl ? 1 : 0}|${me.race ? `R:${me.race.cp}:${Math.ceil(me.race.lim - me.race.t)}` : ''}${(me.raceCd ?? 0) > 0 && !me.race ? `|rc:${Math.ceil(me.raceCd)}` : ''}${me.fish ? `|F:${me.fish.bite ? 1 : 0}:${me.fish.pts}:${me.fish.cast}:${Math.ceil(me.fish.lim - me.fish.t)}` : ''}${me.contest ? `|C:${me.contest.round}:${me.contest.pts}:${Math.ceil(me.contest.lim - me.contest.t)}` : ''}${me.bracket ? `|B:${me.bracket.round}:${me.bracket.wins}:${Math.ceil(me.bracket.lim - me.bracket.t)}` : ''}${(me.actCd ?? 0) > 0 && !me.fish && !me.contest && !me.bracket ? `|ac:${Math.ceil(me.actCd)}` : ''}|${me.ex ? `E:${me.ex.wave}:${me.ex.foes}:${Math.ceil(me.ex.lim - me.ex.t)}` : ''}${me.ex ? `|ex2:${me.ex.room}:${me.ex.boss}:${me.ex.raid ? 1 : 0}:${me.ex.dmg || 0}:${me.ex.kos || 0}` : ''}|${snap?.tc ? `TC:${snap.tc.red}:${snap.tc.blue}:${Math.ceil(snap.tc.lim - snap.tc.t)}` : ''}|${snap?.sv ? `SV:${snap.sv.have}:${snap.sv.need}:${Math.ceil(snap.sv.lim - snap.sv.t)}` : ''}|${assist ? `${assist.cls}:${assist.text}` : ''}${hot ? '|' + hot.key : ''}${env ? '|' + env.kind : ''}${tr ? '|' + tr.name : ''}${bond ? '|bd:' + bond.value + ':' + bond.key : ''}${herd ? `|hd:${herd.id}:${herd.n}:${Math.ceil(herd.t || 0)}` : ''}${me.incubator ? `|eg:${Math.floor(eggProgress(me.incubator) * 100)}:${me.eggs ?? 0}:${me.incubator.need}:${Math.round(me.incubator.walked)}` : (me.eggs ?? 0) > 0 ? `|egs:${me.eggs}` : ''}`,
       () => {
         const box = $('#meStatus');
         if (!box) return;
@@ -1666,6 +1677,30 @@ function hud(players, now) {
         } else if (me.raceCd > 0) {
           const b = el('span', 'badge', `RACE CD ${Math.ceil(me.raceCd)}s`);
           b.title = 'Town Circuit cooldown';
+          box.append(b, ' ');
+        }
+        if (me.fish) {
+          // BR-ACTIVITIES-S2: fishing competition badge with bite prompt and timer, keyed into setOnce('st') above.
+          const left = Math.max(0, Math.ceil(me.fish.lim - me.fish.t));
+          const b = el('span', 'badge', me.fish.bite ? `FISH BITE! ${me.fish.pts}/${me.fish.rival} ${left}s` : `FISH ${me.fish.pts}/${me.fish.rival} cast ${me.fish.cast}/${me.fish.casts} ${left}s`);
+          b.title = 'Fishing competition: press L or a move when a bite appears to reel in a catch';
+          box.append(b, ' ');
+        }
+        if (me.contest) {
+          // BR-ACTIVITIES-S2: move-appeal contest progress badge.
+          const b = el('span', 'badge', `CONTEST ${me.contest.round}/${me.contest.rounds} ${me.contest.pts}/${me.contest.rival} ${Math.max(0, Math.ceil(me.contest.lim - me.contest.t))}s`);
+          b.title = 'Move-appeal contest: use moves 1-4 to perform appeals and beat the rival total';
+          box.append(b, ' ');
+        }
+        if (me.bracket) {
+          // BR-ACTIVITIES-S2: battle bracket wins and alive count badge.
+          const b = el('span', 'badge', `BRACKET ${me.bracket.wins}W ${me.bracket.alive} left ${Math.max(0, Math.ceil(me.bracket.lim - me.bracket.t))}s`);
+          b.title = 'Battle bracket: win each seeded round to take the crown';
+          box.append(b, ' ');
+        }
+        if (!me.fish && !me.contest && !me.bracket && (me.actCd ?? 0) > 0) {
+          const b = el('span', 'badge', `ACT CD ${Math.ceil(me.actCd)}s`);
+          b.title = 'Fishing, contest and bracket cooldown';
           box.append(b, ' ');
         }
         if (me.incubator) {
@@ -2014,6 +2049,27 @@ function openJourney() {
   if (earnedCosmetics.length) sc.append(el('div', 'dim', `Cosmetics unlocked: ${earnedCosmetics.map(c => c.n).join(', ')}`));
   box.append(sc);
   for (const r of achRows) box.append(el('div', 'dim', `${ledger.earned[r.id] ? '[x]' : '[ ]'} ${r.n} ${r.have}/${r.need} - ${r.desc}`));
+  for (const r of achRows) box.append(el('div', 'dim', `${r.done ? '[x]' : '[ ]'} ${r.n} ${r.have}/${r.need} - ${r.desc}`));
+  // BR-ACTIVITIES-S2: lifetime activity medals, points and the live room activity leaderboard.
+  profile.p.medals = medalDefaults(profile.p.medals);
+  const actRow = el('div', 'jRow');
+  actRow.append(el('b', '', 'Activities'), el('div', 'dim', `${medalTotal(profile.p.medals)} medals - ${medalPoints(profile.p.medals)} activity points`));
+  for (const m of MEDALS) {
+    const have = medalCount(profile.p.medals, m.id);
+    actRow.append(el('div', 'dim', `${have ? '[x]' : '[ ]'} ${m.n} x${have} - ${m.desc}`));
+  }
+  if (Array.isArray(snap?.lb) && snap.lb.length)
+    actRow.append(
+      el(
+        'div',
+        'dim',
+        `Leaderboard: ${snap.lb
+          .slice(0, 5)
+          .map((x, i) => `${i + 1}. ${x.n} ${x.p} pts (${x.m} medals)`)
+          .join(' | ')}`,
+      ),
+    );
+  box.append(actRow);
   // BR-CLUBS: club summary, goal progress and join/leave controls inside Journey.
   profile.p.clubs = clubDefaults(profile.p.clubs);
   const club = clubProgress(profile.p.clubs, profile.p);
@@ -2301,12 +2357,38 @@ function renderMapPanel() {
     panel.append(el('div', 'dim', eggLine));
   }
   // BR-ACTIVITIES: race status line above the region rows; hidden/neutral text when idle.
+  // BR-ACTIVITIES-S2: route hint (next gate town, distance and compass direction) plus circuit wording.
+  const self = ownRow();
+  const hint = me?.race && self ? routeHint(me.race, self.x, self.y) : null;
+  const hintText = hint && hint.dist !== null && hint.dir ? ` - next ${hint.town ? `${hint.town} ` : 'gate '}${hint.dist} px ${hint.dir}` : '';
   const raceLine = me?.race
-    ? `Race: gate ${me.race.cp}/${me.race.gates?.length ?? RACE.gates} - ${Math.max(0, Math.ceil(me.race.lim - me.race.t))}s left - press T`
+    ? `${me.race.circuit ? 'Grand Circuit' : 'Race'}: gate ${me.race.cp}/${me.race.gates?.length ?? RACE.gates} - ${Math.max(0, Math.ceil(me.race.lim - me.race.t))}s left${hintText} - press ${me.race.circuit ? 'Shift+T' : 'T'}`
     : (me?.raceCd ?? 0) > 0
       ? `Race cooldown: ${Math.ceil(me.raceCd)}s`
-      : 'Race: stand calm in a town and press T or START RACE';
+      : `Race: stand calm in a town and press T or START RACE (Shift+T for the ${CIRCUIT.towns}-town Grand Circuit)`;
   panel.append(el('div', 'dim', raceLine));
+  // BR-ACTIVITIES-S2: fishing, contest and bracket status or hints, then medals and the activity leaderboard.
+  const actLine = me?.fish
+    ? `Fishing: ${me.fish.pts}/${me.fish.rival} pts - cast ${me.fish.cast}/${me.fish.casts}${me.fish.bite ? ' - BITE! press L or a move' : ''} - ${Math.max(0, Math.ceil(me.fish.lim - me.fish.t))}s`
+    : me?.contest
+      ? `Contest: ${me.contest.round}/${me.contest.rounds} appeals - ${me.contest.pts}/${me.contest.rival} pts - use moves 1-4 - ${Math.max(0, Math.ceil(me.contest.lim - me.contest.t))}s`
+      : me?.bracket
+        ? `Bracket: ${me.bracket.wins} win${me.bracket.wins === 1 ? '' : 's'} - ${me.bracket.alive} left - ${Math.max(0, Math.ceil(me.bracket.lim - me.bracket.t))}s`
+        : (me?.actCd ?? 0) > 0
+          ? `Activity cooldown: ${Math.ceil(me.actCd)}s`
+          : `Activities: L fishing near water (${FISHING.casts} casts in ${FISHING.time} s), K appeal contest in town, Z bracket in town`;
+  panel.append(el('div', 'dim', actLine));
+  if (me) {
+    const ledger = profile.p.medals,
+      board = Array.isArray(snap?.lb) ? snap.lb : [];
+    const boardText = board.length
+      ? ` - Leaderboard: ${board
+          .slice(0, 3)
+          .map(x => `${x.n} ${x.p}`)
+          .join(', ')}`
+      : '';
+    panel.append(el('div', 'dim', `Medals: ${medalTotal(ledger)} (${medalPoints(ledger)} pts)${boardText}`));
+  }
   // BR-COOP: expedition status or hint under the race line.
   const expLine = me?.ex
     ? `Expedition: wave ${me.ex.wave}/${me.ex.waves} - ${me.ex.foes} foes left - ${Math.max(0, Math.ceil(me.ex.lim - me.ex.t))}s`
@@ -2672,7 +2754,10 @@ addEventListener('keydown', e => {
   else if (e.code === 'KeyI') toggleInfo();
   else if (e.code === 'KeyO') toggleMap();
   else if (e.code === 'KeyP') saveShot();
-  else if (e.code === 'KeyT' && !e.repeat) src.race();
+  else if (e.code === 'KeyT' && !e.repeat) src.race(e.shiftKey ? 'circuit' : 'start');
+  else if (e.code === 'KeyL' && !e.repeat) src.fish();
+  else if (e.code === 'KeyK' && !e.repeat) src.contest();
+  else if (e.code === 'KeyZ' && !e.repeat) src.bracket();
   else if (e.code === 'KeyE' && !e.repeat) src.coop();
   else if (e.code === 'KeyQ' && !e.repeat) src.raid();
   else if (e.code === 'KeyZ' && !e.repeat) src.invite();

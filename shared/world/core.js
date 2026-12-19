@@ -87,6 +87,10 @@ export function WorldCore(Base = class {}) {
       this.survey = null;
       this.hostCd = 0;
       this.hostSeq = 0;
+      // BR-ACTIVITIES-S2: per-world sequence counters for deterministic fishing, contest and bracket instances.
+      this.fishSeq = 0;
+      this.contestSeq = 0;
+      this.bracketSeq = 0;
       this.map = this.world;
       this.towns = this.world.towns;
       this.players = new Map();

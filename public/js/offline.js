@@ -38,8 +38,18 @@ export class Offline {
   challenge(id, badges) {
     this.w.challenge(this.me, id, badges);
   }
-  race() {
-    this.w.startRace(this.me);
+  race(op = 'start') {
+    if (op === 'circuit') this.w.startCircuit(this.me);
+    else this.w.startRace(this.me);
+  }
+  fish() {
+    this.w.fishAction(this.me, this.me?.fish ? 'reel' : 'start');
+  }
+  contest() {
+    this.w.startContest(this.me);
+  }
+  bracket() {
+    this.w.startBracket(this.me);
   }
   base(op, k) {
     if (op === 'pitch') this.w.pitchBase(this.me);
