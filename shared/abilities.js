@@ -66,7 +66,8 @@ export const ABIL = {
   'slush-rush': { wSpeed: 'ice' },
   'surge-surfer': { wSpeed: 'electric' },
   'solar-power': { solar: 1 },
-  // Rain Dish / Ice Body: movement.js heals 1% max HP per second only in matching weather (rain; snow or hail sky, or personal p.wx 'ice').
+  // Rain Dish / Ice Body: movement.js heals 1% max HP per second only while field weather (or regional sky when no
+  // field weather is active) is rain / snow. There is no personal weather aura.
   'rain-dish': { rainDish: 1 },
   'ice-body': { iceBody: 1 },
   regenerator: { regen: 0.025 },
