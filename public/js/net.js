@@ -208,6 +208,9 @@ export class Net {
   coop() {
     this.send({ t: 'coop', op: 'start' });
   }
+  social(op, id) {
+    this.send({ t: 'social', op, id });
+  }
   upgrade(i) {
     this.send({ t: 'up', i });
   }
