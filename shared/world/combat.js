@@ -979,7 +979,7 @@ export function WorldCombat(Base) {
       this.fx.push({ k: 'ko', id: p.id, x: Math.round(p.x), y: Math.round(p.y), by: killer?.id ?? 0, sp: p.sp, b: p.boss ? 1 : 0, w: p.wild ? 1 : 0 });
       const label = this.label(p);
       const next = p.wild ? -1 : p.party.findIndex(m => !m.fainted);
-      if (next < 0 && p.npc) return this.leaderDefeated(p);
+      if (next < 0 && p.npc) return p.npc.kind === 'wanderer' ? this.wandererDefeated(p) : this.leaderDefeated(p);
       if (next >= 0) {
         // A healthy teammate steps in: the fainted one goes to the bench and the trainer stays in the fight.
         this.dropExp(p, 0.3);

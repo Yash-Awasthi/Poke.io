@@ -39,9 +39,9 @@ export function WorldCore(Base = class {}) {
   return class extends Base {
     /**
      * @param {any} data the fetched game data (`data/game.json` or a fixture)
-     * @param {{seed?: number, wilds?: number, mode?: string, quiet?: boolean, teams?: boolean, tier?: string, events?: boolean}} [opts]
+     * @param {{seed?: number, wilds?: number, mode?: string, quiet?: boolean, teams?: boolean, tier?: string, events?: boolean, trainers?: boolean}} [opts]
      */
-    constructor(data, { seed = randomSeed(), wilds = WILDS, mode = 'ffa', quiet = false, teams = false, tier = 'normal', events = true } = {}) {
+    constructor(data, { seed = randomSeed(), wilds = WILDS, mode = 'ffa', quiet = false, teams = false, tier = 'normal', events = true, trainers = false } = {}) {
       super();
       this.d = prep(data);
       this.seed = seed;
@@ -93,6 +93,8 @@ export function WorldCore(Base = class {}) {
       this.eventsOn = events !== false;
       this.ev = null;
       this.evC = -1;
+      // BR-NPCTRAINERS: opt-in travelling trainers (off by default; never in Battle Royale or quiet mode).
+      this.trainersOn = trainers === true && mode !== 'br' && !quiet;
       if (mode !== 'br') this.spawnLeaders();
     }
     // Seeded helpers: the sim never touches host randomness.
@@ -282,6 +284,7 @@ export function WorldCore(Base = class {}) {
       if (this.zone) this.stepZone(dt);
       this.stepSky(dt);
       this.stepEvents(dt);
+      if (this.trainersOn) this.upkeepWanderers();
       const want = Math.min(ORBS, 1000 * Math.max(1, this.anchors().length));
       for (let i = 0; i < 40 && this.ambient < want; i++) this.spawnOrb();
       this.recycle();

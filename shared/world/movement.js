@@ -199,7 +199,10 @@ export function WorldMovement(Base) {
         else if (p.bot && p.deadT > 3 && this.mode !== 'br') this.spawnTiered(p);
         return;
       }
-      if (p.npc && this.stepLeader(p, dt)) return;
+      if (p.npc) {
+        if (p.npc.kind === 'wanderer') this.stepWanderer(p, dt);
+        else if (this.stepLeader(p, dt)) return;
+      }
       const A = p.A,
         I = this.held(p);
       for (let i = 0; i < 4; i++) p.cd[i] -= dt;
@@ -392,7 +395,7 @@ export function WorldMovement(Base) {
         for (const m of p.party) m.hp = Math.min(m.mh, m.hp + m.mh * 0.04 * dt);
       }
 
-      if (p.wild) return;
+      if (p.wild || p.npc) return;
       const rr = (p.r + 10) * (traitOf(p) === 'curious' ? 1.25 : 1);
       for (const o of [...this.orbsNear(p.x, p.y, rr)]) {
         const dx = o.x - p.x,

@@ -60,7 +60,7 @@ const QUIET = process.env.QUIET === '1';
 const TEAMS = process.env.TEAMS === '1';
 // A daily server runs the same seed and starter set for everyone who connects today (UTC).
 const DAILY = process.env.DAILY === '1';
-const world = new World(data, { mode: MODE, quiet: QUIET, teams: TEAMS, seed: DAILY ? dailySeed() : undefined });
+const world = new World(data, { mode: MODE, quiet: QUIET, teams: TEAMS, seed: DAILY ? dailySeed() : undefined, trainers: process.env.TRAINERS !== '0' });
 const room = createRoom({ world, mode: MODE, max: MAX, bots: BOTS, daily: DAILY });
 if (DAILY)
   console.log(

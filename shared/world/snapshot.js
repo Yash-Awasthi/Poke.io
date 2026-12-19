@@ -43,7 +43,11 @@ export function WorldSnapshot(Base) {
           pc: p.pc?.length || 0,
           tr: p.tr || null,
           bd: clampBond(p.bd ?? 0),
-          np: p.npc ? [p.npc.kind === 'gym' ? 1 : 2, p.npc.region, p.npc.idx, p.dormant ? 1 : 0, p.cool > 0 ? 1 : 0, p.npc.stage || 0] : undefined,
+          np: p.npc
+            ? p.npc.kind === 'wanderer'
+              ? [3, p.npc.region, p.npc.idx, p.dormant ? 1 : 0, p.cool > 0 || p.npc.mode !== 'travel' ? 1 : 0, p.npc.won ? 1 : 0]
+              : [p.npc.kind === 'gym' ? 1 : 2, p.npc.region, p.npc.idx, p.dormant ? 1 : 0, p.cool > 0 ? 1 : 0, p.npc.stage || 0]
+            : undefined,
           pf: p.party?.length ? p.party.map(m => [m.form, m.shiny ? 1 : 0, m.fainted ? 1 : 0, Array.isArray(m.hots) ? m.hots.length : 0, m.tr || null, clampBond(m.bd ?? 0)]) : undefined,
           sup: { cd: Array.isArray(p.supCds) ? p.supCds.map(v => Math.round(Math.max(0, v) * 10) / 10) : [], t: Math.round(Math.max(0, p.supT ?? 0) * 10) / 10 },
           hots: Array.isArray(p.hots) ? p.hots.map(h => ({ mv: h.mv, t: Math.round(Math.max(0, h.t) * 10) / 10, heal: Math.round(h.heal || 0) })) : [],
@@ -135,6 +139,8 @@ export function WorldSnapshot(Base) {
         streak: p.streak,
         swapCd: Math.max(0, +p.swapCd.toFixed(1)),
         place: p.place,
+        wanderWins: p.wanderWins | 0,
+        wanderStreak: p.wanderStreak | 0,
         spec,
         mode: this.mode,
         team: p.team || null,

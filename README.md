@@ -162,6 +162,8 @@ On phones, drag anywhere to move and tap the move buttons. Aiming is automatic.
 - **Regional weather:** rain, harsh sun, sandstorm, snow and fog. Each changes per region every 1-2.5 minutes, boosts matching types, and has on-screen effects.
 - **World events:** the world seed gives a 35% chance every 2 minutes (starting at 130 seconds) of one event at a time, announced in the feed 8 s ahead: at night a meteor shower scatters EXP orbs (with occasional Rare Candy and held item orbs) in one region for 40 s while Rock and Dragon moves deal 1.15x damage there; unusual weather pins an out-of-season sky in one region for 90 s (a daytime meteor slot becomes this instead), where sand slows non-Rock/Ground/Steel types to 0.9x speed and snow slows non-Ice types to 0.95x; a legendary sighting spawns one level 60 legendary raid boss in one region for 120 s. Each event ends cleanly and leaves no lasting world change.
 - See [`docs/EVENTS.md`](docs/EVENTS.md) for the world event rules.
+- **Travelling trainers:** worlds with `trainers: true` (on by default in offline play and on the LAN server unless `TRAINERS=0`) send up to four original named wanderers along seeded town routes; they battle nearby wild Pokémon through the normal combat path, telegraph a challenge two seconds before starting a battle with a scaled two-Pokémon own-type party, and pay EXP plus orbs on a first win with a smaller rematch payout. Default test/tool worlds stay trainer-free.
+- See [`docs/NPCTRAINERS.md`](docs/NPCTRAINERS.md) for the travelling trainer rules.
 - **Cries:** real Pokémon cries (`npm run fetch` downloads them) on spawn, swap, evolution and catch.
 - **Quests:** 3 rotating objectives that pay out Rare Candy, held items or bonus EXP.
 - **Area signs:** FireRed-style popups for each region, town and biome.
@@ -183,7 +185,7 @@ Alongside it: `npm run typecheck` (`tsc` with `checkJs` over `shared/`), `npm ru
 ## Code layout
 
 - `shared/sim.js` — the `World` class (state, tick loop) plus the module boundaries.
-- `shared/world/` — `util.js` (constants and helpers), then `core`, `movement`, `combat`, `ai`, `progression`, `snapshot`. Each exports a mixin class (`WorldCore`, `WorldMovement`, …) and `sim.js` extends one chain of them, so a method can be read on its own without hunting a 2,000-line file and `tsc` sees every method.
+- `shared/world/` – `util.js` (constants and helpers), then `core`, `movement`, `combat`, `ai`, `progression`, `events`, `trainers`, `snapshot`. Each exports a mixin class (`WorldCore`, `WorldMovement`, …) and `sim.js` extends one chain of them; `shared/worldevents.js`, `shared/sites.js` and `shared/trainers.js` hold the pure world-event, exploration-site and trainer tables and hashes.
 - `shared/rng.js` — the seeded PRNG; `shared/replay.js` — the replay format.
 - `server.mjs` — wiring only: data load, sprites check, the room, the tick interval, graceful stop.
 - `server/static.mjs` — the file handler (serves `public/`, `shared/`, `data/`; refuses anything else).

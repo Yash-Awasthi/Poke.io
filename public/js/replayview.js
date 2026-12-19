@@ -29,7 +29,7 @@ async function main() {
 
   let w, byName, i, paused, ended, acc;
   const reset = () => {
-    w = new World(data, { seed: replay.seed, mode: replay.mode });
+    w = new World(data, { seed: replay.seed, mode: replay.mode, trainers: replay.trainers === true, events: replay.events !== false });
     byName = new Map();
     for (const pl of replay.players) byName.set(pl.name, w.addPlayer(pl.name, pl.sp, pl.opts ? { opts: pl.opts } : undefined));
     if (replay.bots) w.addBots(replay.bots);
