@@ -4,6 +4,7 @@ import { teamScores } from '../rules.js';
 import { FIELD_WEATHER, weatherType } from '../fieldWeather.js';
 import { clampBond } from '../friendship.js';
 import { EGG_TIER_BY_ID, eggTierFor } from '../eggs.js';
+import { STORY } from '../story.js';
 
 /** @param {new (...args: any[]) => any} Base */
 export function WorldSnapshot(Base) {
@@ -203,6 +204,8 @@ export function WorldSnapshot(Base) {
         sites: Array.isArray(this.sites) ? this.sites.length : 0,
         relics: Array.isArray(p.relics) ? p.relics.slice() : [],
         relicTotal: Array.isArray(this.relics) ? this.relics.length : 0,
+        // BR-STORY-S2: per-region mystery chain steps (0..3) only once a chain has started, so idle mine stays unchanged.
+        ...(Array.isArray(p.myst) && p.myst.some(v => v > 0) ? { myst: p.myst.map(v => Math.max(0, Math.min(STORY.steps, Number.isFinite(v) ? Math.floor(v) : 0))) } : {}),
         // BR-ACTIVITIES: race state and cooldown appear in mine(p) only while active or cooling, so idle hashes stay unchanged.
         ...(p.race
           ? {

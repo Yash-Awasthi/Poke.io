@@ -16,13 +16,15 @@ function pool(data, r) {
 }
 
 // The widest region has around 450 natives, so each row carries the count plus a short sample of names.
-export function regionRows(data, { towns = [], visited = new Set(), badges = () => [], champs = () => 0, here = -1, sample = 4, questlines = null } = {}) {
+export function regionRows(data, { towns = [], visited = new Set(), badges = () => [], champs = () => 0, here = -1, sample = 4, questlines = null, relics = null } = {}) {
   let all = CACHE.get(data);
   if (!all) CACHE.set(data, (all = REGIONS.map(r => pool(data, r))));
   return REGIONS.map((r, i) => {
     const mine = towns.filter(t => t.region === i),
       list = all[i],
-      q = typeof questlines === 'function' ? questlines(i) : null;
+      q = typeof questlines === 'function' ? questlines(i) : null,
+      // BR-STORY-S2: optional per-region relic/mystery status; omitted callers keep the exact old row shape.
+      rl = typeof relics === 'function' ? relics(i) : null;
     return {
       i,
       name: r.n,
@@ -35,6 +37,7 @@ export function regionRows(data, { towns = [], visited = new Set(), badges = () 
       climates: regionClimates(r.mix).map(c => c.n),
       champs: champs(i) || 0,
       ...(q ? { q } : {}),
+      ...(rl ? { relic: rl } : {}),
       natives: { count: list.length, names: list.slice(0, sample), more: Math.max(0, list.length - sample) },
     };
   });

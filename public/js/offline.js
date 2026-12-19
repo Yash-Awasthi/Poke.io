@@ -55,6 +55,10 @@ export class Offline {
   hosted(op) {
     this.w.hostedAction(this.me, op);
   }
+  story(op, id) {
+    if (op === 'hint') this.w.relicHint(this.me, id);
+    else if (op === 'trade') this.w.relicTrade(this.me, id);
+  }
   upgrade(i) {
     this.w.upgrade(this.me, i);
   }
