@@ -102,8 +102,8 @@ function spawnRival(world, p, st) {
   if (typeof world.addPlayer !== 'function' || typeof world.nearSpot !== 'function' || !Array.isArray(world.starters)) return;
   const sp = pickRival(world, p, st.tries);
   if (sp == null) return;
-  const spot = world.nearSpot(p, TRIAL.spawnMin, TRIAL.spawnMax);
-  if (!spot) return;
+  const spot = world.nearSpot(p, p.x, p.y, TRIAL.spawnMin, TRIAL.spawnMax);
+  if (!Array.isArray(spot) || !Number.isFinite(spot[0]) || !Number.isFinite(spot[1])) return;
   const w = world.addPlayer('', sp, { wild: true, lvl: TRIAL.lvl, at: spot });
   if (!w) return;
   w.aggro = p.id;

@@ -193,9 +193,9 @@ function input(world, p, msg) {
 
   const idx = hash32(world.seed, 'lure', p.id, st.lureCount) % candidates.length;
   const sp = candidates[idx];
-  const spot = lureSpot(world, p);
+  const spot = typeof world.nearSpot === 'function' ? world.nearSpot(p, p.x, p.y, NATIVE.spawnMin, NATIVE.spawnMax) : null;
 
-  if (!spot || typeof world.addPlayer !== 'function') {
+  if (!Array.isArray(spot) || !Number.isFinite(spot[0]) || !Number.isFinite(spot[1]) || typeof world.addPlayer !== 'function') {
     return pushTxt(world, p, 'No room to lure');
   }
 
