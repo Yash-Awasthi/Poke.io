@@ -908,6 +908,7 @@ test('S2 camp flow is deterministic, draws zero RNG for non-spawn actions and su
 test('client, renderer, offline and docs wiring for camp depth', () => {
   const main = src('../public/js/main.js');
   const rend = src('../public/js/render.js');
+  const basesSrc = src('../public/js/render-world-art-bases.js');
   const off = src('../public/js/offline.js');
   const net = src('../public/js/net.js');
   const html = src('../public/index.html');
@@ -919,17 +920,17 @@ test('client, renderer, offline and docs wiring for camp depth', () => {
   assert.ok(main.includes("e.code === 'KeyK'") && main.includes("e.code === 'KeyZ'") && main.includes("e.code === 'KeyL'"));
   assert.ok(main.includes('Craft ${d.n}') || main.includes('Craft ${d.n} (${itemName})'));
   assert.ok(rend.includes('drawBaseMarker(g, b, now, z, p.campC)'));
-  assert.ok(rend.includes('function drawBaseGlyph(') && rend.includes('function drawDefenseMarker('));
+  assert.ok(basesSrc.includes('function drawBaseGlyph(') && basesSrc.includes('function drawDefenseMarker('));
   assert.ok(rend.includes('drawDefenseMarker(g, snap.def, now, z)'));
   assert.ok(rend.includes("ev.k === 'play'"));
-  const helperStart = rend.indexOf('function drawBaseGlyph(');
-  const helperEnd = rend.indexOf('// BR-BASES: camp marker under entities');
+  const helperStart = basesSrc.indexOf('function drawBaseGlyph(');
+  const helperEnd = basesSrc.indexOf('// BR-BASES: camp marker under entities');
   assert.ok(helperStart > 0 && helperEnd > helperStart);
-  assert.ok(!/#[0-9a-fA-F]{3,8}\b|rgba?\(/.test(rend.slice(helperStart, helperEnd)), 'drawBaseGlyph uses FX_TOKENS only');
-  const defStart = rend.indexOf('function drawDefenseMarker(');
-  const defEnd = rend.indexOf('\n}\n', defStart) + 3;
+  assert.ok(!/#[0-9a-fA-F]{3,8}\b|rgba?\(/.test(basesSrc.slice(helperStart, helperEnd)), 'drawBaseGlyph uses FX_TOKENS only');
+  const defStart = basesSrc.indexOf('function drawDefenseMarker(');
+  const defEnd = basesSrc.indexOf('\n}\n', defStart) + 3;
   assert.ok(defStart > 0 && defEnd > defStart);
-  assert.ok(!/#[0-9a-fA-F]{3,8}\b|rgba?\(/.test(rend.slice(defStart, defEnd)), 'drawDefenseMarker has no raw colours');
+  assert.ok(!/#[0-9a-fA-F]{3,8}\b|rgba?\(/.test(basesSrc.slice(defStart, defEnd)), 'drawDefenseMarker has no raw colours');
   for (const op of ['craft', 'store', 'take', 'deposit', 'withdraw', 'play', 'visit', 'travel', 'defend']) assert.ok(off.includes(`op === '${op}'`), `offline dispatches ${op}`);
   assert.ok(net.includes('base(op, k)') && net.includes("{ t: 'base', op, k }"));
   assert.ok(!/id="campNew"/.test(html), 'no new HTML ids required');
