@@ -180,6 +180,8 @@ On phones, drag anywhere to move and tap the move buttons. Aiming is automatic.
 - See [`docs/SOCIAL.md`](docs/SOCIAL.md) for the trading, duel and Team Challenge rules.
 - **Hosted events:** any living trainer can press `H` to host a four-entrant arena tournament among nearby trainers and bots (champion gains 6x level-chunk EXP and 3 bond, runner-up 1 bond), or press `N` at a hidden exploration site to start a 60-second Shared Survey Rally where nearby humans join and 2 new site or relic finds clear it for finder EXP and bond.
 - See [`docs/HOSTED.md`](docs/HOSTED.md) for the hosted tournament and survey rules.
+- **Clubs:** join one of four clubs in the Journey panel (Trailblazers, Collectors' Circle, Iron League or Horizon Club); each has three collective goals drawn from your profile totals, and finishing a goal pays one Rare Candy once while alive. Switch clubs freely and keep every claimed goal.
+- See [`docs/CLUBS.md`](docs/CLUBS.md) for the club goals and rules.
 - **Cries:** real Pokémon cries (`npm run fetch` downloads them) on spawn, swap, evolution and catch.
 - **Quests:** 3 rotating objectives that pay out Rare Candy, held items or bonus EXP.
 - **Area signs:** FireRed-style popups for each region, town and biome.

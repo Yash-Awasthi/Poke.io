@@ -1,5 +1,6 @@
 import { questlineDefaults } from '../../shared/questline.js';
 import { achievementDefaults } from '../../shared/achievements.js';
+import { clubDefaults } from '../../shared/clubs.js';
 // Trainer profile kept in this browser: Pokédex, unlocked starters, per-line catch mastery, shiny unlocks, lifetime stats.
 const KEY = 'pokeio-profile';
 export const STARTERS = [
@@ -47,6 +48,8 @@ export class Profile {
     this.p.questlines = questlineDefaults(this.p.questlines);
     // BR-ACHIEVEMENTS: unlocked milestones and the selected title; legacy or malformed values collapse cleanly.
     this.p.achievements = achievementDefaults(this.p.achievements);
+    // BR-CLUBS: active club and claimed goal masks; legacy or malformed values collapse cleanly.
+    this.p.clubs = clubDefaults(this.p.clubs);
     this.dirty = false;
   }
 

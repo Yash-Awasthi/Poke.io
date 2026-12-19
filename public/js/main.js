@@ -28,6 +28,7 @@ import { RACE } from '/shared/activities.js';
 import { BASE, BASE_DECOR, baseRadius } from '/shared/bases.js';
 import { ACHIEVEMENTS, ACHIEVEMENT_FEED, achievementEarn, achievementEquip, achievementDefaults, achievementProgress, achievementStats, achievementTitle } from '/shared/achievements.js';
 import { SOCIAL } from '/shared/social.js';
+import { CLUBS, CLUB_FEED, clubClaim, clubDefaults, clubJoin, clubLeave, clubProgress } from '/shared/clubs.js';
 
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => {
@@ -318,6 +319,9 @@ function card(form, live) {
     // BR-ACHIEVEMENTS: equipped title from the profile ledger, appended only when one is selected.
     const title = profile?.p?.achievements ? achievementTitle(profile.p.achievements) : null;
     if (title) box.append(el('div', 'dim', `Title: ${title.n}`));
+    // BR-CLUBS: active club on the Info card.
+    const clubNow = profile?.p?.clubs ? clubProgress(profile.p.clubs, profile.p) : null;
+    if (clubNow) box.append(el('div', 'dim', `Club: ${clubNow.name}`));
     box.append(el('div', 'dim', `Upgrades: ${live.up.map((u, i) => `${STAT_NAMES[i]} ${u}`).join(' · ')}`));
     if (live.item) box.append(el('div', 'dim', `Holding ${HELD[live.item].n}: ${HELD[live.item].e}`));
   } else {
@@ -626,6 +630,7 @@ function loop(now) {
     questDone(quests.on({ k: 'tick' }, { lvl: mine.l, region: me.region, town: me.town }));
     tryQuestline(me);
     tryAchievements(me);
+    tryClubs(me);
     renderQuests();
     for (const p of snap.p) if (!p.d && Math.hypot(p.x - mine.x, p.y - mine.y) < 900) profile.see(p.sp);
     profile.best(mine.l);
@@ -826,6 +831,7 @@ function onFx(e, players) {
     if (me) {
       tryQuestline(me);
       tryAchievements(me);
+      tryClubs(me);
     }
     profile.save();
     if (e.kind === 'gym') toast(`Badges in ${REGIONS[e.region].n}: ${profile.badges(e.region).length}/${REGIONS[e.region].gyms.length}`);
@@ -1042,6 +1048,28 @@ function tryAchievements(me) {
     profile.save();
   }
   return { stats, rows, fresh };
+}
+// BR-CLUBS: claim completed club goals once each while alive, paying one Rare Candy via src.reward and narrating.
+function tryClubs(me) {
+  if (!profile?.p) return null;
+  profile.p.clubs = clubDefaults(profile.p.clubs);
+  const before = clubProgress(profile.p.clubs, profile.p);
+  if (!before) return null;
+  if (!me || me.dead || runMode === 'br' || me.mode === 'br') return before;
+  let claimedAny = false;
+  for (let i = 0; i < before.goals.length; i++) {
+    const g = before.goals[i];
+    if (!g.done || g.claimed) continue;
+    if (clubClaim(profile.p.clubs, i, profile.p)) {
+      claimedAny = true;
+      if (src) src.reward('candy');
+      const line = CLUB_FEED.claim(before.name, g.label);
+      say(line);
+      feed(line, true);
+    }
+  }
+  if (claimedAny) profile.save();
+  return clubProgress(profile.p.clubs, profile.p);
 }
 // Partner-assist HUD state from me.sup (per bench-partner cooldown in seconds, 0 = ready) and me.party.
 // Missing or malformed sup/party yields no badge; a missing/short cd array reads as ready, so old snapshots and empty parties leave #meStatus unchanged.
@@ -1522,6 +1550,44 @@ function openJourney() {
   }
   box.append(ms);
   for (const r of achRows) box.append(el('div', 'dim', `${r.done ? '[x]' : '[ ]'} ${r.n} ${r.have}/${r.need} - ${r.desc}`));
+  // BR-CLUBS: club summary, goal progress and join/leave controls inside Journey.
+  profile.p.clubs = clubDefaults(profile.p.clubs);
+  const club = clubProgress(profile.p.clubs, profile.p);
+  const clubRow = el('div', 'jRow');
+  clubRow.append(el('b', '', 'Club'), el('div', 'dim', club ? `${club.name} - ${club.motto} (${club.done}/${club.total} goals)` : 'No club joined - pick one below'));
+  const clubBar = el('div', 'dim');
+  for (const c of CLUBS) {
+    const active = club && club.id === c.id;
+    const btn = el('button', 'btn small', active ? `Current: ${c.n}` : `Join ${c.n}`);
+    btn.title = c.motto;
+    btn.disabled = active;
+    btn.onclick = ev => {
+      ev.stopPropagation();
+      if (clubJoin(profile.p.clubs, c.id)) {
+        profile.dirty = true;
+        profile.save();
+        say(CLUB_FEED.joined(c.n, c.motto));
+        openJourney();
+      }
+    };
+    clubBar.append(btn, ' ');
+  }
+  if (club) {
+    const leave = el('button', 'btn small', 'Leave club');
+    leave.onclick = ev => {
+      ev.stopPropagation();
+      if (clubLeave(profile.p.clubs)) {
+        profile.dirty = true;
+        profile.save();
+        say(CLUB_FEED.left());
+        openJourney();
+      }
+    };
+    clubBar.append(leave);
+  }
+  clubRow.append(clubBar);
+  if (club) for (const g of club.goals) clubRow.append(el('div', 'dim', `${g.done ? '[x]' : '[ ]'} ${g.label} ${g.have}/${g.need}${g.claimed ? ' (reward claimed)' : ''}`));
+  box.append(clubRow);
   let total = 0,
     got = 0;
   REGIONS.forEach((r, i) => {
