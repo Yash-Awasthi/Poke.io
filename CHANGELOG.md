@@ -10,6 +10,10 @@ data manifest.
 
 ### Fixed
 
+- Feature panels now mount in live play (registry readiness fix) and default hidden behind a docked Panels drawer (zz-panel-dock client feature), clearing the 85-panel HUD overlap. Merged live check zero HUD overlaps; npm test 859/859.
+
+### Fixed
+
 - Live browser QA confirmed offline boot, HUD layouts and tool buttons green; feature panel boot and panel-overlap red findings carded 0-11a/0-11b.
 
 ### Fixed
