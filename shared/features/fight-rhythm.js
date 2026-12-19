@@ -1,7 +1,7 @@
 const STATES = new WeakMap();
 
 export const RHYTHM = Object.freeze({
-  open: 0.2,
+  open: 0.35,
   step: 0.05,
   max: 0.45,
   crit: 0.05,
