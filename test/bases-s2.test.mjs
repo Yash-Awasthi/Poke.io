@@ -822,6 +822,9 @@ test('room base schema accepts all S2 ops, rejects malformed indices and ignores
   // Visiting a host camp through the room action.
   const host = world.addPlayer('Host', 'squirtle', { lvl: 20 });
   host.prot = 0;
+  const hs = openSpot(world, host.x, host.y);
+  host.x = hs[0];
+  host.y = hs[1];
   world.pitchBase(host);
   world.decorateBase(host, 'banner');
   me.campTravelCd = 0;
