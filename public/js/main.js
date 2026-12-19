@@ -23,6 +23,7 @@ import { stampRows, composeShot } from './share.js';
 import { joinLink, copyText } from './join.js';
 import { prefersReducedMotion, motionMode, nextMotion } from './feedback.js';
 import { THEME, MOTION, TYPE_UI, STATUS_UI, typeUi, statusUi, paintType, clearType } from './tokens.js';
+import { QUESTLINE, QUESTLINE_FEED, questlineClaim, questlineProgress, questlineRecord } from '/shared/questline.js';
 
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => {
@@ -616,6 +617,7 @@ function loop(now) {
   if (now - seenAt > 1000 && mine) {
     seenAt = now;
     questDone(quests.on({ k: 'tick' }, { lvl: mine.l, region: me.region, town: me.town }));
+    tryQuestline(me);
     renderQuests();
     for (const p of snap.p) if (!p.d && Math.hypot(p.x - mine.x, p.y - mine.y) < 900) profile.see(p.sp);
     profile.best(mine.l);
@@ -814,6 +816,7 @@ function onFx(e, players) {
     say(e.s);
     audio.play('evo');
     profile.save();
+    if (me) tryQuestline(me);
     if (e.kind === 'gym') toast(`Badges in ${REGIONS[e.region].n}: ${profile.badges(e.region).length}/${REGIONS[e.region].gyms.length}`);
   } else if (e.k === 'win') {
     if (mine) profile.bump('wins');
@@ -941,6 +944,39 @@ function relicCount(live) {
 function relicTotal(live) {
   if (typeof live?.relicTotal === 'number' && Number.isFinite(live.relicTotal) && live.relicTotal > 0) return Math.floor(live.relicTotal);
   return 25;
+}
+// BR-QUESTLINE: record the player's current town and any regional site ids in the profile ledger, then auto-claim a
+// completed region trail once (paying one Rare Candy through the normal reward path) when alive and not in BR.
+function tryQuestline(me, { pay = true } = {}) {
+  if (!me || me.dead || runMode === 'br') return null;
+  const r = me.region;
+  if (!Number.isInteger(r) || r < 0 || r >= REGIONS.length) return null;
+  if (!profile.p.questlines || typeof profile.p.questlines !== 'object' || Array.isArray(profile.p.questlines)) profile.p.questlines = {};
+  let added = false;
+  if (me.town) {
+    const a = questlineRecord(profile.p.questlines, r, 'town', me.town);
+    if (a.added) added = true;
+  }
+  if (Array.isArray(me.disc)) {
+    for (const id of me.disc) {
+      if (Math.floor(id / 2) !== r) continue;
+      const a = questlineRecord(profile.p.questlines, r, 'site', id);
+      if (a.added) added = true;
+    }
+  }
+  const ctx = { badges: profile.badges(r), champs: profile.champs(r) };
+  const progress = questlineProgress(profile.p.questlines, r, ctx);
+  if (added) profile.dirty = true;
+  if (progress && progress.complete && !progress.claimed && pay && src) {
+    if (questlineClaim(profile.p.questlines, r, ctx)) {
+      profile.dirty = true;
+      src.reward(QUESTLINE.reward);
+      const line = QUESTLINE_FEED.done(REGIONS[r].n, progress.epilogue);
+      say(line);
+      feed(line, true);
+    }
+  }
+  return progress;
 }
 // Partner-assist HUD state from me.sup (per bench-partner cooldown in seconds, 0 = ready) and me.party.
 // Missing or malformed sup/party yields no badge; a missing/short cd array reads as ready, so old snapshots and empty parties leave #meStatus unchanged.
@@ -1370,6 +1406,12 @@ function openJourney() {
     total += r.gyms.length;
     got += b.length;
     row.append(el('b', '', r.n), el('div', 'dim', r.arc));
+    // BR-QUESTLINE: per-region trail progress line and epilogue once complete.
+    const q = questlineProgress(profile.p.questlines, i, { badges: b, champs: champ });
+    if (q) {
+      row.append(el('div', 'dim', `Trail ${q.done}/${q.total}: ${q.steps.map(s => `${s.k} ${Math.min(s.have, s.need)}/${s.need}`).join(' | ')}`));
+      if (q.complete) row.append(el('div', 'dim', q.epilogue));
+    }
     const badges = el('div', 'jBadges');
     r.gyms.forEach(([n, t, badge, town], gi) => {
       const c = el('span', `jBadge ${b.includes(gi) ? 'got' : ''}`, b.includes(gi) ? '●' : '○');
@@ -1382,7 +1424,8 @@ function openJourney() {
     row.title = `${r.league.n}: ${r.league.members.map(m => m[0]).join(' → ')}`;
     box.append(row);
   });
-  $('#journeyHead').textContent = `Journey · ${got}/${total} badges · ${REGIONS.filter((_, i) => profile.champs(i)).length}/${REGIONS.length} leagues conquered`;
+  const trails = REGIONS.filter((_, i) => profile.p.questlines?.[i]?.claimed).length;
+  $('#journeyHead').textContent = `Journey · ${got}/${total} badges · ${REGIONS.filter((_, i) => profile.champs(i)).length}/${REGIONS.length} leagues conquered | Trails ${trails}/${REGIONS.length}`;
   const panel = $('#journey');
   const wasHidden = panel.hidden;
   panel.hidden = false;
@@ -1430,12 +1473,20 @@ function renderMapPanel() {
     badges: i => profile.badges(i),
     champs: i => profile.champs(i),
     here: me ? me.region : -1,
+    questlines: i => {
+      const q = questlineProgress(profile.p.questlines, i, { badges: profile.badges(i), champs: profile.champs(i) });
+      return q ? { done: q.done, total: q.total } : null;
+    },
   });
   for (const r of rows) {
     const row = el('div', `mapRow${r.here ? ' here' : ''}`);
     row.append(
       el('b', '', r.here ? `${r.name} · HERE` : r.name),
-      el('div', 'mapStat', `${r.seen}/${r.towns} towns · ${r.badges}/${r.badgeTotal} badges${r.champs ? ` · ${r.champs}★` : ''} · ${r.natives.count} natives`),
+      el(
+        'div',
+        'mapStat',
+        `${r.seen}/${r.towns} towns · ${r.badges}/${r.badgeTotal} badges${r.champs ? ` · ${r.champs}★` : ''} · ${r.natives.count} natives${r.q ? ` | Trail ${r.q.done}/${r.q.total}` : ''}`,
+      ),
       el('div', 'mapList', r.natives.names.join(', ') + (r.natives.more ? ` +${r.natives.more}` : '')),
     );
     row.title = r.arc;
