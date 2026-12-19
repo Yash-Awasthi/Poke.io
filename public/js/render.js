@@ -8,6 +8,7 @@ import { THEME, OUTLINE, STATUS_UI, typeColor, typeUi, rgba as rgbaCss } from '.
 import { TERRAIN_MINIMAP, BASE_OF_BIOME, EDGE } from './terrain-palette.js';
 import { buildTiles, bakeChunkCanvas, edgeRects, drawEdges, chunkKey, coordHash, CHUNK_TILES, CHUNK_PX } from './terrain-tiles.js';
 import { townTier, dayTint, MARKER } from './env-theme.js';
+import { researchStops } from '/shared/researchStops.js';
 import { rng } from './art/geom.js';
 import {
   makeCenter,
@@ -188,6 +189,7 @@ export class Renderer {
   // Whole-world overview for the world map; the corner minimap is redrawn locally from real chunks.
   setMap(world) {
     this.world = world;
+    this.stops = null;
     this.towns = world.towns;
     this.miniAt = -1e9;
     this.terrainChunks.clear();
@@ -1481,6 +1483,19 @@ export class Renderer {
         g.strokeText(t.n, x, y - 7);
         g.fillText(t.n, x, y - 7);
       }
+    }
+    // BR-RESSTOPS: deterministic town research stop markers on the world map.
+    const stops = this.stops || (this.stops = researchStops(this.world.seed, this.towns));
+    g.fillStyle = FX_TOKENS.level;
+    g.strokeStyle = OUTLINE.color;
+    g.lineWidth = 1;
+    for (const st of stops) {
+      const sx = st.x * s,
+        sy = st.y * s;
+      g.beginPath();
+      g.arc(sx, sy, 2, 0, TWO_PI);
+      g.fill();
+      g.stroke();
     }
     REGIONS.forEach((r, i) => {
       const cell = this.world.cellOf[i],
