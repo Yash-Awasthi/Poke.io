@@ -21,12 +21,12 @@ Status: depth slice landed in iteration 40 (`BR-BASES-S2`). Pure data: `shared/b
 
 `BASE_CRAFTS` holds four original crafts; each recipe names one held item id from `HELD`:
 
-| Craft         | Need        | Boon                                                   |
-| ------------- | ----------- | ------------------------------------------------------ |
-| Herb Garden   | leftovers   | +5% max HP to active and bench on huddle/visit/play    |
-| Training Post | choice-band | +2 bond on huddle and camp play                        |
-| Hearth Stone  | lucky-egg   | camp travel cooldown 60 s to 30 s                      |
-| Watch Bell    | shell-bell  | one fewer foe per defense wave (minimum 1)             |
+| Craft         | Need        | Boon                                                |
+| ------------- | ----------- | --------------------------------------------------- |
+| Herb Garden   | leftovers   | +5% max HP to active and bench on huddle/visit/play |
+| Training Post | choice-band | +2 bond on huddle and camp play                     |
+| Hearth Stone  | lucky-egg   | camp travel cooldown 60 s to 30 s                   |
+| Watch Bell    | shell-bell  | one fewer foe per defense wave (minimum 1)          |
 
 `craftBase(p, k)` mirrors `decorateBase` guards (alive human inside camp, no duel/BR/over), resolves `baseCraft(k)` by string or index, refuses duplicates (`hasCraft`) and a full crafted list (`craftFull`), then calls `baseConsumeHeld(p, row.need)` which consumes the active partner's `p.item` first and otherwise the first bench `m.item`. Failed checks never mutate the camp or consume an item. Zero RNG.
 

@@ -55,12 +55,12 @@ The second slice adds crafted arts from held items, a camp chest and PC access, 
 
 Four original crafted decorations occupy their own four slots, so a camp can hold eight decorations (four shelf crafts plus four crafted arts). Each recipe consumes one held item from the active partner first, then the first bench partner holding it (`p.item`, then `p.party[i].item`).
 
-| Crafted art   | Recipe (held item) | Boon                                                                  |
-| ------------- | ------------------ | --------------------------------------------------------------------- |
+| Crafted art   | Recipe (held item) | Boon                                                                          |
+| ------------- | ------------------ | ----------------------------------------------------------------------------- |
 | Herb Garden   | Leftovers          | Huddles, visits and camp play restore an extra 5% max HP to active and bench. |
-| Training Post | Choice Band        | Camp huddles (and camp play) build 2 extra bond.                      |
-| Hearth Stone  | Lucky Egg          | Fast travel to camp recharges 30 s faster (60 s to 30 s).             |
-| Watch Bell    | Shell Bell          | Each defense wave arrives with one fewer foe (never below one).       |
+| Training Post | Choice Band        | Camp huddles (and camp play) build 2 extra bond.                              |
+| Hearth Stone  | Lucky Egg          | Fast travel to camp recharges 30 s faster (60 s to 30 s).                     |
+| Watch Bell    | Shell Bell         | Each defense wave arrives with one fewer foe (never below one).               |
 
 `craftBase(p, k)` needs a living human inside their camp, refuses duplicates, crafted slots full, or a missing held item without consuming anything, appends the craft id to `p.campCraft`, and posts `Crafted <name> at camp!`. Crafted arts travel with the camp when it moves and survive respawn.
 
