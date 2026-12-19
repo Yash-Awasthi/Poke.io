@@ -144,6 +144,7 @@ export function createRoom({ world, mode = 'ffa', max = 30, bots = 20, view = VI
     coop: m => m.op === 'start',
     social: m => m.op === 'team' || ((m.op === 'trade' || m.op === 'duel') && Number.isInteger(m.id) && m.id > 0),
     hosted: m => m.op === 'tournament' || m.op === 'survey',
+    story: m => (m.op === 'hint' || m.op === 'trade') && Number.isInteger(m.id) && m.id > 0,
     respawn: m => typeof m.sp === 'string' && m.sp.length > 0 && m.sp.length <= 40,
     title: m => typeof m.id === 'string' && (m.id === '' || achievementPublicTitle(m.id) !== ''),
     chat: m => typeof m.s === 'string',
@@ -195,6 +196,7 @@ export function createRoom({ world, mode = 'ffa', max = 30, bots = 20, view = VI
     coop: (m, p) => world.startExpedition(p),
     social: (m, p) => world.socialAction(p, m.op, m.id),
     hosted: (m, p) => world.hostedAction(p, m.op),
+    story: (m, p) => (m.op === 'hint' ? world.relicHint(p, m.id) : world.relicTrade(p, m.id)),
     respawn: (m, p) => world.respawn(p, m.sp, cleanOpts(m.opts)),
     title: (m, p) => world.setAchievementTitle(p, m.id),
     chat: (m, p) => {

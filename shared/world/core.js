@@ -322,6 +322,8 @@ export function WorldCore(Base = class {}) {
         if (!p.wild && !p.npc && !p.bot) this.stepEggs(p, dt);
         this.stepSites(p);
         this.stepRelics(p);
+        // BR-STORY-S2: regional mystery chapter 3 completes once a studied relic's region site is discovered.
+        this.stepMysteries(p);
         // BR-HOSTED: new site/relic discoveries by survey members advance the shared survey rally.
         if (this.survey && ((Array.isArray(p.disc) && p.disc.length > d0) || (Array.isArray(p.relics) && p.relics.length > r0))) this.noteSurveyDiscovery(p);
       }

@@ -10,6 +10,7 @@ import { TERRAIN_MINIMAP, BASE_OF_BIOME, EDGE } from './terrain-palette.js';
 import { buildTiles, bakeChunkCanvas, edgeRects, drawEdges, chunkKey, coordHash, CHUNK_TILES, CHUNK_PX } from './terrain-tiles.js';
 import { townTier, dayTint, MARKER } from './env-theme.js';
 import { researchStops } from '/shared/researchStops.js';
+import { buildRelics, RELIC } from '/shared/story.js';
 import { climateAt as climateForTile, climateTintRgb, climateAmbientFx, seasonPhase } from '/shared/climates.js';
 import { rng } from './art/geom.js';
 import {
@@ -130,6 +131,8 @@ const SITE_STYLE = Object.freeze({
   underwater: Object.freeze({ label: 'GROTTO', fill: typeColor('water'), glyph: 'wave' }),
   island: Object.freeze({ label: 'ISLAND', fill: typeColor('grass'), glyph: 'palm' }),
 });
+// BR-STORY-S2: regional relic markers (ground, minimap and world map) use tokens only; gold diamond hidden, heal check found.
+const RELIC_DRAW_MAX = 25;
 
 export class Renderer {
   constructor(canvas, mini, data) {
@@ -149,6 +152,7 @@ export class Renderer {
     this.village = makeVillage(this.tiles[T.PAVE]?.frames?.[0], mk);
     this.leagueArt = makeLeague(mk);
     this.gyms = new Map();
+    this.relics = null; // BR-STORY-S2: client-built relic positions for map/minimap/ground markers
     this.mons = createPrep({ mk });
     this.spriteStyle = 'full';
     this.imgs = new Map();
@@ -208,6 +212,7 @@ export class Renderer {
   setMap(world) {
     this.world = world;
     this.stops = null;
+    this.relics = null;
     this.towns = world.towns;
     this.miniAt = -1e9;
     this.terrainChunks.clear();
@@ -230,6 +235,19 @@ export class Renderer {
     g.putImageData(img, 0, 0);
     this.miniBg = c;
     this.localMini = document.createElement('canvas');
+  }
+
+  // BR-STORY-S2: deterministic relic positions rebuilt client-side from the world seed (snapshots never carry coordinates).
+  storyRelics() {
+    if (this.relics) return this.relics;
+    let list = [];
+    try {
+      if (this.world && typeof this.world.tile === 'function') list = buildRelics(this.world.seed ?? 0, this.world);
+    } catch {
+      list = [];
+    }
+    this.relics = Array.isArray(list) ? list : [];
+    return this.relics;
   }
 
   // Local minimap: 360×360 tiles around the camera, sampled every 3 tiles, each tinted by its tile climate.
@@ -602,6 +620,19 @@ export class Renderer {
         drawSiteMarker(g, s.x, s.y, r, st, { z, now, animate: !this.opts?.motion, seen: siteIsDiscovered(siteSeen, s.id), seed: siteSeed(s.id, i) });
         siteDrawn++;
       }
+    }
+
+    // 3b2. BR-STORY-S2: regional relic markers on the ground (gold diamond; dim check badge once discovered).
+    const relicList = this.storyRelics();
+    const relicSeen = relicList.length ? relicDiscovered(me, snap) : null;
+    let relicDrawn = 0;
+    for (let i = 0; i < relicList.length && relicDrawn < RELIC_DRAW_MAX; i++) {
+      const r = relicList[i];
+      if (!r || !Number.isFinite(r.x) || !Number.isFinite(r.y)) continue;
+      if (!vis(r.x, r.y, 100)) continue;
+      const rr = Number.isFinite(r.radius) && r.radius > 0 ? r.radius : RELIC.radius;
+      drawRelicMarker(g, r.x, r.y, rr, { z, now, animate: !this.opts?.motion, seen: relicIsDiscovered(relicSeen, r.id) });
+      relicDrawn++;
     }
 
     // 3c. BR-ACTIVITIES: local Town Circuit gates drawn under entities; colours come only from FX_TOKENS.
@@ -1717,6 +1748,15 @@ export class Renderer {
       g.fill();
       g.stroke();
     }
+    // BR-STORY-S2: regional relic markers on the world map (gold diamond hidden, heal check once found).
+    const relicMap = this.storyRelics();
+    if (relicMap.length) {
+      const foundRelics = relicDiscovered(me, snap);
+      for (const r of relicMap) {
+        if (!r || !Number.isFinite(r.x) || !Number.isFinite(r.y)) continue;
+        drawRelicMapMarker(g, r.x * s, r.y * s, relicIsDiscovered(foundRelics, r.id), Math.max(3, S / 180));
+      }
+    }
     REGIONS.forEach((r, i) => {
       const cell = this.world.cellOf[i],
         x = (((cell % GRID) + 0.5) * S) / GRID,
@@ -1772,6 +1812,15 @@ export class Renderer {
       if (!inside(t.x, t.y)) continue;
       const kind = markerFor(t);
       drawMiniMarker(g, kind, (t.x - ox) * s, (t.y - oy) * s, kind === 'gym' ? { gymFill: typeColor(gymTypeOf(t)) } : null);
+    }
+    // BR-STORY-S2: regional relic pips on the local minimap (gold diamond hidden, heal check once found).
+    const relicMini = this.storyRelics();
+    if (relicMini.length) {
+      const foundRelics = relicDiscovered(me, snap);
+      for (const r of relicMini) {
+        if (!r || !Number.isFinite(r.x) || !Number.isFinite(r.y) || !inside(r.x, r.y)) continue;
+        drawRelicMiniMarker(g, (r.x - ox) * s, (r.y - oy) * s, relicIsDiscovered(foundRelics, r.id));
+      }
     }
     for (const p of snap.p || []) {
       if (p.d || (p.w && !p.b) || !inside(p.x, p.y)) continue;
@@ -2082,6 +2131,140 @@ function siteIsDiscovered(set, id) {
   if (typeof id === 'number' && Number.isFinite(id)) return set.has(String(id));
   if (typeof id === 'string' && id !== '' && Number.isFinite(Number(id))) return set.has(Number(id));
   return false;
+}
+
+// BR-STORY-S2: relic discovery set from me.rs (snapshot row ids), me.relics (mine id list) or the own snapshot row's rs.
+function relicDiscovered(me, snap) {
+  const out = new Set();
+  const asList = v => (Array.isArray(v) || v instanceof Set ? v : null);
+  let list = asList(me?.rs) || asList(me?.relics);
+  if (!list && Array.isArray(snap?.p)) {
+    const own = snap.p.find(p => p && p.id === me?.id);
+    list = asList(own?.rs);
+  }
+  if (list) for (const id of list) if (typeof id === 'number' && Number.isFinite(id)) out.add(id);
+  return out;
+}
+
+function relicIsDiscovered(set, id) {
+  return !!set && set.size > 0 && set.has(id);
+}
+
+// BR-STORY-S2: world-space relic marker: faint gold ground wash, dashed ring with optional pulse, centre diamond
+// (gold hidden, heal green with check badge once found). animate=false never reads now (static reduced motion).
+function drawRelicMarker(g, x, y, r, { z = 1, now = 0, animate = false, seen = false } = {}) {
+  if (!g || !Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(r) || r <= 0) return;
+  const zz = Number.isFinite(z) && z > 0 ? z : 1;
+  const ink = FX_TOKENS.ink;
+  const gold = FX_TOKENS.level;
+  const d = Math.max(10, Math.min(26, r * 0.34));
+  g.save();
+  g.globalAlpha = seen ? 0.5 : 0.95;
+  g.lineCap = 'butt';
+  g.lineJoin = 'miter';
+  g.setLineDash([]);
+  g.lineDashOffset = 0;
+  g.fillStyle = rgbaCss(gold, seen ? 0.06 : 0.14);
+  g.beginPath();
+  g.arc(x, y, r, 0, TWO_PI);
+  g.fill();
+  if (seen) {
+    fxRing(g, x, y, r, { ink, color: FX_TOKENS.heal, inkPx: 5, colorPx: 2, z: zz, alpha: 0.62 });
+  } else {
+    fxRing(g, x, y, r, { ink, color: gold, inkPx: 5, colorPx: 2, z: zz, alpha: 0.82, dash: [8, 8], dashOffset: 0 });
+    if (animate) {
+      const pulse = 0.5 + 0.5 * Math.sin((Number.isFinite(now) ? now : 0) * 2 + ((((x + y) % 7) + 7) % 7) * 0.3);
+      fxRing(g, x, y, r * (0.92 + 0.1 * pulse), { ink, color: FX_TOKENS.paper, inkPx: 3, colorPx: 1.5, z: zz, alpha: 0.25 + 0.3 * pulse });
+    }
+  }
+  g.beginPath();
+  g.moveTo(x, y - d);
+  g.lineTo(x + d, y);
+  g.lineTo(x, y + d);
+  g.lineTo(x - d, y);
+  g.closePath();
+  g.fillStyle = seen ? FX_TOKENS.heal : gold;
+  g.fill();
+  g.strokeStyle = ink;
+  g.lineWidth = 3 / zz;
+  g.stroke();
+  g.strokeStyle = rgbaCss(FX_TOKENS.paper, 0.85);
+  g.lineWidth = 1.5 / zz;
+  g.beginPath();
+  g.moveTo(x - d * 0.45, y - d * 0.1);
+  g.lineTo(x - d * 0.05, y - d * 0.5);
+  g.stroke();
+  if (seen) {
+    const bx = x + d * 0.78;
+    const by = y + d * 0.78;
+    const br = Math.max(6, d * 0.5);
+    g.beginPath();
+    g.arc(bx, by, br, 0, TWO_PI);
+    g.fillStyle = FX_TOKENS.heal;
+    g.fill();
+    g.strokeStyle = ink;
+    g.lineWidth = 2.5 / zz;
+    g.stroke();
+    g.lineWidth = 2 / zz;
+    g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(bx - br * 0.46, by + br * 0.04);
+    g.lineTo(bx - br * 0.1, by + br * 0.4);
+    g.lineTo(bx + br * 0.5, by - br * 0.36);
+    g.stroke();
+  }
+  g.globalAlpha = 1;
+  g.setLineDash([]);
+  g.lineDashOffset = 0;
+  g.restore();
+}
+
+// BR-STORY-S2: world-map relic diamond (gold hidden, heal green with ink check once found).
+function drawRelicMapMarker(g, x, y, seen, size = 4) {
+  if (!g || !Number.isFinite(x) || !Number.isFinite(y)) return;
+  const d = Number.isFinite(size) && size > 0 ? size : 4;
+  g.save();
+  g.beginPath();
+  g.moveTo(x, y - d);
+  g.lineTo(x + d, y);
+  g.lineTo(x, y + d);
+  g.lineTo(x - d, y);
+  g.closePath();
+  g.fillStyle = seen ? FX_TOKENS.heal : FX_TOKENS.level;
+  g.fill();
+  g.strokeStyle = OUTLINE.color;
+  g.lineWidth = 1.5;
+  g.stroke();
+  if (seen) {
+    g.strokeStyle = FX_TOKENS.ink;
+    g.lineWidth = 1.5;
+    g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(x - d * 0.45, y + d * 0.05);
+    g.lineTo(x - d * 0.1, y + d * 0.4);
+    g.lineTo(x + d * 0.5, y - d * 0.35);
+    g.stroke();
+  }
+  g.restore();
+}
+
+// BR-STORY-S2: local-minimap relic pip (gold diamond hidden, heal diamond once found).
+function drawRelicMiniMarker(g, x, y, seen) {
+  if (!g || !Number.isFinite(x) || !Number.isFinite(y)) return;
+  const d = 3;
+  g.save();
+  g.beginPath();
+  g.moveTo(x, y - d);
+  g.lineTo(x + d, y);
+  g.lineTo(x, y + d);
+  g.lineTo(x - d, y);
+  g.closePath();
+  g.fillStyle = seen ? FX_TOKENS.heal : FX_TOKENS.level;
+  g.fill();
+  g.strokeStyle = FX_TOKENS.ink;
+  g.lineWidth = 1;
+  g.stroke();
+  g.restore();
 }
 
 // BR-EXPLORE: world-space site marker: ground ring, token-fill disc with ink keyline and paper highlight, per-type glyph, check badge when discovered.
