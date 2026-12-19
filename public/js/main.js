@@ -26,6 +26,7 @@ import { THEME, MOTION, TYPE_UI, STATUS_UI, typeUi, statusUi, paintType, clearTy
 import { QUESTLINE, QUESTLINE_FEED, questlineClaim, questlineProgress, questlineRecord } from '/shared/questline.js';
 import { RACE } from '/shared/activities.js';
 import { BASE, BASE_DECOR, baseRadius } from '/shared/bases.js';
+import { ACHIEVEMENTS, ACHIEVEMENT_FEED, achievementEarn, achievementEquip, achievementDefaults, achievementProgress, achievementStats, achievementTitle } from '/shared/achievements.js';
 
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => {
@@ -313,6 +314,9 @@ function card(form, live) {
     // BR-STORY: regional relic count; legacy snapshots without relics/rs append nothing.
     const relics = relicCount(live);
     if (relics !== null) box.append(el('div', 'dim', `Relics discovered: ${relics}/${relicTotal(live)}`));
+    // BR-ACHIEVEMENTS: equipped title from the profile ledger, appended only when one is selected.
+    const title = profile?.p?.achievements ? achievementTitle(profile.p.achievements) : null;
+    if (title) box.append(el('div', 'dim', `Title: ${title.n}`));
     box.append(el('div', 'dim', `Upgrades: ${live.up.map((u, i) => `${STAT_NAMES[i]} ${u}`).join(' · ')}`));
     if (live.item) box.append(el('div', 'dim', `Holding ${HELD[live.item].n}: ${HELD[live.item].e}`));
   } else {
@@ -620,6 +624,7 @@ function loop(now) {
     seenAt = now;
     questDone(quests.on({ k: 'tick' }, { lvl: mine.l, region: me.region, town: me.town }));
     tryQuestline(me);
+    tryAchievements(me);
     renderQuests();
     for (const p of snap.p) if (!p.d && Math.hypot(p.x - mine.x, p.y - mine.y) < 900) profile.see(p.sp);
     profile.best(mine.l);
@@ -817,8 +822,11 @@ function onFx(e, players) {
     questDone(quests.on({ k: 'badge' }, {}));
     say(e.s);
     audio.play('evo');
+    if (me) {
+      tryQuestline(me);
+      tryAchievements(me);
+    }
     profile.save();
-    if (me) tryQuestline(me);
     if (e.kind === 'gym') toast(`Badges in ${REGIONS[e.region].n}: ${profile.badges(e.region).length}/${REGIONS[e.region].gyms.length}`);
   } else if (e.k === 'win') {
     if (mine) profile.bump('wins');
@@ -962,7 +970,7 @@ function baseAuto() {
 // BR-QUESTLINE: record the player's current town and any regional site ids in the profile ledger, then auto-claim a
 // completed region trail once (paying one Rare Candy through the normal reward path) when alive and not in BR.
 function tryQuestline(me, { pay = true } = {}) {
-  if (!me || me.dead || runMode === 'br') return null;
+  if (!me || me.dead || runMode === 'br' || me.mode === 'br') return null;
   const r = me.region;
   if (!Number.isInteger(r) || r < 0 || r >= REGIONS.length) return null;
   if (!profile.p.questlines || typeof profile.p.questlines !== 'object' || Array.isArray(profile.p.questlines)) profile.p.questlines = {};
@@ -991,6 +999,25 @@ function tryQuestline(me, { pay = true } = {}) {
     }
   }
   return progress;
+}
+// BR-ACHIEVEMENTS: evaluate milestones from the profile ledger plus the local player's mine() snapshot, mark newly
+// earned achievements, narrate each unlock, and persist the profile; returns the progress rows for the UI.
+function tryAchievements(me) {
+  if (!profile?.p) return null;
+  profile.p.achievements = achievementDefaults(profile.p.achievements);
+  const stats = achievementStats(profile.p, me || {});
+  const rows = achievementProgress(stats);
+  const fresh = achievementEarn(profile.p.achievements, stats);
+  if (fresh.length) {
+    profile.dirty = true;
+    for (const a of fresh) {
+      const line = ACHIEVEMENT_FEED.unlocked(a.n);
+      say(line);
+      feed(line, true);
+    }
+    profile.save();
+  }
+  return { stats, rows, fresh };
 }
 // Partner-assist HUD state from me.sup (per bench-partner cooldown in seconds, 0 = ready) and me.party.
 // Missing or malformed sup/party yields no badge; a missing/short cd array reads as ready, so old snapshots and empty parties leave #meStatus unchanged.
@@ -1421,6 +1448,36 @@ function renderParty(p) {
 function openJourney() {
   const box = $('#journeyList');
   box.textContent = '';
+  // BR-ACHIEVEMENTS: milestone summary, earned title selector and per-achievement progress rows at the top of Journey.
+  profile.p.achievements = achievementDefaults(profile.p.achievements);
+  const achRows = achievementProgress(achievementStats(profile.p, me || {}));
+  const achEarned = achRows.filter(r => r.done).length;
+  const curTitle = achievementTitle(profile.p.achievements);
+  const ms = el('div', 'jRow');
+  ms.append(el('b', '', 'Milestones'), el('div', 'dim', `${achEarned}/${achRows.length} achievements unlocked${curTitle ? ` - Title: ${curTitle.n}` : ''}`));
+  const earnedTitles = ACHIEVEMENTS.filter(a => a.title && profile.p.achievements.earned[a.id]);
+  if (earnedTitles.length) {
+    const bar = el('div', 'dim');
+    earnedTitles.forEach(a => {
+      const label = a.titleName || a.n;
+      const equipped = profile.p.achievements.title === a.id;
+      const btn = el('button', 'btn small', equipped ? `Equipped: ${label}` : `Equip ${label}`);
+      btn.disabled = equipped;
+      btn.onclick = ev => {
+        ev.stopPropagation();
+        if (achievementEquip(profile.p.achievements, a.id)) {
+          profile.dirty = true;
+          profile.save();
+          say(ACHIEVEMENT_FEED.equipped(label));
+          openJourney();
+        }
+      };
+      bar.append(btn, ' ');
+    });
+    ms.append(bar);
+  }
+  box.append(ms);
+  for (const r of achRows) box.append(el('div', 'dim', `${r.done ? '[x]' : '[ ]'} ${r.n} ${r.have}/${r.need} - ${r.desc}`));
   let total = 0,
     got = 0;
   REGIONS.forEach((r, i) => {
@@ -1449,7 +1506,9 @@ function openJourney() {
     box.append(row);
   });
   const trails = REGIONS.filter((_, i) => profile.p.questlines?.[i]?.claimed).length;
-  $('#journeyHead').textContent = `Journey · ${got}/${total} badges · ${REGIONS.filter((_, i) => profile.champs(i)).length}/${REGIONS.length} leagues conquered | Trails ${trails}/${REGIONS.length}`;
+  const achCount = profile.p.achievements ? Object.keys(profile.p.achievements.earned).length : 0;
+  $('#journeyHead').textContent =
+    `Journey · ${got}/${total} badges · ${REGIONS.filter((_, i) => profile.champs(i)).length}/${REGIONS.length} leagues conquered | Trails ${trails}/${REGIONS.length} | Achievements ${achCount}/${ACHIEVEMENTS.length}`;
   const panel = $('#journey');
   const wasHidden = panel.hidden;
   panel.hidden = false;

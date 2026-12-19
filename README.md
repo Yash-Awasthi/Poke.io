@@ -172,6 +172,8 @@ On phones, drag anywhere to move and tap the move buttons. Aiming is automatic.
 - See [`docs/ACTIVITIES.md`](docs/ACTIVITIES.md) for the race rules.
 - **Player camps:** press `B` on open land to pitch a camp, then `B` inside it to huddle with your party (heals active and bench partners, builds bond, 8 s cooldown); up to four decorations placed from the world map add small boons such as a lantern's slow heal or a wider signpost radius.
 - See [`docs/BASES.md`](docs/BASES.md) for the camp rules and decorations.
+- **Achievements and titles:** twelve profile achievements cover catches, shinies, badges, leagues, Trail Chapters, relics, exploration sites, camps, travelling trainers and level 50; the Journey panel lists milestone progress and lets you equip one of eight earned titles, shown on your Info card.
+- See [`docs/ACHIEVEMENTS.md`](docs/ACHIEVEMENTS.md) for the achievement list and titles.
 - **Cries:** real Pokémon cries (`npm run fetch` downloads them) on spawn, swap, evolution and catch.
 - **Quests:** 3 rotating objectives that pay out Rare Candy, held items or bonus EXP.
 - **Area signs:** FireRed-style popups for each region, town and biome.
