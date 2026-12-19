@@ -205,6 +205,9 @@ export class Net {
   base(op, k) {
     this.send({ t: 'base', op, k });
   }
+  coop() {
+    this.send({ t: 'coop', op: 'start' });
+  }
   upgrade(i) {
     this.send({ t: 'up', i });
   }

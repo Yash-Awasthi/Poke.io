@@ -583,6 +583,11 @@ export class Renderer {
       drawBaseMarker(g, b, now, z);
     }
 
+    // 3e. BR-COOP: active expedition ring drawn under entities; colors come only from FX_TOKENS.
+    if (snap.ex && Number.isFinite(snap.ex.x) && Number.isFinite(snap.ex.y) && vis(snap.ex.x, snap.ex.y, (snap.ex.r || 240) + 60)) {
+      drawExpeditionMarker(g, snap.ex, now, z);
+    }
+
     // 4. Battle-royale ring floor decal (moved before orbs/entities).
     if (snap.br) this.drawZone2(snap.br, cx, cy, z, now, M);
     // 4b. BR-CATCH duels: dashed arena ring around each live pair, under orbs/entities.
@@ -2069,6 +2074,37 @@ function drawBaseMarker(g, b, now, z = 1) {
     g.beginPath();
     g.arc((Math.cos(a) * 34) / s, (Math.sin(a) * 20) / s, 4 / s, 0, Math.PI * 2);
     g.fill();
+  }
+  g.restore();
+}
+
+// BR-COOP: expedition ground ring with one pip per wave (cleared waves filled).
+function drawExpeditionMarker(g, ex, now, z = 1) {
+  if (!g || !ex || !Number.isFinite(ex.x) || !Number.isFinite(ex.y)) return;
+  const s = z || 1,
+    r = Number.isFinite(ex.r) && ex.r > 0 ? ex.r : 300;
+  g.save();
+  g.translate(ex.x, ex.y);
+  g.globalAlpha = 0.32;
+  g.strokeStyle = FX_TOKENS.magic;
+  g.lineWidth = 3 / s;
+  if (typeof g.setLineDash === 'function') g.setLineDash([14 / s, 10 / s]);
+  g.beginPath();
+  g.ellipse(0, 0, r, r * 0.55, 0, 0, Math.PI * 2);
+  g.stroke();
+  if (typeof g.setLineDash === 'function') g.setLineDash([]);
+  g.globalAlpha = 0.9;
+  const waves = Math.max(1, Math.min(6, Number.isFinite(ex.waves) ? ex.waves : 3));
+  const cur = Number.isFinite(ex.wave) ? ex.wave : 0;
+  for (let i = 0; i < waves; i++) {
+    const px = (-(waves - 1) * 12 + i * 24) / s;
+    g.fillStyle = i < cur ? FX_TOKENS.level : FX_TOKENS.paper;
+    g.strokeStyle = FX_TOKENS.ink;
+    g.lineWidth = 2 / s;
+    g.beginPath();
+    g.arc(px, 0, 7 / s, 0, Math.PI * 2);
+    g.fill();
+    g.stroke();
   }
   g.restore();
 }

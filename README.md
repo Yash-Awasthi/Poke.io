@@ -174,6 +174,8 @@ On phones, drag anywhere to move and tap the move buttons. Aiming is automatic.
 - See [`docs/BASES.md`](docs/BASES.md) for the camp rules and decorations.
 - **Achievements and titles:** twelve profile achievements cover catches, shinies, badges, leagues, Trail Chapters, relics, exploration sites, camps, travelling trainers and level 50; the Journey panel lists milestone progress and lets you equip one of eight earned titles, shown on your Info card.
 - See [`docs/ACHIEVEMENTS.md`](docs/ACHIEVEMENTS.md) for the achievement list and titles.
+- **Co-op expeditions:** stand at a hidden exploration site and press `E` to start a seeded three-wave dungeon expedition; nearby humans join the crew automatically, clearing it pays EXP to every contributor (and one Rare Candy each when two or more contributed), and a 150 s timer or an empty crew ends it with no reward.
+- See [`docs/COOP.md`](docs/COOP.md) for the expedition rules.
 - **Cries:** real Pokémon cries (`npm run fetch` downloads them) on spawn, swap, evolution and catch.
 - **Quests:** 3 rotating objectives that pay out Rare Candy, held items or bonus EXP.
 - **Area signs:** FireRed-style popups for each region, town and biome.
