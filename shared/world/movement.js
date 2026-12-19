@@ -130,6 +130,7 @@ export function WorldMovement(Base) {
       p.prot = 2;
       p.flyCd = this.time + 30;
       p.trail = [];
+      if (typeof this.resetEggTrack === 'function') this.resetEggTrack(p);
       this.fx.push({ k: 'fly', id: p.id, s: `Flew to ${t.n}!` });
     }
     // 0 = midnight, 1 = noon. A full day lasts DAY seconds.

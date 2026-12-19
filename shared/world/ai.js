@@ -3,6 +3,7 @@ import { BOT_FEEL, BOT_TIERS, MELEE, sameTeam } from '../rules.js';
 import { TRAITS } from '../personality.js';
 import { BIOMES, BOSS_EVERY, HELD_NAMES, KIND, NEAR, REGIONS, T, TILE, clamp, typeMul } from './util.js';
 import { climateById } from '../climates.js';
+import { EGG } from '../eggs.js';
 
 const BOT_FOE_RANGE = 480;
 const BOSS_AGGRO_RANGE = 380;
@@ -167,6 +168,7 @@ export function WorldAi(Base) {
         this.fx.push({ k: 'shake', tx, ty, x: tx * TILE + 16, y: ty * TILE + 16 });
         if (this.rand() < 0.12) this.dropTreat(p, ...behind);
         else if (this.rand() < 0.05) this.ambush(p, ['bug', 'flying', 'grass'], 'fell out of the tree', ...beside);
+        else if (typeof this.giveEgg === 'function' && this.rand() < EGG.bumpChance) this.giveEgg(p, 'tree');
       }
     }
     think(p, dt) {
