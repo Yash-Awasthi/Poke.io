@@ -12,7 +12,7 @@ export function encodeSnapshot(snap, view = VIEW) {
     fx = items(snap.fx);
   // Same keys and the same undefined-dropping as JSON.stringify of an object, so `br: undefined` never leaks as
   // the literal string "undefined".
-  const meta = JSON.stringify({ t: snap.t, n: snap.n, br: snap.br, day: snap.day, sky: snap.sky, sites: snap.sites, ev: snap.ev, ex: snap.ex, tc: snap.tc, sv: snap.sv }).slice(1, -1);
+  const meta = JSON.stringify({ t: snap.t, n: snap.n, br: snap.br, day: snap.day, sky: snap.sky, sites: snap.sites, ev: snap.ev, ex: snap.ex, tc: snap.tc, sv: snap.sv, fw: snap.fw }).slice(1, -1);
   const join = (list, keep) => {
     let out = '[';
     let first = true;
