@@ -1,5 +1,5 @@
 // WorldAi: ai methods, mixed into World by sim.js.
-import { BOT_FEEL, BOT_TIERS, MELEE, sameTeam } from '../rules.js';
+import { BOSS, BOT_FEEL, BOT_TIERS, MELEE, STALEMATE, sameTeam } from '../rules.js';
 import { TRAITS } from '../personality.js';
 import { BIOMES, BOSS_EVERY, HELD_NAMES, KIND, NEAR, REGIONS, T, TILE, WORLD, clamp, typeMul } from './util.js';
 import { climateById, climateLevelShift, climateAggroBonus, climateTreat } from '../climates.js';
@@ -204,6 +204,15 @@ export function WorldAi(Base) {
         const rx = this.rand() - 0.5,
           ry = this.rand() - 0.5;
         const orb = trait === 'curious' ? this.nearOrb(p, 400, this.zone) : null;
+        // BR-FUN-FS: in a two-trainer bout a stuck bot sidesteps around the obstacle instead of wandering off the map.
+        if (this.boutPressure() && !orb && p.boutFoe && Number.isFinite(p.boutFx) && Number.isFinite(p.boutFy)) {
+          const fx = p.boutFx - p.x,
+            fy = p.boutFy - p.y,
+            side = p.id % 2 ? 1 : -1;
+          this.steer(p, -fy * side, fx * side);
+          p.wander = 0.4;
+          return;
+        }
         if (orb) this.steer(p, orb.x - p.x, orb.y - p.y);
         else this.steer(p, rx, ry);
         p.wander = 1;
@@ -213,15 +222,19 @@ export function WorldAi(Base) {
       const z = this.zone;
       if (z && Math.hypot(p.x - z.x, p.y - z.y) > z.r * 0.85) return this.steer(p, z.x - p.x, z.y - p.y);
 
-      const reach = BOT_FOE_RANGE * noticeMul(trait);
+      // BR-FUN-FS: in a two-trainer bout with no living wilds the opponent is always the foe, however far apart they drifted.
+      const bout = this.boutPressure();
+      const reach = bout ? Infinity : BOT_FOE_RANGE * noticeMul(trait);
+      const pressured = bout && this.staleN > 0;
       let foe = null,
         fd = reach,
         fr = Infinity;
       for (const q of this.players.values()) {
         if (q === p || q.dead || q.prot > 0 || q.duel) continue;
+        if (bout && (q.wild || q.npc)) continue;
         const provoked = p.lastHit === q.id || q.aggro === p.id;
         // Bots leave much weaker trainers alone unless provoked, so fresh spawns get room to grow.
-        if (!provoked && (q.lvl < p.lvl - 8 || (q.wild && q.lvl > p.lvl + 3))) continue;
+        if (!provoked && !bout && (q.lvl < p.lvl - 8 || (q.wild && q.lvl > p.lvl + 3))) continue;
         const d = Math.hypot(q.x - p.x, q.y - p.y);
         if (d >= reach) continue;
         if (trait === 'aggressive') {
@@ -236,10 +249,16 @@ export function WorldAi(Base) {
           fd = d;
         }
       }
+      if (foe) {
+        p.boutFoe = true;
+        p.boutFx = foe.x;
+        p.boutFy = foe.y;
+      } else p.boutFoe = false;
       const hpR = p.hp / p.mh;
-      if (foe && trait === 'timid' && hpR < 0.35) return this.flee(p, foe);
-      if (foe && hpR < 0.3 && foe.lvl >= p.lvl - 5) return this.steer(p, p.x - foe.x, p.y - foe.y);
-      if (foe && (foe.lvl <= p.lvl + 4 || p.lastHit === foe.id)) return this.fight(p, foe, fd);
+      // Under stalemate pressure bots stop kiting away and fight to the finish.
+      if (foe && !pressured && trait === 'timid' && hpR < 0.35) return this.flee(p, foe);
+      if (foe && !pressured && hpR < 0.3 && foe.lvl >= p.lvl - 5) return this.steer(p, p.x - foe.x, p.y - foe.y);
+      if (foe && (bout || foe.lvl <= p.lvl + 4 || p.lastHit === foe.id)) return this.fight(p, foe, fd);
       let best = null,
         bd = Infinity;
       for (const o of this.orbsNear(p.x, p.y, 1200)) {
@@ -265,6 +284,8 @@ export function WorldAi(Base) {
       const foe = f && !f.dead && !(f.duel && f.duel.id !== p.id) ? f : null;
       // In quiet mode a wild only fights back: it never picks a trainer as a target on its own.
       if (foe && p.aggroT > 0 && !(this.quiet && !foe.wild)) {
+        // BR-FUN-FS: legendary bosses fight with the telegraphed slam kit rather than normal wild casts.
+        if (p.boss) return this.bossFight(p, foe);
         if (trait === 'timid' && p.hp < p.mh * 0.35) return this.flee(p, foe);
         return this.fight(p, foe, Math.hypot(foe.x - p.x, foe.y - p.y));
       }
@@ -349,6 +370,87 @@ export function WorldAi(Base) {
           else this.steer(p, rx, ry);
         }
       }
+    }
+    // BR-FUN-FS: boss phase index from current health: 0 above 60%, 1 at or below 60%, 2 at or below 30%.
+    bossPhase(p) {
+      const r = p.mh > 0 ? p.hp / p.mh : 0;
+      return r <= BOSS.phase3 ? 2 : r <= BOSS.phase2 ? 1 : 0;
+    }
+    // Deterministic slam layout for a phase: 1 mark at the foe's feet, 2 marks (feet + led spot), or 5 marks (led
+    // spot plus a fixed four-way ring). No RNG draws; the pattern directions and lead time are constants.
+    bossSlamPlan(p, foe, ph) {
+      const x = foe.x,
+        y = foe.y,
+        lead = ph >= 1 ? BOSS.lead : 0,
+        tx = x + (foe.vx || 0) * lead,
+        ty = y + (foe.vy || 0) * lead,
+        r = BOSS.radius[ph];
+      if (ph === 0) return [{ x: tx, y: ty, r }];
+      if (ph === 1)
+        return [
+          { x, y, r },
+          { x: tx, y: ty, r },
+        ];
+      return [
+        { x, y, r },
+        { x: tx + BOSS.spread, y: ty, r },
+        { x: tx - BOSS.spread, y: ty, r },
+        { x: tx, y: ty + BOSS.spread, r },
+        { x: tx, y: ty - BOSS.spread, r },
+      ];
+    }
+    // BR-FUN-FS: one think tick of the boss kit. Phase changes roar and grant a brief guard, each slam is queued
+    // through the shared strike list with a wind-up (boss stands still, telegraph text + ring fx) and a recovery
+    // window (boss only closes distance). Zero RNG draws: every timing and pattern is constant/deterministic.
+    bossFight(p, foe) {
+      const ph = this.bossPhase(p),
+        now = this.time;
+      if (ph > (p.bossPh ?? 0)) {
+        p.bossPh = ph;
+        p.bossT = 0;
+        p.bossRec = now + BOSS.phasePause;
+        p.prot = Math.max(p.prot || 0, BOSS.phaseGuard);
+        this.fx.push({ k: 'txt', id: p.id, s: `${this.spName(p)} enters phase ${ph + 1}!` });
+      }
+      const d = Math.hypot(foe.x - p.x, foe.y - p.y);
+      if (p.bossT > now) {
+        p.ix = 0;
+        p.iy = 0;
+        return;
+      }
+      if ((p.bossRec || 0) > now) {
+        if (d > 190) this.steer(p, foe.x - p.x, foe.y - p.y);
+        else {
+          p.ix = 0;
+          p.iy = 0;
+        }
+        return;
+      }
+      const mv =
+        p.moves.find(id => {
+          const m = this.d.moves[id];
+          return m && m.c !== 'status' && (m.p || 0) > 0;
+        }) || p.moves[0];
+      const m = mv ? this.d.moves[mv] : null;
+      if (!m) return;
+      const plan = this.bossSlamPlan(p, foe, ph),
+        pw = m.c === 'status' ? 60 : Math.max(40, m.p || 60),
+        ang = +Math.atan2(foe.y - p.y, foe.x - p.x).toFixed(2);
+      let queued = 0;
+      for (const s of plan) {
+        if (this.overBudget('strike')) break;
+        const sx = Math.round(s.x),
+          sy = Math.round(s.y);
+        this.strikes.push({ x: sx, y: sy, r: s.r, t: BOSS.windup[ph], o: p.id, mv, boss: 1, cap: BOSS.cap[ph], pw, ph });
+        this.fx.push({ k: 'strike', id: p.id, mv, t: m.t, x: sx, y: sy, r: Math.round(s.r), a: ang });
+        queued++;
+      }
+      if (!queued) return;
+      p.bossT = now + BOSS.windup[ph];
+      p.bossRec = p.bossT + BOSS.recover[ph];
+      p.ix = 0;
+      p.iy = 0;
+      this.fx.push({ k: 'txt', id: p.id, s: `${this.spName(p)} is winding up a ${ph === 0 ? 'Slam' : ph === 1 ? 'Twin Slam' : 'Ring Slam'}!` });
     }
     // BR-FUN-R3: predicted-shot dodge for trained bots. Pure geometry, zero RNG; sets wantDodge + dodgeDir for
     // movement, which rolls on the next step if the dodge cooldown is ready.

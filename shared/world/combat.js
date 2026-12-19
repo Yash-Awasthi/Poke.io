@@ -25,7 +25,8 @@ import {
   stageMul,
   typeMul,
 } from './util.js';
-import { CATCH, HOT, MELEE, OWN_AOE, SIGNATURE, sameTeam } from '../rules.js';
+import { BOSS, CATCH, HOT, MELEE, OWN_AOE, SIGNATURE, STALEMATE, WATER, sameTeam } from '../rules.js';
+
 import { FIELD_WEATHER, weatherBlocks, weatherKind, weatherTakenMul } from '../fieldWeather.js';
 import { signatureMoveId } from '../signatures.js';
 import { ENV, terrainReaction } from '../terrainCombat.js';
@@ -219,7 +220,8 @@ export function WorldCombat(Base) {
       if (!target || !(hl > 0) || !(target.mh > 0)) return null;
       const hots = (target.hots ||= []);
       const ticks = Math.max(1, Math.round(HOT.time / HOT.tick));
-      const heal = Math.min((target.mh * hl) / 100 / ticks, target.mh * HOT.cap);
+      // BR-FUN-FS: stalemate pressure halves healing moves so sustain cannot stall a two-trainer bout forever.
+      const heal = Math.min((target.mh * hl) / 100 / ticks, target.mh * HOT.cap) * (this.staleN > 0 ? STALEMATE.healMul : 1);
       const entry = { mv: mvName, t: HOT.time, tickT: HOT.tick, heal, by: by?.id ?? null };
       const idx = hots.findIndex(h => h && h.mv === mvName);
       if (idx >= 0) hots.splice(idx, 1);
@@ -518,20 +520,56 @@ export function WorldCombat(Base) {
         return true;
       });
     }
+    // BR-FUN-FS stalemate pressure: only a pure two-trainer bout (two living non-wild, non-npc trainers, no living
+    // wilds, not Battle Royale or explore mode) builds the clock. Each knockout resets it in ko(). No RNG draws.
+    stepStalemate(dt) {
+      let tr = 0,
+        wild = 0;
+      for (const p of this.players.values()) {
+        if (p.dead) continue;
+        if (p.wild) wild++;
+        else if (!p.npc) tr++;
+      }
+      if (tr !== 2 || wild > 0 || this.mode === 'br' || this.quiet) {
+        this.staleT = 0;
+        this.staleN = 0;
+        return;
+      }
+      this.staleT = (this.staleT || 0) + dt;
+      const past = this.staleT - STALEMATE.start;
+      const n = past >= 0 ? Math.min(STALEMATE.maxStacks, 1 + Math.floor(past / STALEMATE.step)) : 0;
+      if (n > 0 && !(this.staleN > 0)) this.fx.push({ k: 'feed', s: 'Stalemate pressure! Attacks sharpen and healing slows.' });
+      this.staleN = n;
+    }
+    // True while a stalemate clock is running in a two-trainer bout with no living wild (used by the bot hunt rule).
+    boutPressure() {
+      if (this.mode === 'br' || this.quiet) return false;
+      let tr = 0,
+        wild = 0;
+      for (const p of this.players.values()) {
+        if (p.dead) continue;
+        if (p.wild) wild++;
+        else if (!p.npc) tr++;
+      }
+      return tr === 2 && wild === 0;
+    }
     stepAreas(dt) {
+      this.stepStalemate(dt);
       this.strikes = this.strikes.filter(s => {
         if ((s.t -= dt) > 0) return true;
         const a = this.players.get(s.o),
           m = this.d.moves[s.mv];
-        if (a && !a.dead) {
+        if (a && !a.dead && m) {
           const locked = !!a.duel;
           for (const q of this.players.values()) {
             if (q === a || q.dead || !this.duelOkay(a, q) || Math.hypot(q.x - s.x, q.y - s.y) >= s.r + q.r) continue;
-            this.hit(a, q, m);
+            // BR-FUN-FS: boss slams resolve with their own per-hit cap (below the 35% cap) and no knockback or status rolls.
+            if (s.boss) this.hit(a, q, m, { pw: s.pw, cap: s.cap, zone: 1 });
+            else this.hit(a, q, m);
             if (locked && !a.duel) break;
           }
         }
-        this.fx.push({ k: 'boom', x: Math.round(s.x), y: Math.round(s.y), r: Math.round(s.r), t: m.t, mv: s.mv });
+        this.fx.push({ k: 'boom', x: Math.round(s.x), y: Math.round(s.y), r: Math.round(s.r), t: m?.t, mv: s.mv });
         return false;
       });
       this.zones = this.zones.filter(z => {
@@ -680,6 +718,9 @@ export function WorldCombat(Base) {
       if (this.persona(a) === 'aggressive' && !o.stabTypes) k *= 1.08;
       // BR-FRIENDSHIP: a friendly-or-better attacker deals bonus damage on own attacks; partner assist shots (o.stabTypes) skip it.
       if (!o.stabTypes && clampBond(a.bd ?? 0) >= BOND.friendly) k *= BOND.dmgBonus;
+      // BR-FUN-FS: a drenched target shrugs off later water moves until it dries; stalemate pressure sharpens every attack.
+      if (type === 'water' && o.q?.wet > 0) k *= WATER.logged;
+      if (this.staleN > 0) k *= 1 + STALEMATE.ramp * Math.min(STALEMATE.maxStacks, this.staleN);
       return k;
     }
     takeMul(q, a, type, eff, o) {
@@ -732,7 +773,8 @@ export function WorldCombat(Base) {
       if (this.quiet && !q.wild && !q.npc) return this.fx.push({ k: 'txt', id: q.id, s: 'Explored!' });
       if (this.teamsOn && sameTeam(a, q)) return this.fx.push({ k: 'txt', id: q.id, s: 'Team!' });
       if (q.prot > 0) return;
-      if (q.roll > 0) return this.fx.push({ k: 'txt', id: q.id, s: 'Dodged!' });
+      // BR-FUN-FS: under stalemate pressure a roll no longer negates incoming hits, so kiting loops cannot run out the clock.
+      if (q.roll > 0 && !(this.staleN > 0)) return this.fx.push({ k: 'txt', id: q.id, s: 'Dodged!' });
       if (q.shield > 0 && !a.A.infiltrator) return this.fx.push({ k: 'txt', id: q.id, s: 'Protected!' });
       if (q.wild) {
         q.aggro = a.id;
@@ -817,7 +859,7 @@ export function WorldCombat(Base) {
           q.kx += Math.cos(ang) * kb;
           q.ky += Math.sin(ang) * kb;
         }
-        if (type === 'water' && dmg > 0) q.wet = 4;
+        if (type === 'water' && dmg > 0) q.wet = WATER.wet;
         if (conduct && dmg > 0) {
           q.wet = ENV.conduct.wet;
           // combo() already announced 'Conducted!' when the target was wet before this hit; don't repeat it.
@@ -968,6 +1010,11 @@ export function WorldCombat(Base) {
       }
     }
     ko(p, k) {
+      // BR-FUN-FS: any trainer knockout restarts the stalemate clock.
+      if (!p.wild && !p.npc) {
+        this.staleT = 0;
+        this.staleN = 0;
+      }
       // Duel cleanup first: a knockout ends any duel and releases the wild without a catch, before killer stages/aftermath run.
       if (p.duel) this.endDuel(p, p.wild ? 'gone' : 'lost');
       const killer = k && k !== p ? k : null;

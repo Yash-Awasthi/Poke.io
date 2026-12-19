@@ -1119,9 +1119,15 @@ function runBoss(data, opts) {
         boss.x = boss.hx = ax + 320;
         boss.y = boss.hy = ay;
       }
-      return { me, ctx: { boss: boss?.id ?? 0 } };
+      // BR-FUN-FS: report boss telemetry alongside the standard metrics (all zero on fixture data without legends).
+      const extra = { bossTelegraphs: 0, bossPhase: 0 };
+      return { me, ctx: { boss: boss?.id ?? 0, extra }, extra };
     },
-    stopWhen({ snap, row, ctx }) {
+    stopWhen({ snap, w, row, rawFx, ctx }) {
+      // Count each boss wind-up warning once and the highest phase reached before either side resolves.
+      for (const f of rawFx || []) if (f && f.k === 'txt' && typeof f.s === 'string' && f.s.includes('winding up a ')) ctx.extra.bossTelegraphs++;
+      const b = ctx.boss ? w.players.get(ctx.boss) : null;
+      if (b && Number.isFinite(b.bossPh)) ctx.extra.bossPhase = Math.max(ctx.extra.bossPhase, b.bossPh | 0);
       if (!row || row.hp <= 0) return true;
       if (!ctx.boss) return true;
       const bossRow = snap.p.find(r => r.id === ctx.boss);
@@ -1258,6 +1264,7 @@ export function renderMarkdown(report, opts = {}) {
     '- `expRate` accumulates positive EXP deltas on ticks without an active swap, so step-ins across growth curves do not inflate it; `duels.*` splits catch-duel outcomes; `interruptions` counts lost turns (sleep/freeze/paralysis) and `duels.interruptions` watches for third-party duel hits (0 by isolation).',
   );
   lines.push('- `mechanism.*` counts the landed mechanics firing (assist, heals, signature casts, env reactions, bond tier-ups, rolls, zones, etc.).');
+  lines.push('- `bossTelegraphs` and `bossPhase` in the boss scenario count wind-up warnings and the highest boss phase reached (0 above 60% HP, 1 at or below 60%, 2 at or below 30%).');
   lines.push('- `tickCapHit` is true when the run stopped at its tick limit without the scenario resolving.');
   lines.push('');
   lines.push('## Commands');

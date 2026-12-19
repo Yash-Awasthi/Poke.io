@@ -221,3 +221,31 @@ export const BOT_TIER_NAMES = Object.keys(BOT_TIERS);
 // Smart-bot feel (user_requirement.md item 6 / BR-FUN-R3): trained bots and leaders lead moving targets, pop shields on a gap,
 // heal when low and value status moves deterministically; trained bots also roll away from incoming shots.
 export const BOT_FEEL = Object.freeze({ lead: 0.2, look: 0.25, pad: 12, shieldGap: 4, healBelow: 0.5 });
+
+// Waterlogged (user_requirement.md item 6 / BR-FUN-FS): a target drenched by a water move takes reduced damage from
+// further water moves until it dries, so water kits cannot chain full damage on one soaked target.
+export const WATER = Object.freeze({ wet: 4, logged: 0.6 });
+export const WATER_RULE = 'A drenched target takes 40% less damage from later water moves until it dries.';
+
+// Boss telegraphs and phases (user_requirement.md item 6 / BR-FUN-FS): legendary raid bosses wind up marked ground
+// slams that can be rolled through, stand still while winding up, recover between patterns, and escalate at 60% and
+// 30% HP. Slam hits use their own per-hit cap below 35% of the target's max HP.
+export const BOSS = Object.freeze({
+  phase2: 0.6,
+  phase3: 0.3,
+  windup: Object.freeze([1.1, 0.95, 0.8]),
+  recover: Object.freeze([1.5, 1.25, 1.0]),
+  cap: Object.freeze([0.22, 0.2, 0.18]),
+  radius: Object.freeze([110, 100, 90]),
+  lead: 0.35,
+  spread: 150,
+  phaseGuard: 0.8,
+  phasePause: 0.5,
+});
+export const BOSS_RULE = 'Legendary bosses wind up telegraphed ground slams you can roll through, rest between patterns, and change patterns at 60% and 30% HP.';
+
+// Stalemate pressure (user_requirement.md item 6 / BR-FUN-FS): in a two-trainer bout with no living wilds, 32 s without
+// a knockout starts pressure: every attack gains +30% damage every 6 s (capped) and healing moves are halved, and bots
+// hunt each other across the bout instead of drifting apart.
+export const STALEMATE = Object.freeze({ start: 32, step: 6, ramp: 0.3, healMul: 0.5, maxStacks: 12 });
+export const STALEMATE_RULE = 'In a two-trainer bout with no wilds, 32 s without a knockout starts stalemate pressure: damage rises 30% every 6 s, healing is halved and rolls no longer negate hits.';
