@@ -8,6 +8,10 @@ data manifest.
 
 ## Unreleased
 
+### Fixed
+
+- Wave 6 fixes: site-compass/team-audit/font-blessing/radar-sonar typecheck errors cleared (0-8a) and empty club-achievements/club-flair snapshots omitted (0-8b). Polish phase test agents: shared 810 tests clean, client null-state key guards and boot-time follow-ups carded 0-9a/0-9b.
+
 ### Added
 
 - Wave 6 feature modules: club-achievements, club-flair, relic-mystery, relic-offer, site-trial, site-compass, damage-preview, threat-marker, clause-duel, team-audit, fossil-dig, fossil-revive, camp-stew, stew-boon, hunt-board, hunt-rank, radar-sonar, radar-chain, type-font, font-blessing. Fix 0-7a emerald-controls typecheck landed. Smoke 84 modules ok; two regressions carded 0-8a/b.
