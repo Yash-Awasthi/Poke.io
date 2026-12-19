@@ -18,6 +18,7 @@ import { pathToFileURL } from 'node:url';
 import { World } from '../shared/sim.js';
 import { KIND, MELEE, typeMul } from '../shared/rules.js';
 import { BUDGET } from '../shared/world/util.js';
+import FEATURES from '../shared/features/index.js';
 
 export const DT = 0.05;
 export const DEFAULT_SEED = 20261219;
@@ -852,14 +853,7 @@ function runSingle(data, { seed, dt, ticks, scenario, setup, stopWhen }) {
   // All feature modules stay inert in scripted baseline scenarios so metrics match the pre-feature baseline.
   w.featureState = {
     inited: new Set(),
-    off: new Set([
-      'ability-link', 'activity-exchange', 'arena-grammar', 'arena-league', 'assist-link', 'battle-props',
-      'biome-native', 'bond-gifts', 'camp-blueprints', 'camp-gauntlet', 'chunk-lairs', 'club-emblems',
-      'collection-gallery', 'courier-tales', 'crew-link', 'field-journal', 'fight-rhythm', 'juice-pack',
-      'learnset-audit', 'lure-module', 'milestone-titles', 'photo-safari', 'pickup-pulse', 'sky-omens',
-      'starter-trial', 'sustain-aura', 'terrain-react', 'tile-motion', 'trade-offers', 'trait-field',
-      'type-aptitude', 'wanderer-codex', 'weather-fronts', 'world-goals',
-    ]),
+    off: new Set(FEATURES.map(f => f.id).filter(Boolean)),
   };
   const prepared = setup(w) || {};
   // Setup fx (challenge/feed/boss spawn lines) belong to world construction, not to tick 1 of the scenario.
