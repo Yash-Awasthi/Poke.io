@@ -10,6 +10,10 @@ data manifest.
 
 ### Added
 
+- Wave 3 feature modules: team-objectives, spar-circuit, tourney-board, rally-beacon, stop-patrol, stop-circuit, geyser-field, aurora-sky, region-badges, first-trail, daily-modifiers, team-relay, run-nodes, daily-draft, discovery-keep, auto-swap, climate-survey, seasonal-bounty, sound-mix, sound-cut, form-cries, sound-options. Fixes 0-4a typecheck, 0-4b keymap-help tools button, 0-4c playtest gating landed. Smoke 52 modules ok; two residual regressions carded 0-5a/b.
+
+### Added
+
 - Wave 2 feature modules: photo-safari, activity-exchange, camp-gauntlet, camp-blueprints, milestone-titles, collection-gallery, crew-link, world-goals, arena-grammar, learnset-audit, battle-props, dash-trails, proj-glow, aim-lookahead, ko-zoom-punch, tile-motion, pickup-pulse, juice-pack, juice-burst, start-hub, start-records, keyboard-nav, keymap-help, cvd-palette, cvd-glyphs, safe-area-pass, touch-targets, onboarding-overlay, context-hints; wave-1 fixes for nearSpot spawn NaN, fight-rhythm cap, sustain-aura hots, club-emblems snapshot and playtest gating. Smoke passes with 34 modules. Three residual regressions carded 0-4a..c.
 
 ### Added
