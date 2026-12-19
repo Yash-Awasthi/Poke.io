@@ -10,6 +10,10 @@ data manifest.
 
 ### Fixed
 
+- Live browser QA confirmed offline boot, HUD layouts and tool buttons green; feature panel boot and panel-overlap red findings carded 0-11a/0-11b.
+
+### Fixed
+
 - Test runner concurrency capped (
 ode --test --test-concurrency=2) so full 
 pm test passes 859/859 with zero browser page-load timeouts (0-10a).
