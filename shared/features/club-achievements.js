@@ -361,12 +361,14 @@ function tick(world, _dt) {
 function snapshot(world, _p = null) {
   const st = N.get(world);
   const rows = [];
+  let active = false;
   for (let ci = 0; ci < CLUBS.length && ci < TIER_BITS; ci++) {
     const count = Math.min(st?.counts?.[ci] || 0, COUNT_MAX);
     const mask = (st?.masks?.[ci] || 0) & TIER_MASK;
     const tier = st?.tier?.[ci] || 0;
     const members = memberCount(world, st, ci);
     const next = nextTierNeed(ci, mask);
+    if (count || mask || tier || members) active = true;
     rows.push([ci, count, mask, tier, members, next]);
   }
   const roster = [];
@@ -382,6 +384,7 @@ function snapshot(world, _p = null) {
       }
     }
   }
+  if (!active && roster.length === 0) return undefined;
   return { c: rows, r: roster };
 }
 

@@ -309,9 +309,9 @@ export function tick(world) {
 export function snapshot(world) {
   const st = world ? F.get(world) : null;
   const rows = [];
-  if (!st) return { f: rows };
+  if (!st) return undefined;
   const players = world.players;
-  if (!players || typeof players.has !== 'function') return { f: rows };
+  if (!players || typeof players.has !== 'function') return undefined;
   for (const [pid, e] of st.P) {
     if (rows.length >= MAX_ROWS) break;
     if (!players.has(pid)) continue;
@@ -322,6 +322,7 @@ export function snapshot(world) {
     const eq = e.eq === 0 || e.eq === 1 ? e.eq : -1;
     rows.push([pid, ci, tok, eq]);
   }
+  if (rows.length === 0) return undefined;
   return { f: rows };
 }
 
