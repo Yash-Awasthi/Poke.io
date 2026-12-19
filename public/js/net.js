@@ -220,6 +220,9 @@ export class Net {
   chat(s) {
     this.send({ t: 'chat', s });
   }
+  title(id) {
+    this.send({ t: 'title', id });
+  }
 
   frame() {
     const fx = this.fx;

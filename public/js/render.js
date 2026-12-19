@@ -299,7 +299,8 @@ export class Renderer {
 
   label(p) {
     const n = this.d.species[p.sp]?.n || p.sp;
-    return p.b ? `★ ${n}` : p.w ? n : `${p.n}`;
+    // BR-ACHIEVEMENTS-S2: a human player's equipped title (snapshot ti) prefixes the name tag, visible to LAN peers.
+    return p.b ? `★ ${n}` : p.w ? n : p.ti ? `${p.ti} ${p.n}` : `${p.n}`;
   }
 
   screenToWorld(sx, sy) {

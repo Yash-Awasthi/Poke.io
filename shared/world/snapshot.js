@@ -16,6 +16,7 @@ export function WorldSnapshot(Base) {
         P.push({
           id: p.id,
           n: p.name,
+          ...(p.title ? { ti: p.title } : {}),
           f: p.form,
           sp: p.sp,
           l: p.lvl,

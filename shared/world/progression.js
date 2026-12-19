@@ -4,6 +4,7 @@ import { isOwnType, tutorAtLevel, tutorEntries } from '../typedMoves.js';
 import { ABIL, HELD, HELD_NAMES, MON_KEYS, PARTY_MAX, PC_MAX, SPAWN_PROT, UPGRADE_MAX, UPGRADE_STEP, WEATHER, bodySize, calcStat, clamp, cooldown, natureMul, pickAbility } from './util.js';
 import { BOND, bondTier, clampBond } from '../friendship.js';
 import { CANDY } from '../candy.js';
+import { achievementPublicTitle } from '../achievements.js';
 import { FIELD_WEATHER, weatherKind } from '../fieldWeather.js';
 
 const LEARNSET_SRC = 0,
@@ -143,6 +144,8 @@ export function WorldProgression(Base) {
       // Trait comes from a pure hash (no main RNG draw), so it leaves the shiny/iv/nat draw order above untouched.
       p.tr = traitFor(this.seed, p.sp, p.iv, p.id, p.rf);
       p.exp = this.expAt(sp, startLvl);
+      // BR-ACHIEVEMENTS-S2: LAN-shareable equipped title comes from join/respawn opts (canonical display name only).
+      p.title = p.bot || p.wild || p.npc ? '' : achievementPublicTitle(p.opts?.title);
       // Mastery (from catching this line) pre-unlocks moves from later in the learnset.
       const mastery = p.bot ? 0 : clamp(p.opts?.mastery | 0, 0, 5);
       p.moves = this.startMoves(p.form, startLvl + mastery * 8);
@@ -388,6 +391,20 @@ export function WorldProgression(Base) {
       p.pref = sp;
       if (opts) p.opts = opts;
       this.reset(p, sp);
+    }
+    /** Set or clear a human player's cosmetic LAN title; accepts a title id or display name, draws no RNG. */
+    setAchievementTitle(p, value) {
+      if (!p || p.wild || p.npc || p.bot) return false;
+      if (value === '' || value === null || value === undefined) {
+        p.title = '';
+        p.opts = { ...(p.opts && typeof p.opts === 'object' ? p.opts : {}), title: '' };
+        return true;
+      }
+      const title = achievementPublicTitle(value);
+      if (!title) return false;
+      p.title = title;
+      p.opts = { ...(p.opts && typeof p.opts === 'object' ? p.opts : {}), title };
+      return true;
     }
     // Party: the active PokÃ©mon lives on the player object; benched ones are plain snapshots of MON_KEYS.
     pack(p) {
