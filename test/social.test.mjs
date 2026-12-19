@@ -568,7 +568,7 @@ test('client and room wiring: social keys, nearest-human helper, map line, HUD b
   const room = src('../server/room.mjs');
   assert.ok(room.includes("social: m => m.op === 'team' || ((m.op === 'trade' || m.op === 'duel') && Number.isInteger(m.id) && m.id > 0)"));
   assert.ok(room.includes('social: (m, p) => world.socialAction(p, m.op, m.id)'));
-  assert.ok(room.includes('ex: snap.ex, tc: snap.tc'));
+  assert.ok(room.replace(/\s+/g, ' ').includes('ex: snap.ex, tc: snap.tc'));
   const core = src('../shared/world/core.js');
   assert.ok(core.includes('this.tc = null;'));
   assert.ok(core.includes('this.stepTeamChallenge(dt);'));
