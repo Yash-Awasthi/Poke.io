@@ -70,3 +70,11 @@ The pool is stored on the egg when it is received, so hatching later in a differ
 ## Follow-ups (`BR-EGGS-b` / `BR-EGGS-S2`)
 
 Daily deterministic research, species candy, research stops, egg rarity tiers and distinct egg sprites/art, walking-distance persistence across sessions, and incubator UI panel.
+
+## Rarity tiers and inventory panel (BR-EGGS-S2)
+
+Eggs now carry a source-based rarity tier: Day-Care and tree eggs are Common (hatch level 5), raid eggs are Uncommon (level 8) and quest eggs are Rare (level 10). `EGG_TIERS`, `EGG_TIER_BY_SRC`, `EGG_TIER_BY_ID`, `eggTierFor(src)` and `eggTierInfo(src)` are pure and frozen; unknown sources fall back to Common. All tiers keep `need = 1200` px. `giveEgg` stamps `tier` on active and waiting eggs, hatching uses the tier hatch level via `makeMon`, the hatch fx includes `tier`, and next-egg auto-start preserves tier/source.
+
+`mine(p)` now exposes `waiting: [{ pool, need, walked, src, tier }]` (fresh copies) alongside `eggs`, `incubator` (with `tier`) and `hatched`. The Journey panel has a dedicated **Eggs** inventory block showing the active incubator (tier, source, percent/pixels, pool names) or an empty hint, numbered waiting eggs with tier/source/pool, and the hatched count; the world map egg line also names the tier. Egg pools already follow the seasonal/biome/climate environment through `World.climateAt`.
+
+Design record: `docs/loop/designs/eggs-s2.md`; tests: `test/eggs-s2.test.mjs` (6). Remaining depth (tier art/sprites, cross-session persistence/profile eggs, egg gifts/trades, incubator boost items) is queued for follow-up slices.
