@@ -1,4 +1,4 @@
-﻿# plan.md â€” pokeio (PokÃ©IO)
+# plan.md â€” pokeio (PokÃ©IO)
 
 Consolidated plan. There was no prior plan file; this replaces the implicit
 backlog in `README.md` (setup, LAN battle, controls, roadmap-in-prose) and the
@@ -726,3 +726,87 @@ Recommended order after iteration 39: BR-EGGS-S2 (egg art/rarity tiers/inventory
 Recommended order after iteration 39: BR-EGGS-S2 (egg art/rarity tiers/inventory panel/cross-session persistence; research cooldown rings/server stop validation) -> remaining BR-FUN-FS / BR-EXPLORE follow-ups; queued fix slices: BR-CLUBS-FIX (hasOwn hardening, claim-before-reward guard, Journey rebuild focus, docs truthy-shiny wording, runtime claim persistence test; dirty-flag fix merged in PR #45), BR-SOCIAL-FIX, BR-COOP-FIX, BR-HOSTED-FIX, BR-ACHIEVEMENTS-FIX, BR-ACTIVITIES-FIX, BR-BASES-FIX, BR-QUESTLINE-FIX, BR-MAP-S2, BR-NPCTRAINERS-FIX, BR-STORY-S2, BR-WORLDEVENTS follow-ups, BR-NPCTRAINERS-S2, BR-SOCIAL-S2, BR-COOP-S2, BR-HOSTED-S2, BR-CLUBS-S2, BR-ACHIEVEMENTS-S2, BR-ACTIVITIES-S2, BR-BASES-S2, BR-QUESTLINE-S2, BR-EXPLORE follow-ups and silent abilities backlog stay queued.
 
 Recommended order after iteration 39: BR-EGGS-S2 (egg art/rarity tiers/inventory panel/cross-session persistence; research cooldown rings/server stop validation) -> BR-CLIMATE-S3 (minimap tint, ambient particles/audio, climate trainer pools, questline climate steps) -> remaining BR-FUN-FS / BR-EXPLORE follow-ups; BR-MAP-S2 depth landed in iteration 39; queued fix slices: BR-CLUBS-FIX, BR-SOCIAL-FIX, BR-COOP-FIX, BR-HOSTED-FIX, BR-ACHIEVEMENTS-FIX, BR-ACTIVITIES-FIX, BR-BASES-FIX, BR-QUESTLINE-FIX, BR-NPCTRAINERS-FIX, BR-STORY-S2, BR-WORLDEVENTS follow-ups, BR-NPCTRAINERS-S2, BR-SOCIAL-S2, BR-COOP-S2, BR-HOSTED-S2, BR-CLUBS-S2, BR-ACHIEVEMENTS-S2, BR-ACTIVITIES-S2, BR-BASES-S2, BR-QUESTLINE-S2, BR-EXPLORE follow-ups and silent abilities backlog stay queued.
+
+## Frontier tracks (folded from docs/loop/BACKLOG.md, 2026-12-19)
+
+Forward queue for state-of-the-art polish, adopted from the retired `docs/loop/BACKLOG.md`.
+Items already delivered are recorded above as BR-* gap items or in the design log; only
+open items are carried here. Rules: pick one item per pass; tick `[x]` in place with a
+`verified-here:` line; prefix a stuck item with `blocked:`; add newly discovered work at
+the bottom of the owning track. The former P0/P1 list (first-frame crash, CI rows, M5.2/M5.4
+rows, `/health`) already lives in the Phase sections above and is not repeated here.
+
+### T1 - Visual identity and rendering
+
+V1 art direction pass is delivered (iteration 7; see design log and `docs/screenshots/v1/`).
+
+- [ ] V2 Renderer polish: ground shadows, sprite outlines or rim light, motion trails on dash/projectiles, soft glow on projectiles and orbs; verify p95 frame time stays under 16 ms with 30 entities.
+- [ ] V3 Camera: subtle look-ahead along aim, zoom punch on knockout, smooth respawn snap; keep interpolation and prediction intact.
+- [ ] V4 Environment: animated water/grass tiles, biome tinting, pickups that pulse; no new asset commits (procedural or existing sprites only).
+- [ ] V5 Hit flashes, damage numbers and death bursts with a pool cap (`BUDGET.fx`) so the effect stream cannot blow the frame budget.
+- [ ] Reduce night-lighting cost: the night overlay measures ~28 ms p95 for 30 entities (day is ~2-5 ms), and the minimap `refreshLocalMini` call costs 20.8 ms cold every 700 ms; profile, cache light sprites/chunk rows, and add night/heavy scenarios to `tools/frame-budget.mjs` so the 16 ms budget covers the full day cycle. (Found during V1 design.)
+
+### T2 - Game feel and audio
+
+G2 sound design pass is delivered (iteration 8; see design log and `docs/loop/designs/g2-sound-design.md`).
+
+- [ ] G1 Juice pack: hit-stop on heavy hits, knockback vector, pickup magnet, level-up burst; each with a setting under Options.
+- [ ] G3 Reduced-motion mode: disables shake, flashes and camera punch while keeping gameplay identical.
+- [ ] Audio follow-ups from G2: mute button should reflect a muted reload immediately and expose aria-pressed; add a master volume slider (currently mute + saved master level only); pause music while Options is open; cut an already-playing cry on mute; add aria-live to #dialog/#banner; pass e.sp on Mega/Dynamax form fx so the cry updates; update README audio options wording.
+
+### T3 - Mechanics and content depth
+
+- [ ] M1 Boss mechanics: telegraphed moves, phases, reward table; covered by seeded simulations and dominance check.
+- [ ] M2 Move identity: per-kind behaviour (projectile, beam, zone, dash, buff) with documented rules in `shared/rules.js`; tournament re-run to re-publish `docs/BALANCE.md`.
+- [ ] M3 Biome and weather events: at least two seeded events per region with measurable impact and tests.
+- [ ] M4 Progression: quest/champion loop on top of gyms; world map shows completion; persistence in localStorage.
+- [ ] M5 Mode variety: team mode extensions, sudden-death timers, daily modifiers; each mode has a documented rule set and a test.
+- [ ] Moveset scoring and depth (RA-04 follow-up from BR-TYPEMOVES): exclude dead status moves from `moveScore` (`if (m.hl > 0) return 55` still scores inert `heal-pulse`, `floral-healing`, `purify`; about 131 status moves are no-ops), keep weather scoring keyed on own-type rules (`isOwnType(pk.t, WEATHER[mv])` checks the species type against the weather's boosted type), and close any remaining under-4-move sets at L50 (28/1,351 forms before iteration 10) with tests. (Found in iteration 10.)
+- [ ] Type tutor balance and depth tuning after BR-TYPEMOVES: review the 18-type `TYPE_TUTOR` rows for power, variety and status access (`growl` is the only status tutor entry; every other entry is damaging) and adjust rows or scoring where a type's four slots collapse to one pattern. (Found in iteration 10.)
+- [ ] Status-move strictness: `enforceTypes`/`learn` restrict every slot, status moves included, to the current form's own types; confirm the owner wants no off-type status exception and record the rule in `docs/loop/designs/type-matched-movesets.md` and `docs/TYPE_MATCHED_MOVESETS.md`. (Found in iteration 10.)
+- [ ] Dex movelist type annotation: mark or filter learnset rows in `public/js/movelist.js` by the current form's types so players can see own-type and tutor moves. (Found in iteration 10.)
+- [ ] Balance run-parameter reconciliation: the BR-TYPEMOVES card asks for a 4000-match tournament while `docs/BALANCE.md` publishes a 1000-match run (`--matches 1000 --seed 20260815 --level 20`); either run the larger sweep or reword the card/audit row to the published parameters. (Found in iteration 10.)
+
+### T4 - Netcode and performance
+
+- [ ] N1 Reconnect resilience: resume a run within 30 s without losing progress.
+- [ ] N2 Binary or delta snapshot experiment behind a measurement: adopt only if `tools/bench-tick.mjs` shows a real wire or CPU win.
+- [ ] N3 Load test gate in CI or a scheduled tool run; publish the degradation point after each netcode change.
+
+### T5 - UX and accessibility
+
+- [ ] U1 Start screen redesign: single dominant action, game-mode cards, join link, best runs.
+- [ ] U2 Full keyboard navigation with visible focus rings and a documented key map.
+- [ ] U3 Color-blind safe type system plus icon/letter fallback.
+- [ ] U4 Mobile landscape and safe-area pass with 44 px touch targets.
+- [ ] U5 Onboarding overlay (same as M5.2 row) plus contextual hints that never repeat.
+
+### V1 design follow-ups (discovered in iteration 6)
+
+- [ ] Orb readability in dark modes: add pickup light pools to the night canvas and clear discs through the Cave/Haunted vignette, gated by a night/cave frame-budget scenario. (V1 keeps the draw order and adds only the continuous day/dusk tint.)
+- [ ] Photo stamp (`public/js/share.js`) restyle to the `--pk-*` token grammar; currently passes contrast but still uses the old dark band.
+- [ ] Self-host Press Start 2P (licence/OFL check, asset policy) so LAN/offline runs do not depend on Google Fonts; keep a labelled fallback path for capture tools.
+- [ ] Replay page (`public/replay.html`) inline CSS parity with the new token palette.
+- [ ] Raw image cache LRU for `renderer.imgs` (up to ~158 MiB in a long offline session) and label/spin cache follow-ups listed in the V1 perf notes.
+- [ ] Narrow desktop 901-960 px: wrapped two-row `#tools` can brush the top-centre chip slot; move chips below it if the final HUD layout keeps the overlap.
+- [ ] Add a browser CI job (Chrome + fetched assets) or scheduled screenshot/perf workflow if runner cost is acceptable; CI currently runs pure/static tests only.
+- [ ] Investigate the early-click defect found in the old screenshot tool: clicking `#offlineBtn` before the attract loop's first draw can leave the player undrawn and intermittently spin at 100% CPU. V1's capture protocol adds a 16-frame pre-click settle and an actor-presence assertion; fix the underlying client race if it reproduces after V1.
+
+### T6 - Engineering and release
+
+- [ ] E1 Health endpoint and structured log line (same as M6.1.1 row).
+- [ ] E2 Nightly soak and fuzz run with published results in `docs/`.
+- [ ] E3 Reproducible screenshot gallery per release build in `docs/screenshots/`.
+
+### T7 - Absorb the seven reference repos (`C:\_GH\_insp\pokemon`)
+
+Adapt mechanics, data structures and techniques in pokeio's own code; never paste GPL/AGPL/unlicensed source or art. Each item ends with a working change in the game plus a seeded test or measurement.
+
+- [ ] R1 Arena-2D action grammar: dash charges with i-frames, swap cooldown, softened type multipliers, sudden-death timer, four AI tiers with reaction delays and movement prediction, league/tower/daily structure. Start by comparing each value with pokeio's current rules and write the adopted rule set in `shared/rules.js`.
+- [ ] R2 pokemon-showdown data layer: move/ability/item/learnset coverage, type chart and legality rules; use it to audit pokeio's fetched data for gaps (megas, regional forms, Gigantamax) and fill them with tests.
+- [ ] R3 pkmn-engine battle correctness: RNG-correct damage calculation and protocol ideas; property tests for damage/accuracy/status ordering.
+- [ ] R4 pokemon-emerald-arena real-time retrofits: dodge direction, move slots on action controls, hold-to-aim for aimed actions; keep aim-and-throw only for non-ball controls because binding item 10 / BR-CATCH removed ball throwing. Depends on: none.
+- [ ] R5 PokemonGameEngine overworld: map editor and region graph ideas; compare with pokeio's generated world map and improve town/route structure or authoring tools.
+- [ ] R6 Tuxemon progression: quest chains, NPC/monster-partner structure, content pipeline; design a quest/achievement layer for pokeio.
+- [ ] R7 pokerogue run structure: roguelike biome progression, node map, starter unlocks, daily runs, scaling curve; adopt a run-mode design that fits the slither arena.
+- [ ] R8 Cross-repo synthesis: one page in `docs/` comparing the seven engines with pokeio and ranking the adopted mechanics by measured impact (doc only, no code changes needed beyond the doc).

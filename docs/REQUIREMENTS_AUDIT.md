@@ -1,3 +1,5 @@
+> Note 2026-12-19: `docs/loop/BACKLOG.md` was folded into `plan.md` (section Frontier tracks) and deleted. BACKLOG line references below are historical.
+
 # Requirements audit — pokeio
 
 > Historical audit of the original 15-item `user_requirement.md` (2026-12-18). The binding file has since been expanded to 31 items and its delivered items 1–3 (body size) were removed after iteration 9 merged (`4f6ec15`); items 4–31 keep their original numbers. Use this audit only for the rows it covers.
