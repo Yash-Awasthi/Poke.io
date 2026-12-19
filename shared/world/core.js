@@ -1,6 +1,5 @@
 // WorldCore: core methods, mixed into World by sim.js.
 import {
-  BIOMES,
   BOSS_EVERY,
   BOT_NAMES,
   CELL,
@@ -30,6 +29,7 @@ import {
 import { BOT_TIERS, pickTeam } from '../rules.js';
 import { DISCOVER_RADIUS, SITE_TYPES, buildSites, hash32 } from '../sites.js';
 import { buildRelics } from '../story.js';
+import { climateAt as climateForTile, regionSkyPool } from '../climates.js';
 
 /**
  * The base layer of the World chain: state, ticking and lookups. `Base` is left loose on purpose, so
@@ -135,6 +135,12 @@ export function WorldCore(Base = class {}) {
     }
     biomeAt(x, y) {
       return this.world.biome((x / TILE) | 0, (y / TILE) | 0);
+    }
+    // BR-CLIMATE: pure per-tile climate id from the seed, tile coordinates and local biome (no RNG, no stored grid).
+    climateAt(x, y) {
+      const tx = clamp((x / TILE) | 0, 0, MAP - 1),
+        ty = clamp((y / TILE) | 0, 0, MAP - 1);
+      return climateForTile(this.world.seed, tx, ty, this.world.biome(tx, ty)).id;
     }
     regionOf(x, y) {
       return this.world.regionAt(clamp((x / TILE) | 0, 0, MAP - 1), clamp((y / TILE) | 0, 0, MAP - 1));
@@ -340,13 +346,8 @@ export function WorldCore(Base = class {}) {
       this.sky.forEach((s, i) => {
         if (Object.hasOwn(s, 'ev')) return;
         if ((s.t -= dt) > 0) return;
-        const mix = REGIONS[i].mix.map(b => BIOMES[b].n),
-          own = [];
-        if (mix.includes('Snowfield')) own.push('snow');
-        if (mix.includes('Desert')) own.push('sand');
-        if (mix.filter(n => n === 'Islands' || n === 'Beach').length) own.push('rain');
-        if (mix.includes('Volcano')) own.push('sun');
-        const k = this.pick([...SKIES, ...own, ...own]);
+        // BR-CLIMATE: sky weights follow the region's climate histogram (one biome sky per mix entry) with one RNG draw.
+        const k = this.pick(regionSkyPool(REGIONS[i].mix, SKIES));
         if (k !== s.k && k !== 'clear')
           this.fx.push({
             k: 'feed',

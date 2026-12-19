@@ -29,6 +29,7 @@ import { BASE, BASE_DECOR, baseRadius } from '/shared/bases.js';
 import { ACHIEVEMENTS, ACHIEVEMENT_FEED, achievementEarn, achievementEquip, achievementDefaults, achievementProgress, achievementStats, achievementTitle } from '/shared/achievements.js';
 import { SOCIAL } from '/shared/social.js';
 import { CLUBS, CLUB_FEED, clubClaim, clubDefaults, clubJoin, clubLeave, clubProgress } from '/shared/clubs.js';
+import { climateById } from '/shared/climates.js';
 
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => {
@@ -1308,11 +1309,13 @@ function hud(players, now) {
     box.classList.toggle('team-red', me.team === 'red');
     box.classList.toggle('team-blue', me.team !== 'red');
   });
-  setOnce('where', `${me.region}|${me.biome}|${me.town}`, () => {
+  const areaClim = me.climate ? climateById(me.climate) : null;
+  setOnce('where', `${me.region}|${me.biome}|${me.climate}|${me.town}`, () => {
     const t = me.town && renderer.towns.find(x => x.n === me.town && x.region === me.region);
     if (t) visited.add(t.id);
-    if (!me.dead) showSign(me.town || REGIONS[me.region]?.n, me.town ? `${REGIONS[me.region]?.n} · Pokémon Center` : BIOMES[me.biome]?.n);
-    setText('#where', `${REGIONS[me.region]?.n} · ${me.town ? `${me.town} (Pokémon Center: healing)` : BIOMES[me.biome]?.n}`);
+    const area = `${BIOMES[me.biome]?.n || ''}${areaClim ? ` - ${areaClim.n}` : ''}`;
+    if (!me.dead) showSign(me.town || REGIONS[me.region]?.n, me.town ? `${REGIONS[me.region]?.n} - Pokémon Center` : area);
+    setText('#where', `${REGIONS[me.region]?.n} - ${me.town ? `${me.town} (Pokémon Center: healing)` : area}`);
   });
   setOnce('bag', `${me.item}|${pcCount(me.pc)}`, () => {
     const it = HELD[me.item];
@@ -1660,6 +1663,10 @@ function renderMapPanel() {
   const panel = $('#mapPanel');
   panel.textContent = '';
   panel.append(el('div', 'mapHead', `${flyCost} · click a visited town`));
+  if (me?.climate) {
+    const c = climateById(me.climate);
+    if (c) panel.append(el('div', 'dim', `Climate: ${c.n} - ${Math.round(c.temp)} C, ${Math.round(c.hum * 100)}% humidity, ${Math.round(c.alt)} m - favors ${c.types.join('/')} types`));
+  }
   // BR-ACTIVITIES: race status line above the region rows; hidden/neutral text when idle.
   const raceLine = me?.race
     ? `Race: gate ${me.race.cp}/${me.race.gates?.length ?? RACE.gates} - ${Math.max(0, Math.ceil(me.race.lim - me.race.t))}s left - press T`
@@ -1735,6 +1742,7 @@ function renderMapPanel() {
         'mapStat',
         `${r.seen}/${r.towns} towns · ${r.badges}/${r.badgeTotal} badges${r.champs ? ` · ${r.champs}★` : ''} · ${r.natives.count} natives${r.q ? ` | Trail ${r.q.done}/${r.q.total}` : ''}`,
       ),
+      el('div', 'dim', `Climates: ${(r.climates || []).join(', ')}`),
       el('div', 'mapList', r.natives.names.join(', ') + (r.natives.more ? ` +${r.natives.more}` : '')),
     );
     row.title = r.arc;

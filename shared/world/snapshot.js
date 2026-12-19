@@ -152,6 +152,7 @@ export function WorldSnapshot(Base) {
         team: p.team || null,
         th: this.teamsOn ? teamScores(this.players.values()) : null,
         biome: this.biomeAt(p.x, p.y),
+        climate: this.climateAt(p.x, p.y),
         region: this.regionOf(p.x, p.y),
         town: p.town,
         party: p.party.map(m => ({
