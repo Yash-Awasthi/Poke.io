@@ -10,6 +10,10 @@ data manifest.
 
 ### Fixed
 
+- Polish fixes 0-9a (null-state client key handlers in biome-native/weather-fronts) and 0-9b (defer feature panel DOM/style work off the boot path) landed. Standalone browser tests green; full parallel npm test still has 5 page-load timeouts (card 0-10a).
+
+### Fixed
+
 - Wave 6 fixes: site-compass/team-audit/font-blessing/radar-sonar typecheck errors cleared (0-8a) and empty club-achievements/club-flair snapshots omitted (0-8b). Polish phase test agents: shared 810 tests clean, client null-state key guards and boot-time follow-ups carded 0-9a/0-9b.
 
 ### Added
