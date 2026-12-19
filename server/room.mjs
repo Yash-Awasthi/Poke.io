@@ -12,7 +12,7 @@ export function encodeSnapshot(snap, view = VIEW) {
     fx = items(snap.fx);
   // Same keys and the same undefined-dropping as JSON.stringify of an object, so `br: undefined` never leaks as
   // the literal string "undefined".
-  const meta = JSON.stringify({ t: snap.t, n: snap.n, br: snap.br, day: snap.day, sky: snap.sky, sites: snap.sites, ev: snap.ev, ex: snap.ex, tc: snap.tc, sv: snap.sv }).slice(1, -1);
+  const meta = JSON.stringify({ t: snap.t, n: snap.n, br: snap.br, day: snap.day, sky: snap.sky, sites: snap.sites, ev: snap.ev, ex: snap.ex, tc: snap.tc, sv: snap.sv, lb: snap.lb }).slice(1, -1);
   const join = (list, keep) => {
     let out = '[';
     let first = true;
@@ -99,6 +99,9 @@ export function createRoom({ world, mode = 'ffa', max = 30, bots = 20, view = VI
   const ORB_SEND = 2; // ticks of deltas repeated on every snapshot
   const ORB_KEEP = 40; // ticks kept for a catch-up request: 2 s at the 20 Hz tick
   const orbRing = [];
+  // BR-ACTIVITIES-S2: applied activity actions recorded for replay building: { t: tickNo, n: player name, m: message }.
+  const actions = [];
+  const RECORDED_ACTIONS = new Set(['race', 'fish', 'contest', 'bracket']);
   let tickNo = 0;
   const world_towns = world.towns;
 
@@ -110,7 +113,10 @@ export function createRoom({ world, mode = 'ffa', max = 30, bots = 20, view = VI
     fly: m => Number.isInteger(m.town) && m.town >= 0 && m.town < world_towns.length,
     reward: m => REWARDS.has(m.kind),
     challenge: m => Number.isInteger(m.id) && m.id > 0 && Number.isInteger(m.badges) && m.badges >= 0 && m.badges <= 8,
-    race: m => m.op === 'start',
+    race: m => m.op === 'start' || m.op === 'circuit',
+    fish: m => m.op === 'start' || m.op === 'reel',
+    contest: m => m.op === 'start',
+    bracket: m => m.op === 'start',
     base: m => m.op === 'pitch' || m.op === 'huddle' || (m.op === 'decor' && Number.isInteger(m.k) && m.k >= 0 && m.k < BASE_DECOR.length),
     coop: m => m.op === 'start',
     social: m => m.op === 'team' || ((m.op === 'trade' || m.op === 'duel') && Number.isInteger(m.id) && m.id > 0),
@@ -147,7 +153,10 @@ export function createRoom({ world, mode = 'ffa', max = 30, bots = 20, view = VI
     fly: (m, p) => world.fly(p, m.town),
     reward: (m, p) => world.reward(p, m.kind),
     challenge: (m, p) => world.challenge(p, m.id, m.badges),
-    race: (m, p) => world.startRace(p),
+    race: (m, p) => (m.op === 'circuit' ? world.startCircuit(p) : world.startRace(p)),
+    fish: (m, p) => world.fishAction(p, m.op),
+    contest: (m, p) => world.startContest(p),
+    bracket: (m, p) => world.startBracket(p),
     base: (m, p) => (m.op === 'pitch' ? world.pitchBase(p) : m.op === 'huddle' ? world.huddleBase(p) : world.decorateBase(p, m.k)),
     coop: (m, p) => world.startExpedition(p),
     social: (m, p) => world.socialAction(p, m.op, m.id),
@@ -255,7 +264,10 @@ export function createRoom({ world, mode = 'ffa', max = 30, bots = 20, view = VI
     } else if (typeof m.t !== 'string' || !Object.hasOwn(SCHEMAS, m.t)) {
       rejectMessage(`unknown message type ${String(m.t).slice(0, 20)}`);
     } else if (SCHEMAS[m.t](m, p)) {
-      ACTIONS[m.t](m, p);
+      if (RECORDED_ACTIONS.has(m.t)) {
+        const ok = ACTIONS[m.t](m, p);
+        if (ok) actions.push({ t: tickNo, n: p.name, m: { t: m.t, op: m.op } });
+      } else ACTIONS[m.t](m, p);
     } else {
       rejectMessage(`malformed ${m.t}`);
     }
@@ -318,5 +330,5 @@ export function createRoom({ world, mode = 'ffa', max = 30, bots = 20, view = VI
     world.flush();
   }
 
-  return { world, clients, viewers, stats, max, attach, handle, handleClose, fillBots, broadcast, tick, leader };
+  return { world, clients, viewers, stats, max, attach, handle, handleClose, fillBots, broadcast, tick, leader, actions };
 }

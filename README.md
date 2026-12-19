@@ -169,7 +169,8 @@ On phones, drag anywhere to move and tap the move buttons. Aiming is automatic.
 - **Region trails:** each region has a three-step trail (visit 2 towns, discover a regional site, earn 1 badge or the league title) tracked in the browser profile; the Journey panel and world map show progress, and finishing pays one Rare Candy.
 - See [`docs/QUESTLINE.md`](docs/QUESTLINE.md) for the region trail rules.
 - **Town Circuit race:** stand calm in a town and press `T` (or `START RACE` in the world map) to start a seeded three-gate race; passing the gates in order within 60 s pays 4x level-chunk EXP and 1 upgrade point once, timeouts and cancels pay nothing, and every race sets a 60 s cooldown.
-- See [`docs/ACTIVITIES.md`](docs/ACTIVITIES.md) for the race rules.
+- See [`docs/ACTIVITIES.md`](docs/ACTIVITIES.md) for the race and activity rules.
+- **Activity depth (BR-ACTIVITIES-S2):** `Shift+T` starts a 3-town Grand Circuit with route hints, `L` runs a seeded fishing competition near water, `K` enters a move-appeal contest in town and `Z` enters an 8-trainer battle bracket; wins pay EXP, upgrade points and medals, Info/Journey/the world map show medals and the activity leaderboard, and LAN rooms record applied activity actions for replays.
 - **Player camps:** press `B` on open land to pitch a camp, then `B` inside it to huddle with your party (heals active and bench partners, builds bond, 8 s cooldown); up to four decorations placed from the world map add small boons such as a lantern's slow heal or a wider signpost radius.
 - See [`docs/BASES.md`](docs/BASES.md) for the camp rules and decorations.
 - **Achievements and titles:** twelve profile achievements cover catches, shinies, badges, leagues, Trail Chapters, relics, exploration sites, camps, travelling trainers and level 50; the Journey panel lists milestone progress and lets you equip one of eight earned titles, shown on your Info card.

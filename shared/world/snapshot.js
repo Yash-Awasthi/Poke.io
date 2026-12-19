@@ -72,6 +72,8 @@ export function WorldSnapshot(Base) {
       }));
       const z = this.zones.map(q => ({ id: q.id, x: q.x, y: q.y, r: q.r, t: q.ty, mv: q.mv, env: q.env || null }));
       const zn = this.zone;
+      // BR-ACTIVITIES-S2: activity leaderboard only while at least one player has earned medal points.
+      const lb = typeof this.activityBoard === 'function' ? this.activityBoard() : [];
       const br = zn && {
         x: Math.round(zn.x),
         y: Math.round(zn.y),
@@ -100,6 +102,7 @@ export function WorldSnapshot(Base) {
         ...(this.exp ? { ex: this.expeditionSnapshot() } : {}),
         ...(this.tc ? { tc: this.tcSnapshot() } : {}),
         ...(this.survey ? { sv: this.surveySnapshot() } : {}),
+        ...(lb.length ? { lb } : {}),
       };
     }
     mine(p) {
@@ -180,13 +183,60 @@ export function WorldSnapshot(Base) {
               race: {
                 town: p.race.town,
                 cp: p.race.cp,
-                gates: p.race.gates.map(g => ({ x: g.x, y: g.y })),
+                gates: p.race.gates.map(g => (typeof g.tn === 'string' && g.tn ? { x: g.x, y: g.y, t: g.tn } : { x: g.x, y: g.y })),
                 t: Math.round(p.race.t * 10) / 10,
                 lim: p.race.lim,
+                ...(p.race.circuit ? { circuit: 1, legs: Array.isArray(p.race.legs) ? p.race.legs.map(l => l.n) : [] } : {}),
               },
             }
           : {}),
         ...((p.raceCd ?? 0) > 0 ? { raceCd: Math.round(p.raceCd * 10) / 10 } : {}),
+        // BR-ACTIVITIES-S2: fishing, contest, bracket, medals and the activity cooldown appear only while active or earned.
+        ...(p.fish
+          ? {
+              fish: {
+                bx: Math.round(p.fish.bx),
+                by: Math.round(p.fish.by),
+                bite: p.fish.bite ? 1 : 0,
+                cast: p.fish.cast,
+                casts: p.fish.casts,
+                pts: p.fish.pts,
+                rival: p.fish.rival,
+                t: Math.round(p.fish.t * 10) / 10,
+                lim: p.fish.lim,
+              },
+            }
+          : {}),
+        ...(p.contest
+          ? {
+              contest: {
+                town: p.contest.town,
+                tn: p.contest.tn,
+                round: p.contest.round,
+                rounds: p.contest.rounds,
+                pts: p.contest.pts,
+                rival: p.contest.rival,
+                t: Math.round(p.contest.t * 10) / 10,
+                lim: p.contest.lim,
+              },
+            }
+          : {}),
+        ...(p.bracket
+          ? {
+              bracket: {
+                town: p.bracket.town,
+                tn: p.bracket.tn,
+                round: p.bracket.round,
+                rounds: p.bracket.rounds,
+                wins: p.bracket.wins,
+                alive: Array.isArray(p.bracket.alive) ? p.bracket.alive.length : 0,
+                t: Math.round(p.bracket.t * 10) / 10,
+                lim: p.bracket.lim,
+              },
+            }
+          : {}),
+        ...(p.act && typeof p.act === 'object' ? { act: { pts: p.act.pts | 0, medals: p.act.medals && typeof p.act.medals === 'object' ? { ...p.act.medals } : {} } } : {}),
+        ...((p.actCd ?? 0) > 0 ? { actCd: Math.round(p.actCd * 10) / 10 } : {}),
         ...(p.camp ? { camp: this.baseMine(p) } : {}),
         ...(this.exp && this.exp.members && this.exp.members.has(p.id) ? { ex: this.expeditionMine(p) } : {}),
         ...(typeof this.eggMine === 'function' ? this.eggMine(p) : {}),

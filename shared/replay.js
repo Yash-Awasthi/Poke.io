@@ -2,7 +2,7 @@
 // The browser-safe half lives in replay-player.js; only this file may reach for node:crypto.
 import crypto from 'node:crypto';
 
-export { REPLAY_VERSION, DEFAULT_DT, makeReplay, encodeReplay, decodeReplay, playReplay } from './replay-player.js';
+export { REPLAY_VERSION, DEFAULT_DT, makeReplay, encodeReplay, decodeReplay, playReplay, applyReplayAction } from './replay-player.js';
 
 // One hash over everything a viewer would see: the snapshot plus each named player's private state.
 export function hashWorld(w, names = []) {
