@@ -71,6 +71,9 @@ export function WorldCore(Base = class {}) {
         this.relics = [];
       }
       if (!Array.isArray(this.relics)) this.relics = [];
+      // BR-COOP: active co-op expedition state (null while idle) and its sequence counter.
+      this.exp = null;
+      this.expSeq = 0;
       this.map = this.world;
       this.towns = this.world.towns;
       this.players = new Map();
@@ -294,6 +297,7 @@ export function WorldCore(Base = class {}) {
       this.stepSky(dt);
       this.stepEvents(dt);
       if (this.trainersOn) this.upkeepWanderers();
+      if (this.exp) this.stepExpedition(dt);
       const want = Math.min(ORBS, 1000 * Math.max(1, this.anchors().length));
       for (let i = 0; i < 40 && this.ambient < want; i++) this.spawnOrb();
       this.recycle();

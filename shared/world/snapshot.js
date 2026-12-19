@@ -97,6 +97,7 @@ export function WorldSnapshot(Base) {
         sky: this.sky.map(s => s.k),
         sites: (Array.isArray(this.sites) ? this.sites : []).map(s => ({ id: s.id, x: Math.round(s.x), y: Math.round(s.y), t: s.type, n: s.n || s.type || '', r: s.radius })),
         ev: this.ev ? { k: this.ev.k, r: this.ev.r, ph: this.ev.ph, t: Math.ceil(Math.max(0, this.ev.t)) } : null,
+        ...(this.exp ? { ex: this.expeditionSnapshot() } : {}),
       };
     }
     mine(p) {
@@ -184,6 +185,7 @@ export function WorldSnapshot(Base) {
           : {}),
         ...((p.raceCd ?? 0) > 0 ? { raceCd: Math.round(p.raceCd * 10) / 10 } : {}),
         ...(p.camp ? { camp: this.baseMine(p) } : {}),
+        ...(this.exp && this.exp.members && this.exp.members.has(p.id) ? { ex: this.expeditionMine(p) } : {}),
       };
     }
   };

@@ -1005,6 +1005,8 @@ export function WorldCombat(Base) {
       if (!p.wild || p.boss || (killer && !killer.bot)) {
         this.fx.push({ k: 'feed', s: p.killer ? `${p.killer} KO'd ${label}` : `${label} fainted` });
       }
+      // BR-COOP: report expedition foes to the active expedition after the normal KO bookkeeping.
+      if (p.expedition && typeof this.expeditionFoeDefeated === 'function') this.expeditionFoeDefeated(p, killer);
     }
   };
 }

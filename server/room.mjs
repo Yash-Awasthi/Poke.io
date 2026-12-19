@@ -11,7 +11,7 @@ export function encodeSnapshot(snap, view = VIEW) {
     fx = items(snap.fx);
   // Same keys and the same undefined-dropping as JSON.stringify of an object, so `br: undefined` never leaks as
   // the literal string "undefined".
-  const meta = JSON.stringify({ t: snap.t, n: snap.n, br: snap.br, day: snap.day, sky: snap.sky, sites: snap.sites, ev: snap.ev }).slice(1, -1);
+  const meta = JSON.stringify({ t: snap.t, n: snap.n, br: snap.br, day: snap.day, sky: snap.sky, sites: snap.sites, ev: snap.ev, ex: snap.ex }).slice(1, -1);
   const join = (list, keep) => {
     let out = '[';
     let first = true;
@@ -108,6 +108,7 @@ export function createRoom({ world, mode = 'ffa', max = 30, bots = 20, view = VI
     challenge: m => Number.isInteger(m.id) && m.id > 0 && Number.isInteger(m.badges) && m.badges >= 0 && m.badges <= 8,
     race: m => m.op === 'start',
     base: m => m.op === 'pitch' || m.op === 'huddle' || (m.op === 'decor' && Number.isInteger(m.k) && m.k >= 0 && m.k < BASE_DECOR.length),
+    coop: m => m.op === 'start',
     respawn: m => typeof m.sp === 'string' && m.sp.length > 0 && m.sp.length <= 40,
     chat: m => typeof m.s === 'string',
   };
@@ -142,6 +143,7 @@ export function createRoom({ world, mode = 'ffa', max = 30, bots = 20, view = VI
     challenge: (m, p) => world.challenge(p, m.id, m.badges),
     race: (m, p) => world.startRace(p),
     base: (m, p) => (m.op === 'pitch' ? world.pitchBase(p) : m.op === 'huddle' ? world.huddleBase(p) : world.decorateBase(p, m.k)),
+    coop: (m, p) => world.startExpedition(p),
     respawn: (m, p) => world.respawn(p, m.sp, cleanOpts(m.opts)),
     chat: (m, p) => {
       const s = m.s.trim().slice(0, 120),

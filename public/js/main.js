@@ -1128,7 +1128,7 @@ function hud(players, now) {
     const bond = bondValue(rawBond) !== null ? bondRead(rawBond) : null;
     setOnce(
       'st',
-      `${p.s}|${me.temp?.k}|${me.temp?.t}|${me.wx?.t}|${me.wx?.s}|${p.pt}|${me.streak}|${me.duel ? 1 : 0}|${p.dl ? 1 : 0}|${me.race ? `R:${me.race.cp}:${Math.ceil(me.race.lim - me.race.t)}` : ''}${(me.raceCd ?? 0) > 0 && !me.race ? `|rc:${Math.ceil(me.raceCd)}` : ''}|${assist ? `${assist.cls}:${assist.text}` : ''}${hot ? '|' + hot.key : ''}${env ? '|' + env.kind : ''}${tr ? '|' + tr.name : ''}${bond ? '|bd:' + bond.value + ':' + bond.key : ''}`,
+      `${p.s}|${me.temp?.k}|${me.temp?.t}|${me.wx?.t}|${me.wx?.s}|${p.pt}|${me.streak}|${me.duel ? 1 : 0}|${p.dl ? 1 : 0}|${me.race ? `R:${me.race.cp}:${Math.ceil(me.race.lim - me.race.t)}` : ''}${(me.raceCd ?? 0) > 0 && !me.race ? `|rc:${Math.ceil(me.raceCd)}` : ''}|${me.ex ? `E:${me.ex.wave}:${me.ex.foes}:${Math.ceil(me.ex.lim - me.ex.t)}` : ''}|${assist ? `${assist.cls}:${assist.text}` : ''}${hot ? '|' + hot.key : ''}${env ? '|' + env.kind : ''}${tr ? '|' + tr.name : ''}${bond ? '|bd:' + bond.value + ':' + bond.key : ''}`,
       () => {
         const box = $('#meStatus');
         if (!box) return;
@@ -1189,6 +1189,12 @@ function hud(players, now) {
           box.append(b, ' ');
         }
         if (me.temp) box.append(`${me.temp.k === 'mega' ? 'MEGA' : 'DMAX'} ${me.temp.t}s `);
+        if (me.ex) {
+          // BR-COOP: expedition wave/foes/timer badge, keyed into setOnce('st') above.
+          const b = el('span', 'badge', `EXPEDITION ${me.ex.wave}/${me.ex.waves} ${me.ex.foes} foes ${Math.max(0, Math.ceil(me.ex.lim - me.ex.t))}s`);
+          b.title = 'Co-op expedition: clear every wave before the timer runs out';
+          box.append(b, ' ');
+        }
         if (me.race) {
           // BR-ACTIVITIES: Town Circuit timer badge (gate progress and seconds left), keyed into setOnce('st') above.
           const b = el('span', 'badge', `RACE ${me.race.cp}/${me.race.gates?.length ?? RACE.gates} ${Math.max(0, Math.ceil(me.race.lim - me.race.t))}s`);
@@ -1557,6 +1563,11 @@ function renderMapPanel() {
       ? `Race cooldown: ${Math.ceil(me.raceCd)}s`
       : 'Race: stand calm in a town and press T or START RACE';
   panel.append(el('div', 'dim', raceLine));
+  // BR-COOP: expedition status or hint under the race line.
+  const expLine = me?.ex
+    ? `Expedition: wave ${me.ex.wave}/${me.ex.waves} - ${me.ex.foes} foes left - ${Math.max(0, Math.ceil(me.ex.lim - me.ex.t))}s`
+    : 'Expedition: stand at a hidden exploration site and press E';
+  panel.append(el('div', 'dim', expLine));
   // BR-BASES: camp status line and one-place decoration shelf inside the world map panel.
   if (me) {
     const camp = el('div', 'dim');
@@ -1887,6 +1898,7 @@ addEventListener('keydown', e => {
   else if (e.code === 'KeyO') toggleMap();
   else if (e.code === 'KeyP') saveShot();
   else if (e.code === 'KeyT' && !e.repeat) src.race();
+  else if (e.code === 'KeyE' && !e.repeat) src.coop();
   else if (e.code === 'KeyB' && !e.repeat) baseAuto();
   else if (e.code === 'KeyJ') {
     if ($('#journey').hidden) openJourney();

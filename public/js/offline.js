@@ -43,6 +43,9 @@ export class Offline {
     else if (op === 'huddle') this.w.huddleBase(this.me);
     else this.w.decorateBase(this.me, k);
   }
+  coop() {
+    this.w.startExpedition(this.me);
+  }
   upgrade(i) {
     this.w.upgrade(this.me, i);
   }
