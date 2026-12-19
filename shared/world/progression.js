@@ -47,6 +47,7 @@ export function WorldProgression(Base) {
       // Discovered hidden sites and regional relics survive respawn: reset never clears them and draws no extra RNG.
       const disc = Array.isArray(p.disc) ? p.disc : [];
       const relics = Array.isArray(p.relics) ? p.relics : [];
+      const camp = p.camp || null;
       Object.assign(p, {
         sp,
         form: this.d.species[sp].base,
@@ -126,6 +127,7 @@ export function WorldProgression(Base) {
       });
       p.disc = disc;
       p.relics = relics;
+      p.camp = camp;
       p.bd = clampBond(p.bd ?? (p.wild ? BOND.wildStart : BOND.start));
       p.bdDist = p.bdDist ?? 0;
       // Trait comes from a pure hash (no main RNG draw), so it leaves the shiny/iv/nat draw order above untouched.

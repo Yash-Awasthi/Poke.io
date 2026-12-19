@@ -194,6 +194,8 @@ export function WorldMovement(Base) {
       if (Math.hypot(q.x - p.x, q.y - p.y) > DUEL.leash) return this.endDuel(p, 'leash');
     }
     step(p, dt) {
+      // BR-BASES: camp timers and the lantern aura tick before the dead early-return.
+      if (p.camp) this.stepBase(p, dt);
       // BR-ACTIVITIES: tick the race timer before the dead early-return, and cancel a race if its runner dies.
       if ((p.raceCd ?? 0) > 0) p.raceCd = Math.max(0, p.raceCd - dt);
       if (p.race) {

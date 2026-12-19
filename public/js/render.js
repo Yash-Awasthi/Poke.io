@@ -576,6 +576,13 @@ export class Renderer {
       }
     }
 
+    // 3d. BR-BASES: player camps (radius ring, tent and decoration dots) drawn under entities; FX_TOKENS only.
+    for (const p of snap.p || []) {
+      const b = p.camp;
+      if (!b || !Number.isFinite(b.x) || !Number.isFinite(b.y) || !vis(b.x, b.y, 260)) continue;
+      drawBaseMarker(g, b, now, z);
+    }
+
     // 4. Battle-royale ring floor decal (moved before orbs/entities).
     if (snap.br) this.drawZone2(snap.br, cx, cy, z, now, M);
     // 4b. BR-CATCH duels: dashed arena ring around each live pair, under orbs/entities.
@@ -2025,6 +2032,43 @@ function drawRaceGate(g, x, y, active, done, now, z = 1) {
     g.beginPath();
     g.ellipse(0, 0, rad * 0.55, rad * 0.3, 0, 0, Math.PI * 2);
     g.stroke();
+  }
+  g.restore();
+}
+
+// BR-BASES: camp marker under entities; dashed radius ring, tent glyph and one dot per placed decoration.
+function drawBaseMarker(g, b, now, z = 1) {
+  if (!g || !Number.isFinite(b.x) || !Number.isFinite(b.y)) return;
+  const s = z || 1,
+    r = Number.isFinite(b.r) && b.r > 0 ? b.r : 150;
+  g.save();
+  g.translate(b.x, b.y);
+  g.globalAlpha = 0.35;
+  g.strokeStyle = FX_TOKENS.paper;
+  g.lineWidth = 2 / s;
+  if (typeof g.setLineDash === 'function') g.setLineDash([10 / s, 8 / s]);
+  g.beginPath();
+  g.ellipse(0, 0, r, r * 0.55, 0, 0, Math.PI * 2);
+  g.stroke();
+  if (typeof g.setLineDash === 'function') g.setLineDash([]);
+  g.globalAlpha = 0.9;
+  g.fillStyle = FX_TOKENS.level;
+  g.strokeStyle = FX_TOKENS.ink;
+  g.lineWidth = 2 / s;
+  g.beginPath();
+  g.moveTo(0, -24 / s);
+  g.lineTo(22 / s, 8 / s);
+  g.lineTo(-22 / s, 8 / s);
+  g.closePath();
+  g.fill();
+  g.stroke();
+  const n = Array.isArray(b.d) ? Math.min(b.d.length, 4) : 0;
+  for (let i = 0; i < n; i++) {
+    const a = (Math.PI * 2 * i) / 4 + Math.PI / 4;
+    g.fillStyle = FX_TOKENS.buff;
+    g.beginPath();
+    g.arc((Math.cos(a) * 34) / s, (Math.sin(a) * 20) / s, 4 / s, 0, Math.PI * 2);
+    g.fill();
   }
   g.restore();
 }

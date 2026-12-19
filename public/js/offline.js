@@ -38,6 +38,11 @@ export class Offline {
   race() {
     this.w.startRace(this.me);
   }
+  base(op, k) {
+    if (op === 'pitch') this.w.pitchBase(this.me);
+    else if (op === 'huddle') this.w.huddleBase(this.me);
+    else this.w.decorateBase(this.me, k);
+  }
   upgrade(i) {
     this.w.upgrade(this.me, i);
   }
