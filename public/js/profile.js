@@ -1,6 +1,8 @@
 import { questlineDefaults } from '../../shared/questline.js';
 import { achievementDefaults } from '../../shared/achievements.js';
 import { clubDefaults } from '../../shared/clubs.js';
+import { CANDY, candyDefaults, candyLevelDefaults, candyCount, candyBonus as candyBonusOf, candyStartLevel, candyAdd as addCandy, candyBuy as buyCandy } from '../../shared/candy.js';
+import { researchDefaults } from '../../shared/research.js';
 // Trainer profile kept in this browser: Pokédex, unlocked starters, per-line catch mastery, shiny unlocks, lifetime stats.
 const KEY = 'pokeio-profile';
 export const STARTERS = [
@@ -50,6 +52,10 @@ export class Profile {
     this.p.achievements = achievementDefaults(this.p.achievements);
     // BR-CLUBS: active club and claimed goal masks; legacy or malformed values collapse cleanly.
     this.p.clubs = clubDefaults(this.p.clubs);
+    // BR-EGGS-b: species candy counts, starting-level bonuses and today's deterministic research ledger.
+    this.p.candy = candyDefaults(this.p.candy);
+    this.p.candyLv = candyLevelDefaults(this.p.candyLv);
+    this.p.research = researchDefaults(this.p.research);
     this.dirty = false;
   }
 
@@ -100,6 +106,8 @@ export class Profile {
     this.see(sp);
     this.p.caught[sp] = (this.p.caught[sp] || 0) + 1;
     this.p.lines[r] = before + 1;
+    // BR-EGGS-b: catching a species line also earns its candy (dirty is set below).
+    addCandy(this.p.candy, r, CANDY.catch);
     if (shiny) this.p.shiny[r] = 1;
     const name = this.d.species[r].n;
     if (!before && !STARTERS.includes(r)) news.push(`${name} unlocked as a starter!`);
@@ -109,6 +117,29 @@ export class Profile {
     return news;
   }
 
+  // BR-EGGS-b species candy: counts per species-line root, spending 10 for +1 starting level up to +5.
+  candy(sp) {
+    return candyCount(this.p.candy, this.root(sp));
+  }
+  candyBonus(sp) {
+    return candyBonusOf(this.p.candyLv, this.root(sp));
+  }
+  candyStart(sp) {
+    return candyStartLevel(this.p.candyLv, this.root(sp));
+  }
+  candyAdd(sp, n) {
+    const r = this.root(sp),
+      added = addCandy(this.p.candy, r, n);
+    if (added > 0) this.dirty = true;
+    return added;
+  }
+  candyBuy(sp) {
+    this.p.candy = candyDefaults(this.p.candy);
+    this.p.candyLv = candyLevelDefaults(this.p.candyLv);
+    const res = buyCandy(this.p.candy, this.p.candyLv, this.root(sp));
+    if (res.ok) this.dirty = true;
+    return res;
+  }
   badges(region) {
     return this.p.badges?.[region] || [];
   }

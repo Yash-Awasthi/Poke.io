@@ -3,6 +3,7 @@ import { TRAITS, traitFor } from '../personality.js';
 import { isOwnType, tutorAtLevel, tutorEntries } from '../typedMoves.js';
 import { ABIL, HELD, HELD_NAMES, MON_KEYS, PARTY_MAX, PC_MAX, SPAWN_PROT, UPGRADE_MAX, UPGRADE_STEP, WEATHER, bodySize, calcStat, clamp, cooldown, natureMul, pickAbility } from './util.js';
 import { BOND, bondTier, clampBond } from '../friendship.js';
+import { CANDY } from '../candy.js';
 
 const LEARNSET_SRC = 0,
   TUTOR_SRC = 1;
@@ -45,13 +46,16 @@ export function WorldProgression(Base) {
       const ok = p.wild || p.npc || this.starterSet.has(sp) || (!p.bot && this.legendSet.has(sp));
       if (!ok) sp = this.pick(this.starters);
       // Discovered hidden sites and regional relics survive respawn: reset never clears them and draws no extra RNG.
+      // BR-EGGS-b: species-candy starting-level bonus from client opts (clamped here as well as in room cleanOpts).
+      const startBonus = !p.bot && !p.wild ? clamp((p.opts?.start ?? 0) | 0, 0, CANDY.maxBonus) : 0;
+      const startLvl = clamp(lvl + startBonus, 1, 100);
       const disc = Array.isArray(p.disc) ? p.disc : [];
       const relics = Array.isArray(p.relics) ? p.relics : [];
       const camp = p.camp || null;
       Object.assign(p, {
         sp,
         form: this.d.species[sp].base,
-        lvl,
+        lvl: startLvl,
         shiny: this.rand() < 1 / 512,
         cd: [0, 0, 0, 0],
         st: [0, 0, 0, 0, 0],
@@ -132,10 +136,10 @@ export function WorldProgression(Base) {
       p.bdDist = p.bdDist ?? 0;
       // Trait comes from a pure hash (no main RNG draw), so it leaves the shiny/iv/nat draw order above untouched.
       p.tr = traitFor(this.seed, p.sp, p.iv, p.id, p.rf);
-      p.exp = this.expAt(sp, lvl);
+      p.exp = this.expAt(sp, startLvl);
       // Mastery (from catching this line) pre-unlocks moves from later in the learnset.
       const mastery = p.bot ? 0 : clamp(p.opts?.mastery | 0, 0, 5);
-      p.moves = this.startMoves(p.form, lvl + mastery * 8);
+      p.moves = this.startMoves(p.form, startLvl + mastery * 8);
       if (!p.bot && p.opts?.shiny) p.shiny = true;
       this.recalc(p);
       p.trail = [];

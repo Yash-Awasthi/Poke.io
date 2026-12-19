@@ -130,8 +130,24 @@ export function WorldSocial(Base) {
       q.friendlyCd = SOCIAL.friendlyCd;
       const x = Math.round((p.x + q.x) / 2),
         y = Math.round((p.y + q.y) / 2);
-      this.fx.push({ k: 'txt', id: p.id, x: Math.round(p.x), y: Math.round(p.y), s: winner === p ? SOCIAL_FEED.duelWin(q.name || 'Trainer') : SOCIAL_FEED.duelLose(q.name || 'Trainer') });
-      this.fx.push({ k: 'txt', id: q.id, x: Math.round(q.x), y: Math.round(q.y), s: winner === q ? SOCIAL_FEED.duelWin(p.name || 'Trainer') : SOCIAL_FEED.duelLose(p.name || 'Trainer') });
+      this.fx.push({
+        k: 'txt',
+        id: p.id,
+        x: Math.round(p.x),
+        y: Math.round(p.y),
+        duel: 1,
+        win: winner === p ? 1 : 0,
+        s: winner === p ? SOCIAL_FEED.duelWin(q.name || 'Trainer') : SOCIAL_FEED.duelLose(q.name || 'Trainer'),
+      });
+      this.fx.push({
+        k: 'txt',
+        id: q.id,
+        x: Math.round(q.x),
+        y: Math.round(q.y),
+        duel: 1,
+        win: winner === q ? 1 : 0,
+        s: winner === q ? SOCIAL_FEED.duelWin(p.name || 'Trainer') : SOCIAL_FEED.duelLose(p.name || 'Trainer'),
+      });
       this.fx.push({ k: 'feed', s: SOCIAL_FEED.duel(winner.name || 'Trainer', loser.name || 'Trainer', ws, ls), x, y });
       return true;
     }
