@@ -6,16 +6,20 @@ const off = new Set();
 
 // Panel hooks update DOM readouts. Running all of them every frame dominates boot
 // and steady-state main-thread time with 100+ feature modules, so throttle them
-// and keep the first cycle off the initial page-load path (run it on window load).
+// and defer the first cycle only while the DOM is still parsing.
 const PANEL_INTERVAL_MS = 100;
 const docRef = typeof document !== 'undefined' ? document : null;
 const winRef = typeof window !== 'undefined' ? window : null;
-let loadReady = !docRef || !winRef || typeof winRef.addEventListener !== 'function'
-  || docRef.readyState === 'complete' || !docRef.readyState;
-let loadBound = false;
+let readyBound = false;
 let panelPending = false;
 let panelState = null;
 let lastPanelAt = -Infinity;
+
+function domReady() {
+  if (!docRef) return true;
+  const rs = docRef.readyState;
+  return !rs || rs === 'complete' || rs === 'interactive';
+}
 
 function clockMs() {
   try {
@@ -112,28 +116,35 @@ export function featureKey(state, ev) {
   return false;
 }
 
-// Runs each enabled module's panel hook (throttled; first run deferred to page load in browsers).
+// Runs each enabled module's panel hook (throttled; first run waits for DOM readiness).
 function runPanels() {
   lastPanelAt = clockMs();
   const state = panelState;
   for (const mod of list) call(mod, 'panel', [state]);
 }
 
-function onPageLoad() {
-  loadReady = true;
-  if (!panelPending) return;
+function onDomReady() {
+  if (!panelPending || !domReady()) return;
   panelPending = false;
   runPanels();
 }
 
+function bindReady() {
+  if (readyBound) return;
+  readyBound = true;
+  if (docRef && typeof docRef.addEventListener === 'function') {
+    docRef.addEventListener('DOMContentLoaded', onDomReady, { once: true });
+  }
+  if (winRef && typeof winRef.addEventListener === 'function') {
+    winRef.addEventListener('load', onDomReady, { once: true });
+  }
+}
+
 export function featurePanel(state) {
   panelState = state;
-  if (!loadReady) {
+  if (!domReady()) {
     panelPending = true;
-    if (!loadBound && winRef && typeof winRef.addEventListener === 'function') {
-      loadBound = true;
-      winRef.addEventListener('load', onPageLoad, { once: true });
-    }
+    bindReady();
     return;
   }
   const now = clockMs();
