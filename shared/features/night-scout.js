@@ -225,7 +225,7 @@ function pruneCooldowns(st, players) {
  *
  * @param {object} world authoritative world
  * @param {object} p player row (or actor-shaped object)
- * @param {object} msg routed input message
+ * @param {{op?: string}} msg routed input message
  * @returns {void}
  */
 export function input(world, p, msg) {

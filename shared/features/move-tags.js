@@ -165,6 +165,23 @@ function tutorFlag(tutorSet, mv) {
 }
 
 /**
+ * @returns {[number, number, string]}
+ */
+function emptyRow() {
+  return [0, 0, ''];
+}
+
+/**
+ * @param {number} own
+ * @param {number} tut
+ * @param {string} label
+ * @returns {[number, number, string]}
+ */
+function buildRow(own, tut, label) {
+  return [own, tut, label];
+}
+
+/**
  * Annotate one move slot for the given Pokémon types.
  * Returns `[own, tutor, type]` where `own` marks a move whose type is among
  * `types`, `tutor` marks a move id present in the own-type tutor table, and
@@ -175,14 +192,6 @@ function tutorFlag(tutorSet, mv) {
  * @param {Set<string> | null | undefined} tutorSet
  * @returns {[number, number, string]}
  */
-function emptyRow() {
-  return [0, 0, ''];
-}
-
-function buildRow(own, tut, label) {
-  return [own, tut, label];
-}
-
 export function tagMove(types, mv, moves, tutorSet) {
   if (!isNonEmptyString(mv)) return emptyRow();
   const move = lookupMove(moves, mv);
