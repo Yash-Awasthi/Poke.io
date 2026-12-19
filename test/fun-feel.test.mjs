@@ -200,7 +200,7 @@ test('smart statusScore: deterministic heal/shield/weather/ailment values with n
   assert.equal(w.statusScore(p, f, shield, 150), 80);
   const weather = { k: 'weather', c: 'status' };
   assert.equal(w.statusScore(p, f, weather, 200), 55);
-  p.wx = { t: 'rain', time: 5 };
+  w.setWeather('water', 5, p);
   assert.equal(w.statusScore(p, f, weather, 200), 0);
   const ail = { k: 'proj', c: 'status', ail: 'burn' };
   assert.equal(w.statusScore(p, f, ail, 200), 60);

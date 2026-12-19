@@ -26,6 +26,7 @@ import {
   typeMul,
 } from './util.js';
 import { CATCH, HOT, MELEE, OWN_AOE, SIGNATURE, sameTeam } from '../rules.js';
+import { FIELD_WEATHER, weatherBlocks, weatherKind, weatherTakenMul } from '../fieldWeather.js';
 import { signatureMoveId } from '../signatures.js';
 import { ENV, terrainReaction } from '../terrainCombat.js';
 import { TRAITS } from '../personality.js';
@@ -336,8 +337,10 @@ export function WorldCombat(Base) {
       } else if (kind === 'shield') {
         p.shield = 1.2;
       } else if (kind === 'weather') {
-        p.wx = { t: WEATHER[name], time: 20 };
-        f.s = { water: 'Rain', fire: 'Harsh sun', rock: 'Sandstorm', ice: 'Snow' }[WEATHER[name]] || 'Terrain';
+        // BR-6: weather moves set the shared field weather (not a personal aura) for every entity on the field.
+        const k = weatherKind(WEATHER[name] || type);
+        this.setWeather(k, FIELD_WEATHER.time, p);
+        f.s = k ? FIELD_WEATHER.kinds[k].label : 'Terrain';
       } else if (kind === 'melee') {
         // BR-FUN-R1: dart forward along the aim line first; the slash resolves at the landing point. A target
         // already inside the standing slash radius skips the lunge so a close foe is never overshot.
@@ -617,6 +620,7 @@ export function WorldCombat(Base) {
       this.proj = [];
       this.zones = [];
       this.strikes = [];
+      this.field = null;
       this.initZone();
       const ts = this.trainers();
       for (const p of ts) if (!p.bot) this.reset(p, p.pref);
@@ -626,7 +630,7 @@ export function WorldCombat(Base) {
     atkMul(a, phys) {
       const A = a.A,
         I = this.held(a);
-      if (!phys) return (A.spa || 1) * (I.spa || 1) * (A.solar && a.wx?.t === 'fire' ? 1.5 : 1);
+      if (!phys) return (A.spa || 1) * (I.spa || 1) * (A.solar && this.weatherTypeAt(a) === 'fire' ? 1.5 : 1);
       return (A.atk || 1) * (I.atk || 1) * (A.guts && a.status ? 1.5 : 1);
     }
     defMul(q, phys) {
@@ -646,7 +650,8 @@ export function WorldCombat(Base) {
         I = this.held(a),
         pw = o.pw || m.p || 50,
         low = a.hp / a.mh;
-      let k = (A.power || 1) * (I.power || 1) * (a.wx?.t === type ? 1.5 : 1);
+      // BR-6: field weather boosts or weakens move types for every attacker on the field (no personal aura).
+      let k = (A.power || 1) * (I.power || 1) * this.fieldMul(type);
       if (BIOMES[this.biomeAt(a.x, a.y)].types.includes(type)) k *= 1.3;
       k *= SKY_BOOST[this.skyAt(a.x, a.y)]?.[type] || 1;
       k *= CLIMATE_BOOST[this.climateAt(a.x, a.y)]?.[type] || 1;
@@ -685,6 +690,8 @@ export function WorldCombat(Base) {
       if (A.filter && eff > 1) k *= 0.75;
       if (A.fluffy) k *= (o.contact ? 0.5 : 1) * (type === 'fire' ? 2 : 1);
       if ((q.A?.drySkin || q.ab === 'dry-skin') && type === 'fire') k *= 1.25;
+      // BR-6: Misty Terrain shields grounded defenders from Dragon moves.
+      if (this.grounded(q)) k *= weatherTakenMul(this.fieldKind(), type);
       // BR-PERSONALITY: protective cuts incoming damage; it is a personality trait, not an ability, so a.A.moldBreaker does not suppress it.
       if (this.persona(q) === 'protective') k *= 0.92;
       return k;
@@ -892,6 +899,8 @@ export function WorldCombat(Base) {
     applyStatus(q, ail, by) {
       // Duel isolation: a duelist only receives status from itself or its mutual partner, and a duelist cannot status bystanders.
       if ((q.duel || by?.duel) && !this.duelOkay(by, q)) return false;
+      // BR-6: field terrain blocks statuses on grounded targets (Electric: sleep, Psychic: confusion, Misty: major statuses).
+      if (this.grounded(q) && weatherBlocks(this.fieldKind(), ail)) return false;
       if (q.status || !AILMENT_TIME[ail] || q.A.noStatus?.includes(ail)) return false;
       q.status = ail;
       q.statusT = AILMENT_TIME[ail] * (q.A.shortStatus ? 0.5 : 1);

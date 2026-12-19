@@ -33,7 +33,24 @@ import { CANDY, CANDY_FEED } from '/shared/candy.js';
 import { RESEARCH, RESEARCH_FEED, RESEARCH_RULE } from '/shared/research.js';
 import { Research } from './research.js';
 import { RESEARCH_STOP, RESEARCH_STOP_FEED, claimResearchStop, researchStops } from '/shared/researchStops.js';
-import { climateById, CLIMATES, CLIMATE_AMBIENT, seasonPhase, seasonName, climateLevelShift } from '/shared/climates.js';
+import {
+  climateById,
+  CLIMATES,
+  CLIMATE_AMBIENT,
+  CLIMATE_STORY,
+  CLIMATE_CODEX_RULE,
+  CLIMATE_FEED,
+  SEASON,
+  climateAmbientCue,
+  climateCodexDefaults,
+  climateCodexSee,
+  climateStoryProgress,
+  climateSurveyProgress,
+  seasonPhase,
+  seasonName,
+  seasonIndex,
+  climateLevelShift,
+} from '/shared/climates.js';
 import { EGG, EGG_TIER_BY_ID, eggProgress } from '/shared/eggs.js';
 
 const $ = s => document.querySelector(s);
@@ -602,7 +619,8 @@ $('#joinCopyBtn').onclick = async () => {
   btn.copyT = setTimeout(() => (btn.textContent = 'COPY'), 1200);
 };
 
-let spectating = false;
+let spectating = false,
+  lastClimate = null;
 let last = 0,
   snap = { p: [], pr: [] },
   me = null,
@@ -649,6 +667,11 @@ function loop(now) {
   const f = src.frame(dt);
   snap = f.snap;
   me = f.me;
+  // BR-CLIMATE-S3: ambient sound hook fires once whenever the local climate changes.
+  if (me?.climate && me.climate !== lastClimate) {
+    lastClimate = me.climate;
+    audio.play(climateAmbientCue(me.climate));
+  }
   const players = new Map(snap.p.map(p => [p.id, p]));
   for (const e of f.fx) {
     renderer.addFx(e, players, me?.id);
@@ -680,6 +703,7 @@ function loop(now) {
     seenAt = now;
     questDone(quests.on({ k: 'tick' }, { lvl: mine.l, region: me.region, town: me.town }));
     tryQuestline(me);
+    tryClimateCodex(me);
     tryAchievements(me);
     tryClubs(me);
     research.ensure();
@@ -716,6 +740,7 @@ let life = {},
 function newLife() {
   life = { ...newRun(performance.now()), peak: 5 };
   lastPos = null;
+  lastClimate = null;
 }
 // The run is written down once, when the player dies: it is the score the local leaderboard ranks.
 function saveRun() {
@@ -1172,6 +1197,35 @@ function tryQuestline(me, { pay = true } = {}) {
     }
   }
   return progress;
+}
+// BR-CLIMATE-S3: record the player's current climate, season and region in the persistent climate codex,
+// narrating first climate records, new seasonal entries and the moment a regional climate survey completes.
+function tryClimateCodex(me) {
+  if (!profile?.p) return null;
+  profile.p.climateCodex = climateCodexDefaults(profile.p.climateCodex);
+  if (!me || me.dead || runMode === 'br' || me.mode === 'br') return climateStoryProgress(profile.p.climateCodex);
+  const season = seasonIndex(seasonName(snap?.t ?? 0));
+  const before = climateSurveyProgress(profile.p.climateCodex, me.region);
+  const res = climateCodexSee(profile.p.climateCodex, me.climate, season, me.region);
+  if (res.added) {
+    profile.dirty = true;
+    const name = climateById(me.climate)?.n || me.climate;
+    if (res.first) {
+      const line = CLIMATE_FEED.first(name, res.seasonName, CLIMATE_STORY[me.climate] || '');
+      say(line);
+      feed(line, true);
+    } else if (res.seasonNew) {
+      say(CLIMATE_FEED.season(name, res.seasonName));
+    }
+    const after = climateSurveyProgress(profile.p.climateCodex, me.region);
+    if (before && after && after.complete && !before.complete) {
+      const line = CLIMATE_FEED.survey(REGIONS[me.region]?.n || '');
+      say(line);
+      feed(line, true);
+    }
+    profile.save();
+  }
+  return res;
 }
 // BR-ACHIEVEMENTS: evaluate milestones from the profile ledger plus the local player's mine() snapshot, mark newly
 // earned achievements, narrate each unlock, and persist the profile; returns the progress rows for the UI.
@@ -1750,15 +1804,23 @@ function openJourney() {
   clubRow.append(clubBar);
   if (club) for (const g of club.goals) clubRow.append(el('div', 'dim', `${g.done ? '[x]' : '[ ]'} ${g.label} ${g.have}/${g.need}${g.claimed ? ' (reward claimed)' : ''}`));
   box.append(clubRow);
-  // BR-CLIMATE-S2: climate codex listing every climate, native types, sky, ambient note and wild effect.
+  // BR-CLIMATE-S2/S3: climate codex listing every climate, native types, sky, ambient note and wild effect,
+  // plus persisted seasonal discovery (profile.p.climateCodex), three story steps and per-region climate surveys.
+  const codexState = (profile.p.climateCodex = climateCodexDefaults(profile.p.climateCodex));
+  const story = climateStoryProgress(codexState);
   const codex = el('div', 'jRow');
   codex.append(el('b', '', 'Climate codex'));
+  codex.append(el('div', 'dim', `Recorded ${story.climates}/${story.max.climates} climates and ${story.seasonEntries}/${story.max.seasons} season entries - ${CLIMATE_CODEX_RULE}`));
+  for (const s of story.steps) codex.append(el('div', 'dim', `${s.done ? '[x]' : '[ ]'} ${s.text} ${s.have}/${s.need}`));
   for (const c of CLIMATES) {
+    const row = story.rows.find(x => x.id === c.id),
+      seasons = row ? SEASON.names.filter((_, i) => row.seasons[i]) : [],
+      seenTxt = seasons.length ? `recorded in ${seasons.join(', ')}` : 'not yet recorded';
     codex.append(
       el(
         'div',
         'dim',
-        `${c.n} - ${c.types.join('/')} types, sky ${c.sky}${c.id === me?.climate ? ' (here)' : ''} - ${CLIMATE_AMBIENT[c.id] || ''}${climateLevelShift(c.id) ? ` - wilds +${climateLevelShift(c.id)} Lv` : ''}`,
+        `${c.n} - ${c.types.join('/')} types, sky ${c.sky}${c.id === me?.climate ? ' (here)' : ''} - ${CLIMATE_AMBIENT[c.id] || ''}${climateLevelShift(c.id) ? ` - wilds +${climateLevelShift(c.id)} Lv` : ''} - ${seenTxt}${seasons.length ? ` - ${CLIMATE_STORY[c.id] || ''}` : ''}`,
       ),
     );
   }
@@ -1800,6 +1862,9 @@ function openJourney() {
       row.append(el('div', 'dim', `Trail ${q.done}/${q.total}: ${q.steps.map(s => `${s.k} ${Math.min(s.have, s.need)}/${s.need}`).join(' | ')}`));
       if (q.complete) row.append(el('div', 'dim', q.epilogue));
     }
+    // BR-CLIMATE-S3: per-region climate survey checklist from the persisted codex ledger.
+    const survey = climateSurveyProgress(codexState, i);
+    if (survey) row.append(el('div', 'dim', `Climate survey ${survey.have}/${survey.need}: ${survey.steps.map(s => `${s.n} ${s.seen ? '[x]' : '[ ]'}`).join(', ')}`));
     const badges = el('div', 'jBadges');
     r.gyms.forEach(([n, t, badge, town], gi) => {
       const c = el('span', `jBadge ${b.includes(gi) ? 'got' : ''}`, b.includes(gi) ? '●' : '○');
@@ -1815,7 +1880,7 @@ function openJourney() {
   const trails = REGIONS.filter((_, i) => profile.p.questlines?.[i]?.claimed).length;
   const achCount = profile.p.achievements ? Object.keys(profile.p.achievements.earned).length : 0;
   $('#journeyHead').textContent =
-    `Journey · ${got}/${total} badges · ${REGIONS.filter((_, i) => profile.champs(i)).length}/${REGIONS.length} leagues conquered | Trails ${trails}/${REGIONS.length} | Achievements ${achCount}/${ACHIEVEMENTS.length}`;
+    `Journey · ${got}/${total} badges · ${REGIONS.filter((_, i) => profile.champs(i)).length}/${REGIONS.length} leagues conquered | Trails ${trails}/${REGIONS.length} | Achievements ${achCount}/${ACHIEVEMENTS.length} | Codex ${story.climates}/${story.max.climates} climates (${story.seasonEntries}/${story.max.seasons} seasons)`;
   const panel = $('#journey');
   const wasHidden = panel.hidden;
   panel.hidden = false;
@@ -1883,6 +1948,9 @@ function renderMapPanel() {
       );
     const t = snap?.t ?? 0;
     panel.append(el('div', 'dim', `Season: ${seasonName(t)} (${Math.round(seasonPhase(t) * 100)}% of year) - ${snap?.sky?.[me.region] || 'clear'} sky`));
+    // BR-CLIMATE-S3: persistent climate codex and story-step summary in the world map panel.
+    const cs = climateStoryProgress(profile.p.climateCodex);
+    panel.append(el('div', 'dim', `Climate codex: ${cs.climates}/${cs.max.climates} climates, ${cs.seasonEntries}/${cs.max.seasons} season entries - story ${cs.done}/${cs.total} steps`));
   }
   if (me) {
     const hereStops = ensureStops().filter(st => st.region === me.region).length;
