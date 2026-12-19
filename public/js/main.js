@@ -307,6 +307,9 @@ function card(form, live) {
     // BR-EXPLORE: discovered site count; legacy snapshots without disc/ds append nothing
     const sites = siteCount(live);
     if (sites !== null) box.append(el('div', 'dim', `Sites discovered: ${sites}`));
+    // BR-STORY: regional relic count; legacy snapshots without relics/rs append nothing.
+    const relics = relicCount(live);
+    if (relics !== null) box.append(el('div', 'dim', `Relics discovered: ${relics}/${relicTotal(live)}`));
     box.append(el('div', 'dim', `Upgrades: ${live.up.map((u, i) => `${STAT_NAMES[i]} ${u}`).join(' · ')}`));
     if (live.item) box.append(el('div', 'dim', `Holding ${HELD[live.item].n}: ${HELD[live.item].e}`));
   } else {
@@ -928,6 +931,17 @@ function siteCount(live) {
   if (Array.isArray(live?.ds)) return live.ds.length;
   return null;
 }
+// BR-STORY: discovered relic count (numeric relics or rs id list) and the world relic total (25 fallback).
+function relicCount(live) {
+  if (typeof live?.relics === 'number' && Number.isFinite(live.relics) && live.relics >= 0) return Math.floor(live.relics);
+  if (Array.isArray(live?.relics)) return live.relics.length;
+  if (Array.isArray(live?.rs)) return live.rs.length;
+  return null;
+}
+function relicTotal(live) {
+  if (typeof live?.relicTotal === 'number' && Number.isFinite(live.relicTotal) && live.relicTotal > 0) return Math.floor(live.relicTotal);
+  return 25;
+}
 // Partner-assist HUD state from me.sup (per bench-partner cooldown in seconds, 0 = ready) and me.party.
 // Missing or malformed sup/party yields no badge; a missing/short cd array reads as ready, so old snapshots and empty parties leave #meStatus unchanged.
 function assistStatus(me) {
@@ -1112,6 +1126,12 @@ function hud(players, now) {
     // BR-EXPLORE: refresh an open Info panel when the discovered site count changes; legacy snapshots without disc/ds keep the key at ''.
     const sites = siteCount(me);
     setOnce('disc', sites === null ? '' : sites, () => {
+      const info = $('#info');
+      if (info && !info.hidden) showInfo(info, p.f, me);
+    });
+    // BR-STORY: refresh the Info panel when the relic count changes.
+    const relics = relicCount(me);
+    setOnce('rs', relics === null ? '' : relics, () => {
       const info = $('#info');
       if (info && !info.hidden) showInfo(info, p.f, me);
     });

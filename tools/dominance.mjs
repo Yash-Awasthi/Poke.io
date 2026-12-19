@@ -257,7 +257,7 @@ function arena(w, left, right) {
 }
 
 function playMatch(data, seed, leftPolicy, rightPolicy, species, level) {
-  const w = new World(data, { seed, wilds: 0 });
+  const w = new World(data, { seed, wilds: 0, story: false });
   w.players.clear();
   const left = w.addPlayer('a', species, { bot: true, lvl: level });
   const right = w.addPlayer('b', species, { bot: true, lvl: level });
@@ -309,7 +309,7 @@ function main() {
     throw new Error(`cannot read data file: ${opts.data} (${err.code || err.message})`);
   }
 
-  const starters = new World(data, { seed: 1, wilds: 0 }).starters;
+  const starters = new World(data, { seed: 1, wilds: 0, story: false }).starters;
   if (!Array.isArray(starters) || !starters.length) throw new Error('no starters found in data');
 
   const rows = new Map(POLICIES.map(p => [p.key, { key: p.key, wins: 0, losses: 0, draws: 0, n: 0, ticks: [], lvls: [] }]));

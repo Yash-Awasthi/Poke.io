@@ -53,6 +53,8 @@ export function WorldSnapshot(Base) {
           hots: Array.isArray(p.hots) ? p.hots.map(h => ({ mv: h.mv, t: Math.round(Math.max(0, h.t) * 10) / 10, heal: Math.round(h.heal || 0) })) : [],
           disc: Array.isArray(p.disc) ? p.disc.length : 0,
           ds: Array.isArray(p.disc) ? p.disc.slice() : [],
+          relics: Array.isArray(p.relics) ? p.relics.length : 0,
+          rs: Array.isArray(p.relics) ? p.relics.slice() : [],
         });
       }
       const pr = this.proj.map(b => ({
@@ -165,6 +167,8 @@ export function WorldSnapshot(Base) {
         hots: Array.isArray(p.hots) ? p.hots.map(h => ({ mv: h.mv, t: Math.round(Math.max(0, h.t) * 10) / 10, heal: Math.round(h.heal || 0) })) : [],
         disc: Array.isArray(p.disc) ? p.disc.slice() : [],
         sites: Array.isArray(this.sites) ? this.sites.length : 0,
+        relics: Array.isArray(p.relics) ? p.relics.slice() : [],
+        relicTotal: Array.isArray(this.relics) ? this.relics.length : 0,
       };
     }
   };
