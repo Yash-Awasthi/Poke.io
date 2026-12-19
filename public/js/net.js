@@ -211,6 +211,9 @@ export class Net {
   social(op, id) {
     this.send({ t: 'social', op, id });
   }
+  hosted(op) {
+    this.send({ t: 'hosted', op });
+  }
   upgrade(i) {
     this.send({ t: 'up', i });
   }

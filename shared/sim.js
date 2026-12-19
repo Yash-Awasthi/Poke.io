@@ -41,10 +41,13 @@ import { WorldActivities } from './world/activities.js';
 import { WorldBases } from './world/bases.js';
 import { WorldCoop } from './world/coop.js';
 import { WorldSocial } from './world/social.js';
+import { WorldHosted } from './world/hosted.js';
 
 export * from './world/util.js';
 
-class WorldBase extends WorldSnapshot(WorldTrainers(WorldEvents(WorldProgression(WorldAi(WorldCombat(WorldMovement(WorldActivities(WorldBases(WorldCoop(WorldSocial(WorldStory(WorldCore())))))))))))) {
+class WorldBase extends WorldSnapshot(
+  WorldTrainers(WorldEvents(WorldProgression(WorldAi(WorldCombat(WorldMovement(WorldActivities(WorldBases(WorldCoop(WorldSocial(WorldHosted(WorldStory(WorldCore())))))))))))),
+) {
   /** @param {any} data @param {{seed?: number, wilds?: number, mode?: string, events?: boolean, trainers?: boolean, story?: boolean}} [opts] */
   constructor(data, opts) {
     super(data, opts);

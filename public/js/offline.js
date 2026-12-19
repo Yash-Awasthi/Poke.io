@@ -49,6 +49,9 @@ export class Offline {
   social(op, id) {
     this.w.socialAction(this.me, op, id);
   }
+  hosted(op) {
+    this.w.hostedAction(this.me, op);
+  }
   upgrade(i) {
     this.w.upgrade(this.me, i);
   }
