@@ -1245,6 +1245,10 @@ function hud(players, now) {
       prompt.textContent = `${near.n} is resting...`;
       return;
     }
+    if (kind === 3) {
+      prompt.textContent = `G: challenge ${near.n}`;
+      return;
+    }
     if (kind === 1) {
       const [n, t, badge] = reg.gyms[idx],
         got = profile.badges(r).includes(idx);

@@ -5,7 +5,7 @@ const BACKLOG = 96; // FX_CAPS.backlog: keep at most 96 unrendered fx events, dr
 
 export class Offline {
   constructor(data, name, sp, mode = 'ffa', opts = {}) {
-    this.w = new World(data, { mode, quiet: !!opts.quiet, teams: !!opts.teams, seed: opts.seed ?? randomSeed() });
+    this.w = new World(data, { mode, quiet: !!opts.quiet, teams: !!opts.teams, seed: opts.seed ?? randomSeed(), trainers: opts.trainers !== false });
     this.me = name === null ? null : this.w.addPlayer(name, sp, { opts });
     this.w.addBots(mode === 'br' ? 19 : 24);
     this.map = this.w.world;

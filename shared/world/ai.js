@@ -156,6 +156,7 @@ export function WorldAi(Base) {
       // BR-FUN-R3: trained bots (not NPC leaders or wilds) watch incoming shots every tick and roll sideways.
       if (!p.npc && p.tier != null) this.reactShot(p);
       else p.wantDodge = false;
+      if (p.npc && p.npc.kind === 'wanderer') return this.thinkWanderer(p, dt);
       if ((p.think -= dt) > 0) return;
       const tier = BOT_TIERS[p.tier] || BOT_TIERS.normal;
       p.think = tier.react[0] + this.rand() * tier.react[1];
@@ -456,6 +457,7 @@ export function WorldAi(Base) {
     }
     challenge(p, id, badges) {
       const L = this.players.get(id);
+      if (L?.npc?.kind === 'wanderer') return this.wandererChallenge(L, p);
       if (!L?.npc || !L.dormant || L.cool > 0 || p.dead || p.wild || p.duel || Math.hypot(L.x - p.x, L.y - p.y) > 340) return;
       const need = Math.min(8, REGIONS[L.npc.region].gyms.length);
       if (L.npc.kind === 'league' && (badges | 0) < need) return this.fx.push({ k: 'txt', id: L.id, s: `Come back with ${need} ${REGIONS[L.npc.region].n} badges!` });

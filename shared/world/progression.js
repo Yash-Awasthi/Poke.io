@@ -108,6 +108,7 @@ export function WorldProgression(Base) {
         supCds: [],
         swapCd: 0,
         streak: 0,
+        wanderStreak: 0,
         wet: 0,
         chain: { id: 0, n: 0, t: 0 },
         throwCd: 0,

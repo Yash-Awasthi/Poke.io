@@ -16,8 +16,8 @@ export function WorldEvents(Base) {
       const [bx, by] = this.world.regionBox(r);
       const x0 = clamp(bx * TILE, TILE * 3, WORLD - TILE * 3),
         y0 = clamp(by * TILE, TILE * 3, WORLD - TILE * 3),
-        x1 = clamp((bx + RS) * TILE, TILE * 3, WORLD - TILE * 3),
-        y1 = clamp((by + RS) * TILE, TILE * 3, WORLD - TILE * 3);
+        x1 = clamp((bx + RS) * TILE - 1, TILE * 3, WORLD - TILE * 3),
+        y1 = clamp((by + RS) * TILE - 1, TILE * 3, WORLD - TILE * 3);
       const cx = clamp(Number.isFinite(x) ? x : (x0 + x1) / 2, x0, x1),
         cy = clamp(Number.isFinite(y) ? y : (y0 + y1) / 2, y0, y1);
       const ok = (px, py) => px >= x0 && px <= x1 && py >= y0 && py <= y1 && !this.solid(null, px, py);
@@ -82,7 +82,7 @@ export function WorldEvents(Base) {
         k,
         r,
         cyc: s.cycle,
-        salt: s.salt,
+        salt: s.salt >>> 0 || 0,
         sky: k === 'weather' ? unusualSky(r, s.salt) : null,
         ph: 0,
         t: EVENT.telegraph,
@@ -142,6 +142,7 @@ export function WorldEvents(Base) {
       let town = null,
         td = Infinity;
       for (const t of this.towns || []) {
+        if (t.region !== ev.r) continue;
         const dd = Math.hypot(t.x - x, t.y - y);
         if (dd < td) {
           td = dd;
@@ -155,11 +156,13 @@ export function WorldEvents(Base) {
       const row = EVENT_TABLE.meteor;
       const i = ev.seq++;
       const pool = this.anchors().filter(a => !a.dead && this.regionOf(a.x, a.y) === ev.r);
-      let bx, by;
+      let bx,
+        by,
+        baseAnchor = null;
       if (pool.length) {
-        const a = pool[hash32(this.seed, ev.cyc, 'ma', i) % pool.length];
-        bx = a.x;
-        by = a.y;
+        baseAnchor = pool[hash32(this.seed, ev.cyc, 'ma', i) % pool.length];
+        bx = baseAnchor.x;
+        by = baseAnchor.y;
       } else {
         const c = this.world.regionCenter(ev.r);
         bx = c[0];
@@ -170,10 +173,10 @@ export function WorldEvents(Base) {
       const [x, y] = this.eventSpot(ev.r, bx + Math.cos(ang) * d, by + Math.sin(ang) * d);
       let kind = 'x',
         val = 1;
-      if (i > 0 && i % row.rareEvery === 0 && hash32(this.seed, ev.cyc, 'mk', i) % 100 < row.rareChance) {
+      if (i % row.rareEvery === row.rareEvery - 1 && hash32(this.seed, ev.cyc, 'mk', i) % 100 < row.rareChance) {
         kind = hash32(this.seed, ev.cyc, 'mk', i) % 2 ? 'rare-candy' : HELD_NAMES[hash32(this.seed, ev.cyc, 'mi', i) % HELD_NAMES.length] || 'rare-candy';
       } else {
-        const refLvl = Math.min(row.capLvl, pool.length ? pool[0].lvl || 5 : 5);
+        const refLvl = Math.min(row.capLvl, Math.max(1, baseAnchor ? baseAnchor.lvl || 5 : 5));
         val = row.mul * this.lvlChunk({ lvl: refLvl });
       }
       ev.pend.push({ k: kind, v: val, x, y, t: row.warn });
