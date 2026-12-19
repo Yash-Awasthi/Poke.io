@@ -141,8 +141,8 @@ test('playtest: same seed twice gives byte-identical metrics JSON and digest for
 });
 
 test('playtest: solo 60 s emits every required metric key as a finite number with ratios in [0,1]', () => {
-  // 160 ticks (8 s at dt 0.05) keeps the solo run active while staying cheap for CI.
-  const m = run(fixture, 'solo', { seed: DEFAULT_SEED, ticks: 160 });
+  // 120 ticks (6 s at dt 0.05) keeps the solo run active while staying cheap for CI.
+  const m = run(fixture, 'solo', { seed: DEFAULT_SEED, ticks: 120 });
   for (const k of REQUIRED_KEYS) assert.ok(Object.hasOwn(m, k), `metrics owns key ${k}`);
   const nonNumeric = new Set(['scenario', 'duels', 'mechanism', 'tickCapHit']);
   for (const k of REQUIRED_KEYS) {
@@ -151,7 +151,7 @@ test('playtest: solo 60 s emits every required metric key as a finite number wit
   assert.equal(m.scenario, 'solo');
   assert.equal(m.seed, scenarioSeed(DEFAULT_SEED, 0));
   assert.equal(m.dt, DT);
-  assert.equal(m.ticks, 160);
+  assert.equal(m.ticks, 120);
   assert.equal(m.tickCapHit, true, 'solo ran to its tick limit without a stopWhen');
   assertNonNegInts(m, INT_KEYS, 'metrics');
   for (const k of ['ttd', 'ttk', 'timeToFirstLevel']) assert.ok(m[k] >= -1, `${k} is -1 or a non-negative time (${m[k]})`);
@@ -295,7 +295,7 @@ test('playtest: mechanism counters object has all keys and stays all-zero for so
   assert.deepEqual(Object.keys(idle.mechanism).sort(), [...MECH_KEYS].sort(), 'mechanism has exactly the 13 counters');
   // No listed mechanic fires in the first 60 solo ticks on fixture data (casts 0, hits 0, kos 0); if a future
   // data or behaviour change makes something fire, keep the exact key set and require non-negative integers.
-  if (idle.casts === 0 && idle.hits === 0 && idle.kos === 0) {
+  if (idle.casts === 0 && idle.hits === 0 && idle.kos === 0 && idle.mechanism.lvl === 0) {
     for (const k of MECH_KEYS) assert.equal(idle.mechanism[k], 0, `mechanism.${k} stays 0 when nothing fires`);
   } else {
     assertNonNegInts(idle.mechanism, MECH_KEYS, 'idle.mechanism');

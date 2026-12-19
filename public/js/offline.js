@@ -66,6 +66,9 @@ export class Offline {
   upgrade(i) {
     this.w.upgrade(this.me, i);
   }
+  title(id) {
+    this.w.setAchievementTitle(this.me, id);
+  }
   chat() {}
   frame(dt) {
     const fx = [];

@@ -16,6 +16,7 @@ export function WorldSnapshot(Base) {
         P.push({
           id: p.id,
           n: p.name,
+          ...(p.title ? { ti: p.title } : {}),
           f: p.form,
           sp: p.sp,
           l: p.lvl,
@@ -61,6 +62,8 @@ export function WorldSnapshot(Base) {
           rs: Array.isArray(p.relics) ? p.relics.slice() : [],
           ...(p.camp ? { camp: this.baseRow(p) } : {}),
           ...(p.camp && Array.isArray(p.campCraft) && p.campCraft.length ? { campC: p.campCraft.slice() } : {}),
+          // BR-HERDS: herd id + alpha flag only for herd members, so herd-free rows keep their exact legacy shape.
+          ...(p.herd ? { hd: p.herd, al: p.alpha ? 1 : 0 } : {}),
         });
       }
       const pr = this.proj.map(b => ({
@@ -107,6 +110,17 @@ export function WorldSnapshot(Base) {
         ...(this.defense ? { def: this.defenseSnapshot() } : {}),
         ...(this.tc ? { tc: this.tcSnapshot() } : {}),
         ...(this.survey ? { sv: this.surveySnapshot() } : {}),
+        // BR-HERDS: live migrating herds for the client HUD; absent entirely while no herd is active.
+        ...(this.herds?.size
+          ? {
+              herds: [...this.herds.values()]
+                .map(h => {
+                  const a = this.players.get(h.alphaId);
+                  return a ? { id: h.id, x: Math.round(a.x), y: Math.round(a.y), r: h.region, n: h.members.length, sp: a.sp, t: Math.ceil(Math.max(0, h.t)) } : null;
+                })
+                .filter(Boolean),
+            }
+          : {}),
       };
     }
     mine(p) {
