@@ -62,9 +62,42 @@ function call(mod, hook, args, fallback) {
   }
 }
 
+// Client feature registry. Hooks run in generated index order; a throwing hook disables only that
+// module for the rest of the session.
+//
+// Hook signatures and contracts:
+//   onSnapshot(state, f)             per frame, before fx dispatch and rendering
+//   onEvent(state, ev)               once per world fx event in snap/loop order; `ev` is READ-ONLY
+//   drawUnderWorld(ctx, cam, state)  world transform active, after decals and before orbs/entities
+//   drawWorld(ctx, cam, state)       world transform active, after world FX and particles
+//   drawHud(ctx, state)              screen space, after overlays
+//   entityTint(state, p)             optional per-entity sprite tint/appearance override, first non-null wins
+//   keys / keys(state, ev)           key dispatch; return true only when the event is consumed
+//   panel(state)                     throttled DOM panel refresh (see featurePanel)
+//
+// Features MUST NOT mutate `state` (`snap`, `f`, `me`, `life`, `settings`, `audio`, event payloads,
+// etc.). Treat all of them as read-only and send actions with `state.send({ f: '<shared-id>', ... })`.
+// Attract mode and replay playback do not dispatch onSnapshot/onEvent; draw hooks receive a context
+// with `menu: true` or `replay: true` instead.
+//
+// Panel roots: direct child of `#hud` with id `feat-<feature-id>` (see zz-panel-dock.js). Always-visible
+// overlays opt out of the dock with `data-feat-overlay="1"`.
+
 // Runs each enabled module's onSnapshot hook once per frame, in index order.
 export function featureOnSnapshot(state, f) {
   for (const mod of list) call(mod, 'onSnapshot', [state, f]);
+}
+
+// Dispatches each enabled module's onEvent(state, ev) hook in index order. `ev` is the live fx event
+// and must be treated as read-only by modules.
+export function featureOnEvent(state, ev) {
+  for (const mod of list) call(mod, 'onEvent', [state, ev]);
+}
+
+// Runs each enabled module's drawUnderWorld hook once per frame in the world camera transform,
+// after ground decals and before orbs/entities.
+export function featureDrawUnderWorld(ctx, cam, state) {
+  for (const mod of list) call(mod, 'drawUnderWorld', [ctx, cam, state]);
 }
 
 // Runs each enabled module's drawWorld hook once per frame while the world camera transform is active.
@@ -77,9 +110,60 @@ export function featureDrawHud(ctx, state) {
   for (const mod of list) call(mod, 'drawHud', [ctx, state]);
 }
 
-// Routes a key event to enabled modules; returns true when handled.
+// Optional per-entity appearance hook: returns the first non-null result of entityTint(state, p)
+// in index order; null/undefined means no override.
+export function featureEntityTint(state, p) {
+  for (const mod of list) {
+    if (off.has(mod.id)) continue;
+    const out = call(mod, 'entityTint', [state, p], null);
+    if (out != null) return out;
+  }
+  return null;
+}
+
+function isEditable(el) {
+  if (!el || typeof el !== 'object') return false;
+  try {
+    const tag = typeof el.tagName === 'string' ? el.tagName.toUpperCase() : '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+    if (el.isContentEditable === true) return true;
+    if (typeof el.getAttribute === 'function') {
+      const ce = el.getAttribute('contenteditable');
+      if (ce != null && ce !== 'false') return true;
+    }
+    if (typeof el.closest === 'function' && el.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return true;
+  } catch {}
+  return false;
+}
+
+// Feature keys never fire while typing in an editable field, when focus is inside a visible dialog,
+// or while the settings/settings-like modal or the panel drawer is open.
+function keyBlocked(ev) {
+  if (isEditable(ev?.target)) return true;
+  if (!docRef) return false;
+  try {
+    const active = docRef.activeElement;
+    if (active && active !== ev?.target && isEditable(active)) return true;
+  } catch {}
+  try {
+    if (typeof docRef.querySelector === 'function' && docRef.querySelector('[role="dialog"]:not([hidden])')) return true;
+  } catch {}
+  try {
+    if (typeof docRef.getElementById === 'function') {
+      const settings = docRef.getElementById('settings');
+      if (settings && !settings.hidden) return true;
+      const drawer = docRef.getElementById('feat-panel-dock-drawer');
+      if (drawer && !drawer.hidden) return true;
+    }
+  } catch {}
+  return false;
+}
+
+// Routes a key event to enabled modules; returns true when handled. Handler results are respected:
+// a matching key handler (function or object-map entry) consumes the event only when it returns true,
+// so returning false lets later modules and the main keydown handler run.
 export function featureKey(state, ev) {
-  if (!ev) return false;
+  if (!ev || keyBlocked(ev)) return false;
   for (const mod of list) {
     if (off.has(mod.id)) continue;
     let keys;
@@ -102,13 +186,18 @@ export function featureKey(state, ev) {
       continue;
     }
     if (typeof keys !== 'object') continue;
+    let h;
     try {
-      let h;
       if (ev.code != null && ev.code in keys) h = keys[ev.code];
       else if (ev.key != null && ev.key in keys) h = keys[ev.key];
       else continue;
-      if (typeof h === 'function' && h.call(mod, state, ev) === true) return true;
-      return true;
+    } catch (e) {
+      disable(mod, e);
+      continue;
+    }
+    if (typeof h !== 'function') continue;
+    try {
+      if (h.call(mod, state, ev) === true) return true;
     } catch (e) {
       disable(mod, e);
     }
