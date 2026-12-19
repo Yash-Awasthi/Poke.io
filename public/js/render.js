@@ -1,5 +1,6 @@
 import { TILE, MAP, T, BIOMES, REGIONS, bodySize } from '/shared/sim.js';
 import { TREES, GRID } from '/shared/map.js';
+import { chunkProps, PROP_CHUNK } from '/shared/chunkgen.js';
 import { DUEL } from '/shared/rules.js';
 import { setupCanvas } from '/js/canvas.js';
 import { Interp } from './interp.js';
@@ -70,6 +71,19 @@ const ATTACKS = new Set(['melee', 'aoe', 'quake', 'self', 'shield', 'weather', '
 
 // Numeric tile ids -> packed rgb ints, built once from the palette minimap (no per-tile parseInt).
 const MINI_RGB = Object.fromEntries(Object.entries(TERRAIN_MINIMAP).map(([name, hex]) => [T[name], parseInt(hex.slice(1), 16)]));
+
+// BR-MAP-S2: chunk-local ambient ground props drawn over wild ground only; colours come from FX_TOKENS.
+const PROP_GROUND = new Set([T.GRASS, T.TALL, T.FLOWER, T.SAND, T.SNOW, T.HILL, T.ASH, T.MUD, T.DEADGRASS, T.SWAMP, T.CAVE, T.ICE]);
+const PROP_COLORS = Object.freeze({
+  pebble: FX_TOKENS.resist,
+  tuft: FX_TOKENS.heal,
+  bloom: FX_TOKENS.capture,
+  mushroom: FX_TOKENS.super,
+  shell: FX_TOKENS.paper,
+  ember: FX_TOKENS.level,
+});
+const PROP_DRAW_MAX = 96;
+const PROP_CACHE_MAX = 256;
 
 // Biome dark vignettes (cave / haunted) composited as a radial overlay.
 const VIGNETTE = { Cave: rgbaCss('#120d1e', 0.72), 'Haunted Grounds': rgbaCss('#1e0e34', 0.6) };
@@ -155,9 +169,10 @@ export class Renderer {
     this.opts = { particles: 'high', shake: true, names: true, motion: prefersReducedMotion(typeof matchMedia === 'function' ? matchMedia : null) };
     this.M = motionPolicy(this.opts);
     this.terrainChunks = new Map();
+    this.chunkPropsCache = new Map();
     this.useChunkCache = true;
     this.firstChunkFrame = true;
-    this.stats = { tiles: 0, tileBlits: 0, chunkBlits: 0, chunkBuilds: 0, lastChunkBuildMs: 0 };
+    this.stats = { tiles: 0, tileBlits: 0, chunkBlits: 0, chunkBuilds: 0, lastChunkBuildMs: 0, props: 0 };
     this._tw = new Map();
     this._now = 0;
     this._emitFrame = 0;
@@ -202,6 +217,7 @@ export class Renderer {
     this.stats.chunkBlits = 0;
     this.stats.chunkBuilds = 0;
     this.stats.lastChunkBuildMs = 0;
+    this.stats.props = 0;
     const ov = world.overview(),
       c = document.createElement('canvas'),
       g = c.getContext('2d');
@@ -525,12 +541,14 @@ export class Renderer {
     this.stats.chunkBlits = 0;
     this.stats.chunkBuilds = 0;
     this.stats.lastChunkBuildMs = 0;
+    this.stats.props = 0;
     if (this.world) {
       const cols = Math.max(0, x1 - x0 + 1),
         rows = Math.max(0, y1 - y0 + 1);
       this.stats.tiles = cols * rows;
       if (this.useChunkCache) this.drawTerrainChunks(g, x0, x1, y0, y1, cx, cy);
       else this.drawTerrainInline(g, x0, x1, y0, y1);
+      this.drawChunkProps(g, x0, x1, y0, y1);
       this.drawTreeShakes(g, x0, x1, y0, y1, now);
       this.firstChunkFrame = false;
     }
@@ -866,6 +884,67 @@ export class Renderer {
       };
       if (labelPlate(g, Math.round(sp[0]), y, style, { alpha: seen ? SITE_PLATE_ALPHA : 1, rect, measure })) drawn++;
     }
+    return drawn;
+  }
+
+  // BR-MAP-S2: chunk-local ambient ground props (pure hashes from shared/chunkgen.js) drawn on wild ground under entities.
+  drawChunkProps(g, x0, x1, y0, y1) {
+    const world = this.world;
+    if (!world || typeof world.tile !== 'function') return 0;
+    const seed = world.seed ?? 0;
+    const cx0 = Math.floor(x0 / PROP_CHUNK),
+      cx1 = Math.floor(x1 / PROP_CHUNK),
+      cy0 = Math.floor(y0 / PROP_CHUNK),
+      cy1 = Math.floor(y1 / PROP_CHUNK);
+    let drawn = 0;
+    for (let cy = cy0; cy <= cy1; cy++) {
+      for (let cx = cx0; cx <= cx1; cx++) {
+        const key = cx * 4096 + cy;
+        let list = this.chunkPropsCache.get(key);
+        if (!list) {
+          list = chunkProps(seed, cx, cy);
+          this.chunkPropsCache.set(key, list);
+          if (this.chunkPropsCache.size > PROP_CACHE_MAX) this.chunkPropsCache.clear();
+        }
+        for (const p of list) {
+          if (drawn >= PROP_DRAW_MAX) {
+            g.globalAlpha = 1;
+            return drawn;
+          }
+          const tx = cx * PROP_CHUNK + p.lx,
+            ty = cy * PROP_CHUNK + p.ly;
+          if (tx < x0 || tx > x1 || ty < y0 || ty > y1) continue;
+          if (!PROP_GROUND.has(world.tile(tx, ty))) continue;
+          const ox = tx * TILE + 7 + p.variant * 4,
+            oy = ty * TILE + 9 + ((p.variant * 5) & 7);
+          g.fillStyle = PROP_COLORS[p.kind] || FX_TOKENS.paper;
+          g.globalAlpha = 0.75;
+          if (p.kind === 'bloom') {
+            g.fillRect(ox, oy, 2, 2);
+            g.fillRect(ox + 3, oy + 2, 2, 2);
+          } else if (p.kind === 'tuft') {
+            g.fillRect(ox, oy, 1, 4);
+            g.fillRect(ox + 2, oy - 1, 1, 5);
+            g.fillRect(ox + 4, oy, 1, 4);
+          } else if (p.kind === 'pebble') {
+            g.fillRect(ox, oy, 4, 2);
+            g.fillRect(ox + 1, oy - 1, 2, 1);
+          } else if (p.kind === 'mushroom') {
+            g.fillRect(ox + 1, oy + 1, 2, 3);
+            g.fillRect(ox, oy, 4, 2);
+          } else if (p.kind === 'shell') {
+            g.fillRect(ox, oy, 4, 2);
+            g.fillRect(ox + 1, oy - 1, 2, 1);
+          } else {
+            g.fillRect(ox, oy, 2, 2);
+            g.fillRect(ox + 1, oy - 1, 1, 1);
+          }
+          drawn++;
+          this.stats.props = (this.stats.props || 0) + 1;
+        }
+      }
+    }
+    g.globalAlpha = 1;
     return drawn;
   }
 
