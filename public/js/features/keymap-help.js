@@ -257,6 +257,15 @@ function dialogBox(dlg) {
   return dlg.firstElementChild || dlg.firstChild || null;
 }
 
+function initTriggers() {
+  if (!hasDom()) return false;
+  const body = bodyEl();
+  if (!body || typeof body.appendChild !== 'function') return false;
+  safe(ensureMenuButton);
+  safe(ensureHudButton);
+  return true;
+}
+
 function initKeymap() {
   if (!hasDom()) return false;
   const body = bodyEl();
@@ -340,7 +349,10 @@ function keys(state, ev) {
 function panel(state) {
   UI.lastState = state || null;
   try {
-    initKeymap();
+    if (!hasDom()) return;
+    safe(ensureStyle);
+    safe(ensureMenuButton);
+    safe(ensureHudButton);
     if (UI.open && !byId('feat-keymap')) {
       const fresh = ensureDialog();
       if (fresh) fresh.hidden = false;
@@ -351,7 +363,9 @@ function panel(state) {
 }
 
 try {
-  initKeymap();
+  // Keep boot light: only add the trigger button now; the stylesheet is injected
+  // on the first panel cycle and the ~40-row dialog is mounted lazily on open.
+  initTriggers();
 } catch {
   // Top-level init is guarded; hooks retry it from panel().
 }
