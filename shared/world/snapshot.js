@@ -5,11 +5,14 @@ import { FIELD_WEATHER, weatherType } from '../fieldWeather.js';
 import { clampBond } from '../friendship.js';
 import { EGG_TIER_BY_ID, eggTierFor } from '../eggs.js';
 import { STORY } from '../story.js';
+import { featureInit, featureSnapshot } from '../features/registry.js';
 
 /** @param {new (...args: any[]) => any} Base */
 export function WorldSnapshot(Base) {
   return class extends Base {
     snapshot() {
+      featureInit(this);
+      const feat = featureSnapshot(this, null);
       // BR-6: field weather is shared, so every player row mirrors the active field type for the HUD/aura display.
       const fk = this.fieldKind ? this.fieldKind() : null;
       const ftype = fk ? weatherType(fk) : null;
@@ -133,6 +136,7 @@ export function WorldSnapshot(Base) {
                 .filter(Boolean),
             }
           : {}),
+        ...(Object.keys(feat).length ? { f: feat } : {}),
       };
     }
     mine(p) {

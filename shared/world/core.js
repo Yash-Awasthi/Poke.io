@@ -31,6 +31,7 @@ import { FIELD_WEATHER, fieldBoost, skyWeatherKind, weatherKind, weatherType } f
 import { DISCOVER_RADIUS, SITE_TYPES, buildSites, hash32 } from '../sites.js';
 import { buildRelics } from '../story.js';
 import { climateAt as climateForTile, regionSkyPool, seasonPhase } from '../climates.js';
+import { featureInit, featureTick, featurePlayerTick, featureOnEvent } from '../features/registry.js';
 
 /**
  * The base layer of the World chain: state, ticking and lookups. `Base` is left loose on purpose, so
@@ -321,6 +322,8 @@ export function WorldCore(Base = class {}) {
       p.wantCatch = !!(i.throw || i.catch);
     }
     tick(dt) {
+      const fx0 = this.fx.length;
+      featureInit(this);
       this.time += dt;
       this.stepField(dt);
       for (const p of this.players.values()) {
@@ -334,6 +337,7 @@ export function WorldCore(Base = class {}) {
         this.stepMysteries(p);
         // BR-HOSTED: new site/relic discoveries by survey members advance the shared survey rally.
         if (this.survey && ((Array.isArray(p.disc) && p.disc.length > d0) || (Array.isArray(p.relics) && p.relics.length > r0))) this.noteSurveyDiscovery(p);
+        featurePlayerTick(this, p, dt);
       }
       this.stepProj(dt);
       this.stepAreas(dt);
@@ -345,10 +349,12 @@ export function WorldCore(Base = class {}) {
       if (this.defense) this.stepDefense(dt);
       this.stepTeamChallenge(dt);
       this.stepHosted(dt);
+      featureTick(this, dt);
       const want = Math.min(ORBS, 1000 * Math.max(1, this.anchors().length));
       for (let i = 0; i < 40 && this.ambient < want; i++) this.spawnOrb();
       this.recycle();
       this.upkeepWild(dt);
+      for (let i = fx0; i < this.fx.length; i++) featureOnEvent(this, this.fx[i]);
     }
     // A few far-away ambient orbs and idle wilds are recycled each tick so population follows the players.
     recycle() {

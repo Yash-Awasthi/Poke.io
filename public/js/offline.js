@@ -1,4 +1,5 @@
 import { World, randomSeed } from '/shared/sim.js';
+import { featureInput } from '/shared/features/registry.js';
 
 const STEP = 1 / 60;
 const BACKLOG = 96; // FX_CAPS.backlog: keep at most 96 unrendered fx events, dropping oldest
@@ -93,6 +94,9 @@ export class Offline {
     this.w.setAchievementTitle(this.me, id);
   }
   chat() {}
+  feat(msg) {
+    featureInput(this.w, this.me, msg);
+  }
   frame(dt) {
     const fx = [];
     if (this.paused) dt = 0;

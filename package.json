@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "fetch": "node tools/fetch-data.mjs && node tools/fetch-cries.mjs",
+    "prestart": "node tools/gen-features.mjs",
     "start": "node server.mjs",
+    "pretest": "node tools/gen-features.mjs",
     "test": "node --test",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

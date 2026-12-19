@@ -13,6 +13,7 @@ import { researchStops } from '/shared/researchStops.js';
 import { buildRelics, RELIC } from '/shared/story.js';
 import { climateAt as climateForTile, climateTintRgb, climateAmbientFx, seasonPhase } from '/shared/climates.js';
 import { rng } from './art/geom.js';
+import { featureDrawWorld, featureDrawHud } from './features/registry.js';
 import {
   makeCenter,
   makeGym,
@@ -787,6 +788,10 @@ export class Renderer {
     drawFxList(g, this.fx, now, z, { motion: !!M.motion, trailLen: M.trailLen, labels, isHeal: null });
     drawParticles(g, this.parts, now, dt, { partsCap: M.partsCap, motion: !!M.motion, particles: this.opts.particles });
 
+    // 10b. Client features in world space (camera transform is active).
+    const fstate = { id: me?.id ?? null, snap, f: snap?.f || {}, me, now, W, H, dpr };
+    featureDrawWorld(g, { x: cx, y: cy, z, sx, sy }, fstate);
+
     // 11. Screen-space labels with HUD safe-rect clamp.
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     let coarse = false,
@@ -855,6 +860,7 @@ export class Renderer {
     g.lineDashOffset = 0;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.imageSmoothingEnabled = false;
+    featureDrawHud(g, fstate);
   }
 
   // BR-HOT: calm REGEN plate for each live heal fx, capped per frame; zero rise under reduced motion, plate still drawn.
