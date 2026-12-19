@@ -10,6 +10,12 @@ data manifest.
 
 ### Fixed
 
+- Test runner concurrency capped (
+ode --test --test-concurrency=2) so full 
+pm test passes 859/859 with zero browser page-load timeouts (0-10a).
+
+### Fixed
+
 - Polish fixes 0-9a (null-state client key handlers in biome-native/weather-fronts) and 0-9b (defer feature panel DOM/style work off the boot path) landed. Standalone browser tests green; full parallel npm test still has 5 page-load timeouts (card 0-10a).
 
 ### Fixed
