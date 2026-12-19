@@ -68,6 +68,7 @@ import {
 } from '/shared/climates.js';
 import { EGG, EGG_TIER_BY_ID, EGG_BOOSTS, EGG_BOOST_BY_ID, EGG_GIFT, eggPouchDefaults, eggProgress } from '/shared/eggs.js';
 import { drawEgg, EGG_SPRITE } from './art/eggs.js';
+import { HERD } from '/shared/herds.js';
 
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => {
@@ -1467,6 +1468,22 @@ function envZoneAt(zones, x, y) {
   }
   return best;
 }
+// BR-HERDS: nearest live migrating herd (snap.herds rows {id,x,y,r,n,sp,t}) to the local player; malformed rows skipped, null when none is near.
+function herdNear(herds, x, y) {
+  if (!Array.isArray(herds) || typeof x !== 'number' || typeof y !== 'number' || !Number.isFinite(x) || !Number.isFinite(y)) return null;
+  let best = null,
+    bd = HERD.hudRange;
+  for (const h of herds) {
+    if (!h || typeof h !== 'object') continue;
+    if (!Number.isFinite(h.x) || !Number.isFinite(h.y) || !Number.isFinite(h.n) || h.n <= 0) continue;
+    const d = Math.hypot(h.x - x, h.y - y);
+    if (d <= bd) {
+      bd = d;
+      best = h;
+    }
+  }
+  return best;
+}
 function hud(players, now) {
   if (!me) return;
   if (me.duel?.id) duelMate = me.duel.id;
@@ -1489,12 +1506,13 @@ function hud(players, now) {
     const assist = duel ? null : assistStatus(me);
     const hot = hotStatus(me);
     const env = envZoneAt(snap?.z, p.x, p.y); // BR-ENVCOMBAT: only appends to the key when inside a known env zone, so env-free snapshots keep the old key
+    const herd = herdNear(snap?.herds, p.x, p.y); // BR-HERDS: only appends to the key when a migrating herd is near, so herd-free snapshots keep the old key
     const tr = traitRead(me.tr ?? p.tr); // BR-PERSONALITY: active trait from mine(p).tr with p.tr fallback; null hides the trait badge and leaves every key below unchanged
     const rawBond = me.bd ?? p.bd; // BR-FRIENDSHIP: active bond from mine(p).bd with p.bd fallback; non-numeric hides the badge and leaves every key below unchanged
     const bond = bondValue(rawBond) !== null ? bondRead(rawBond) : null;
     setOnce(
       'st',
-      `${p.s}|${me.temp?.k}|${me.temp?.t}|${me.wx?.t}|${me.wx?.s}|${p.pt}|${me.streak}|${me.duel ? 1 : 0}|${p.dl ? 1 : 0}|${me.race ? `R:${me.race.cp}:${Math.ceil(me.race.lim - me.race.t)}` : ''}${(me.raceCd ?? 0) > 0 && !me.race ? `|rc:${Math.ceil(me.raceCd)}` : ''}|${me.ex ? `E:${me.ex.wave}:${me.ex.foes}:${Math.ceil(me.ex.lim - me.ex.t)}` : ''}|${snap?.tc ? `TC:${snap.tc.red}:${snap.tc.blue}:${Math.ceil(snap.tc.lim - snap.tc.t)}` : ''}|${snap?.sv ? `SV:${snap.sv.have}:${snap.sv.need}:${Math.ceil(snap.sv.lim - snap.sv.t)}` : ''}|${assist ? `${assist.cls}:${assist.text}` : ''}${hot ? '|' + hot.key : ''}${env ? '|' + env.kind : ''}${tr ? '|' + tr.name : ''}${bond ? '|bd:' + bond.value + ':' + bond.key : ''}${me.incubator ? `|eg:${Math.floor(eggProgress(me.incubator) * 100)}:${me.eggs ?? 0}:${me.incubator.need}:${Math.round(me.incubator.walked)}` : (me.eggs ?? 0) > 0 ? `|egs:${me.eggs}` : ''}`,
+      `${p.s}|${me.temp?.k}|${me.temp?.t}|${me.wx?.t}|${me.wx?.s}|${p.pt}|${me.streak}|${me.duel ? 1 : 0}|${p.dl ? 1 : 0}|${me.race ? `R:${me.race.cp}:${Math.ceil(me.race.lim - me.race.t)}` : ''}${(me.raceCd ?? 0) > 0 && !me.race ? `|rc:${Math.ceil(me.raceCd)}` : ''}|${me.ex ? `E:${me.ex.wave}:${me.ex.foes}:${Math.ceil(me.ex.lim - me.ex.t)}` : ''}|${snap?.tc ? `TC:${snap.tc.red}:${snap.tc.blue}:${Math.ceil(snap.tc.lim - snap.tc.t)}` : ''}|${snap?.sv ? `SV:${snap.sv.have}:${snap.sv.need}:${Math.ceil(snap.sv.lim - snap.sv.t)}` : ''}|${assist ? `${assist.cls}:${assist.text}` : ''}${hot ? '|' + hot.key : ''}${env ? '|' + env.kind : ''}${tr ? '|' + tr.name : ''}${bond ? '|bd:' + bond.value + ':' + bond.key : ''}${herd ? `|hd:${herd.id}:${herd.n}:${Math.ceil(herd.t || 0)}` : ''}${me.incubator ? `|eg:${Math.floor(eggProgress(me.incubator) * 100)}:${me.eggs ?? 0}:${me.incubator.need}:${Math.round(me.incubator.walked)}` : (me.eggs ?? 0) > 0 ? `|egs:${me.eggs}` : ''}`,
       () => {
         const box = $('#meStatus');
         if (!box) return;
@@ -1552,6 +1570,12 @@ function hud(players, now) {
           // BR-FRIENDSHIP: token-painted bond badge; the tier name (or value when unnamed) is the state, the title repeats the full bond line
           const b = el('span', 'badge bond', bond.name ? '♥ ' + bond.name.toUpperCase() : '♥ ' + bond.value);
           b.title = bondTip(bond.value);
+          box.append(b, ' ');
+        }
+        if (herd) {
+          // BR-HERDS: nearby migrating herd badge, keyed into setOnce('st') above.
+          const b = el('span', 'badge amber', `HERD ×${herd.n}`);
+          b.title = 'Wild herd migrating nearby under its alpha: pack mates follow the leader and answer its calls';
           box.append(b, ' ');
         }
         if (me.temp) box.append(`${me.temp.k === 'mega' ? 'MEGA' : 'DMAX'} ${me.temp.t}s `);

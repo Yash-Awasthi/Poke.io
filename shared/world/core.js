@@ -41,9 +41,12 @@ export function WorldCore(Base = class {}) {
   return class extends Base {
     /**
      * @param {any} data the fetched game data (`data/game.json` or a fixture)
-     * @param {{seed?: number, wilds?: number, mode?: string, quiet?: boolean, teams?: boolean, tier?: string, events?: boolean, trainers?: boolean, story?: boolean, mapFeatures?: boolean}} [opts]
+     * @param {{seed?: number, wilds?: number, mode?: string, quiet?: boolean, teams?: boolean, tier?: string, events?: boolean, trainers?: boolean, story?: boolean, mapFeatures?: boolean, herds?: boolean}} [opts]
      */
-    constructor(data, { seed = randomSeed(), wilds = WILDS, mode = 'ffa', quiet = false, teams = false, tier = 'normal', events = true, trainers = false, story = true, mapFeatures = true } = {}) {
+    constructor(
+      data,
+      { seed = randomSeed(), wilds = WILDS, mode = 'ffa', quiet = false, teams = false, tier = 'normal', events = true, trainers = false, story = true, mapFeatures = true, herds = true } = {},
+    ) {
       super();
       this.d = prep(data);
       this.seed = seed;
@@ -116,6 +119,11 @@ export function WorldCore(Base = class {}) {
       this.evC = -1;
       // BR-NPCTRAINERS: opt-in travelling trainers (off by default; never in Battle Royale or quiet mode).
       this.trainersOn = trainers === true && mode !== 'br' && !quiet;
+      // BR-HERDS: migrating wild herds with alpha leaders (off with herds:false or in Battle Royale); schedule hashes live in shared/herds.js.
+      this.herdsOn = herds !== false && mode !== 'br';
+      this.herds = new Map();
+      this.herdSeq = 0;
+      this.herdC = -1;
       if (mode !== 'br') this.spawnLeaders();
     }
     // Seeded helpers: the sim never touches host randomness.
@@ -342,7 +350,7 @@ export function WorldCore(Base = class {}) {
         }
         if (n.value.a && !this.nearAnchor(n.value.x, n.value.y, FAR)) this.removeOrb(n.value);
       }
-      if (this.rand() < 0.2) for (const p of this.players.values()) if (p.wild && !p.boss && !p.duel && !p.aggro && !this.nearAnchor(p.x, p.y, FAR)) this.players.delete(p.id);
+      if (this.rand() < 0.2) for (const p of this.players.values()) if (p.wild && !p.boss && !p.herd && !p.duel && !p.aggro && !this.nearAnchor(p.x, p.y, FAR)) this.players.delete(p.id);
     }
     daylight() {
       return 0.5 - 0.5 * Math.cos((this.time / DAY) * Math.PI * 2 + Math.PI * 0.6);
