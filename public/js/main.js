@@ -1232,6 +1232,7 @@ function fmtStamp(ms) {
   } catch {
     return 'unlocked earlier';
   }
+}
 // BR-CLIMATE-S3: record the player's current climate, season and region in the persistent climate codex,
 // narrating first climate records, new seasonal entries and the moment a regional climate survey completes.
 function tryClimateCodex(me) {
