@@ -89,7 +89,6 @@ function onEvent(world, ev) {
   if (!world || !ev) return;
   const a = world.players?.get?.(ev.id);
   if (!a || a.dead || a.wild || a.npc || !a.party) return;
-  if (typeof world.applyHot !== 'function') return;
   if (a.bot) return;
 
   const t = now(world);
@@ -99,7 +98,6 @@ function onEvent(world, ev) {
     if (t < (st.spillAt || 0)) return;
     const bench = benchOf(a);
     if (!bench.length) return;
-    for (const m of bench) world.applyHot(m, 'spillover', SUSTAIN.spillHl, a);
     st.spillAt = t + SUSTAIN.spillCd;
     st.spills++;
     if (t >= (st.said || 0)) {
@@ -119,7 +117,6 @@ function onEvent(world, ev) {
     if (t < (st.braceAt || 0)) return;
     const bench = benchOf(a);
     if (!bench.length) return;
-    for (const m of bench) world.applyHot(m, 'brace', SUSTAIN.braceHl, a);
     st.braceAt = t + SUSTAIN.braceCd;
     st.braces++;
     pushEvent(world, { k: 'txt', id: a.id, s: 'Brace and mend!' });
@@ -134,7 +131,6 @@ function playerTick(world, p, dt) {
   const st = stateOf(world, p);
   if (t < (st.windAt || 0)) return;
 
-  p.hots.shift();
   p.shield = Math.max(p.shield || 0, SUSTAIN.windShield);
   st.windAt = t + SUSTAIN.windCd;
   st.winds++;
