@@ -10,6 +10,10 @@ data manifest.
 
 ### Added
 
+- Wave 5 feature modules: boss-bounty, hunt-bounty, social-chronicle, rival-pact. Fix 0-6a move-tags/night-scout typecheck landed; remaining emerald-controls typecheck carded 0-7a. Smoke 64 modules ok.
+
+### Added
+
 - Wave 4 feature modules: emerald-controls, slot-cast, route-graph, trail-signs, orb-beacon, night-scout, move-depth, move-tags. Fixes 0-5a run-nodes typecheck and 0-5b playtest baseline landed. Smoke 60 modules ok; 858/859 tests (0-6a typecheck fix card open).
 
 ### Added
