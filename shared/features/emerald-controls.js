@@ -138,7 +138,7 @@ function pushCooling(world, me, sec) {
 // Range check from the caster, including the target's body radius. Returns
 // the raw distance or -1 when the target is out of reach.
 function withinSteadyRange(me, q) {
-  if (!hasCoords(q)) return false;
+  if (!hasCoords(q)) return -1;
   const d = Math.hypot(q.x - me.x, q.y - me.y);
   return d <= STEADY.range + (q.r || 0) ? d : -1;
 }
