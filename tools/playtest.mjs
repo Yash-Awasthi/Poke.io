@@ -847,7 +847,8 @@ function partyActive(w, starters, data) {
 // ---------------------------------------------------------------------------
 
 function runSingle(data, { seed, dt, ticks, scenario, setup, stopWhen }) {
-  const w = new World(data, { seed, wilds: 0 });
+  // BR-WORLDEVENTS: scripted metrics run with world events off so scenario comparisons stay isolated.
+  const w = new World(data, { seed, wilds: 0, events: false });
   const prepared = setup(w) || {};
   // Setup fx (challenge/feed/boss spawn lines) belong to world construction, not to tick 1 of the scenario.
   w.flush();
@@ -921,7 +922,7 @@ function runSolo(data, opts) {
 }
 
 function runStarterSample(data, opts) {
-  const probeW = new World(data, { seed: opts.seed >>> 0, wilds: 0 });
+  const probeW = new World(data, { seed: opts.seed >>> 0, wilds: 0, events: false });
   const list = (probeW.starters && probeW.starters.length ? probeW.starters : Object.keys(data.species || {})).slice();
   const max = opts.maxStarters || 24;
   const indexes = [];
@@ -1027,6 +1028,7 @@ function runMulti(data, opts) {
       const [[ax, ay], [bx, by]] = arena(w, me, foe);
       w.place(me, sp, sp, 20, ax, ay);
       w.place(foe, foe.pref, foe.pref, 20, bx, by);
+      foe.prot = 0;
       for (let k = 0; k < 2; k++) {
         w.giveMon(me, makeBenchMon(w, pickBench(starters, sp, k), 20, k));
         w.giveMon(foe, makeBenchMon(w, pickBench(starters, foe.pref, k), 20, k));
@@ -1253,7 +1255,7 @@ export function renderMarkdown(report, opts = {}) {
     '- `partnerShare`, `benchBlastShare` and `hotShare` measure bench partner assists, friendly AOE collateral and heal-over-time share; swap/step-in ticks are excluded from the HP-share baselines.',
   );
   lines.push(
-    '- `expRate` accumulates EXP gained while the active species is unchanged, so step-ins across growth curves do not inflate it; `duels.*` splits catch-duel outcomes; `interruptions` counts lost turns (sleep/freeze/paralysis) and `duels.interruptions` watches for third-party duel hits (0 by isolation).',
+    '- `expRate` accumulates positive EXP deltas on ticks without an active swap, so step-ins across growth curves do not inflate it; `duels.*` splits catch-duel outcomes; `interruptions` counts lost turns (sleep/freeze/paralysis) and `duels.interruptions` watches for third-party duel hits (0 by isolation).',
   );
   lines.push('- `mechanism.*` counts the landed mechanics firing (assist, heals, signature casts, env reactions, bond tier-ups, rolls, zones, etc.).');
   lines.push('- `tickCapHit` is true when the run stopped at its tick limit without the scenario resolving.');

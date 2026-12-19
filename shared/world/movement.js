@@ -153,6 +153,10 @@ export function WorldMovement(Base) {
       if (this.arenaTrapped(p)) k *= TRAP_SLOW;
       // BR-PERSONALITY: a timid individual below half HP gets a 12% panic speed bonus.
       if (p.mh > 0 && p.hp < p.mh * 0.5 && traitOf(p) === 'timid') k *= 1.12;
+      // BR-WORLDEVENTS: event-only weather slows non-adapted types inside the unusual weather region.
+      const es = this.eventSkyAt(p.x, p.y);
+      if (es === 'sand' && !['rock', 'ground', 'steel'].some(x => (p.types || []).includes(x))) k *= 0.9;
+      else if (es === 'snow' && !(p.types || []).includes('ice')) k *= 0.95;
       return k * (A.speed || 1) * (this.held(p).speed || 1);
     }
     // C + attack aims a catch duel at the nearest eligible wild inside the aim cone.

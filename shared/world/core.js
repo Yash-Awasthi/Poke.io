@@ -39,9 +39,9 @@ export function WorldCore(Base = class {}) {
   return class extends Base {
     /**
      * @param {any} data the fetched game data (`data/game.json` or a fixture)
-     * @param {{seed?: number, wilds?: number, mode?: string, quiet?: boolean, teams?: boolean, tier?: string}} [opts]
+     * @param {{seed?: number, wilds?: number, mode?: string, quiet?: boolean, teams?: boolean, tier?: string, events?: boolean}} [opts]
      */
-    constructor(data, { seed = randomSeed(), wilds = WILDS, mode = 'ffa', quiet = false, teams = false, tier = 'normal' } = {}) {
+    constructor(data, { seed = randomSeed(), wilds = WILDS, mode = 'ffa', quiet = false, teams = false, tier = 'normal', events = true } = {}) {
       super();
       this.d = prep(data);
       this.seed = seed;
@@ -89,6 +89,10 @@ export function WorldCore(Base = class {}) {
       this.legendSet = new Set(this.legends);
       if (mode === 'br') this.initZone();
       this.sky = REGIONS.map(() => ({ k: 'clear', t: 20 + this.rand() * 60 }));
+      // BR-WORLDEVENTS: seeded rare world events (off with events:false or in Battle Royale).
+      this.eventsOn = events !== false;
+      this.ev = null;
+      this.evC = -1;
       if (mode !== 'br') this.spawnLeaders();
     }
     // Seeded helpers: the sim never touches host randomness.
@@ -277,6 +281,7 @@ export function WorldCore(Base = class {}) {
       this.stepAreas(dt);
       if (this.zone) this.stepZone(dt);
       this.stepSky(dt);
+      this.stepEvents(dt);
       const want = Math.min(ORBS, 1000 * Math.max(1, this.anchors().length));
       for (let i = 0; i < 40 && this.ambient < want; i++) this.spawnOrb();
       this.recycle();
@@ -304,6 +309,7 @@ export function WorldCore(Base = class {}) {
     }
     stepSky(dt) {
       this.sky.forEach((s, i) => {
+        if (Object.hasOwn(s, 'ev')) return;
         if ((s.t -= dt) > 0) return;
         const mix = REGIONS[i].mix.map(b => BIOMES[b].n),
           own = [];
