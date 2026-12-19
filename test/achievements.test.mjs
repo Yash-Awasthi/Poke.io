@@ -7,14 +7,20 @@ import {
   ACHIEVEMENTS,
   ACHIEVEMENT_FEED,
   ACHIEVEMENT_RULE,
+  COSMETICS,
   METRICS,
   TITLES,
   achievementDefaults,
-  achievementEarn,
   achievementEquip,
+  achievementEquipCosmetic,
   achievementProgress,
+  achievementPublicTitle,
+  achievementRegions,
   achievementStats,
   achievementTitle,
+  achievementCosmetic,
+  achievementEarn,
+  regionProgress,
 } from '../shared/achievements.js';
 import { Profile } from '../public/js/profile.js';
 
@@ -24,8 +30,8 @@ const src = rel => fs.readFileSync(new URL(rel, import.meta.url), 'utf8');
 const clone = v => JSON.parse(JSON.stringify(v));
 
 test('achievements module: constants, titles, feeds and source are pure and frozen', () => {
-  assert.ok(Object.isFrozen(ACHIEVEMENTS) && Object.isFrozen(TITLES) && Object.isFrozen(METRICS) && Object.isFrozen(ACHIEVEMENT_FEED));
-  assert.equal(ACHIEVEMENTS.length, 12);
+  assert.ok(Object.isFrozen(ACHIEVEMENTS) && Object.isFrozen(TITLES) && Object.isFrozen(METRICS) && Object.isFrozen(ACHIEVEMENT_FEED) && Object.isFrozen(COSMETICS));
+  assert.equal(ACHIEVEMENTS.length, 23);
   const ids = new Set(),
     names = new Set();
   for (const a of ACHIEVEMENTS) {
@@ -40,35 +46,63 @@ test('achievements module: constants, titles, feeds and source are pure and froz
     ids.add(a.id);
     names.add(a.n);
   }
-  assert.equal(TITLES.length, 8);
+  assert.equal(TITLES.length, 14);
   assert.deepEqual(
     TITLES.map(t => t.id),
-    ['monster-slayer', 'league-champion', 'trailblazer', 'keeper-of-lore', 'site-seer', 'camp-host', 'wanderers-rival', 'high-flier'],
+    [
+      'monster-slayer',
+      'league-champion',
+      'trailblazer',
+      'keeper-of-lore',
+      'site-seer',
+      'camp-host',
+      'wanderers-rival',
+      'high-flier',
+      'circuit-ace',
+      'event-chaser',
+      'master-angler',
+      'ribbon-collector',
+      'grand-tour',
+      'world-tour',
+    ],
   );
+  assert.equal(COSMETICS.length, 11);
+  assert.ok(COSMETICS.every(c => Object.isFrozen(c) && ACHIEVEMENTS.some(a => a.id === c.achievement)));
   assert.equal(typeof ACHIEVEMENT_RULE, 'string');
   assert.equal(ACHIEVEMENT_FEED.unlocked('Collector'), 'Achievement unlocked: Collector!');
   assert.equal(ACHIEVEMENT_FEED.equipped('Camp Host'), 'Title equipped: Camp Host.');
+  assert.equal(ACHIEVEMENT_FEED.region('Kanto'), 'Region completion badge earned: Kanto!');
   const s = src('../shared/achievements.js');
   assert.ok(!/Math\.random|Date\.now|new Date|performance\.now|window\.|document\./.test(s), 'achievements.js is deterministic and DOM-free');
 });
 
 test('achievementDefaults sanitizes legacy, malformed and prototype-polluted ledgers', () => {
-  for (const junk of [undefined, null, 'x', 42, [], true]) assert.deepEqual(achievementDefaults(junk), { earned: {}, title: '' });
-  assert.deepEqual(achievementDefaults({}), { earned: {}, title: '' });
+  const EMPTY = { earned: {}, at: {}, title: '', cosmetic: '', regionAt: {} };
+  for (const junk of [undefined, null, 'x', 42, [], true]) assert.deepEqual(achievementDefaults(junk), EMPTY);
+  assert.deepEqual(achievementDefaults({}), EMPTY);
   assert.deepEqual(achievementDefaults({ earned: { collector: 1, bogus: 1, 'high-flier': true, 'shiny-spotter': 'yes', 'first-badge': 0 }, title: 'high-flier' }), {
+    ...EMPTY,
     earned: { collector: 1, 'high-flier': 1 },
     title: 'high-flier',
   });
-  // A title must be both earned and title-granting.
+  // A title must be both earned and title-granting; timestamps, cosmetics and region stamps must be earned/valid.
   assert.equal(achievementDefaults({ earned: { collector: 1 }, title: 'collector' }).title, '');
   assert.equal(achievementDefaults({ earned: { collector: 1 }, title: 'camp-host' }).title, '');
   assert.equal(achievementDefaults({ earned: { 'camp-host': 1 }, title: 'camp-host' }).title, 'camp-host');
+  assert.deepEqual(achievementDefaults({ earned: { 'camp-host': 1 }, at: { 'camp-host': 123.9, collector: 9 }, cosmetic: 'camp-flag', regionAt: { 0: 50, 25: 1, bogus: 1 } }), {
+    ...EMPTY,
+    earned: { 'camp-host': 1 },
+    at: { 'camp-host': 123 },
+    cosmetic: 'camp-flag',
+    regionAt: { 0: 50 },
+  });
+  assert.equal(achievementDefaults({ earned: { collector: 1 }, cosmetic: 'camp-flag' }).cosmetic, '');
   // Own-property checks only: inherited keys and JSON __proto__ payloads are ignored.
   const inherited = Object.create({ earned: { collector: 1 }, title: 'high-flier' });
-  assert.deepEqual(achievementDefaults(inherited), { earned: {}, title: '' });
+  assert.deepEqual(achievementDefaults(inherited), EMPTY);
   const proto = JSON.parse('{"earned":{"__proto__":1,"constructor":1,"collector":1},"title":"__proto__"}');
   const cleaned = achievementDefaults(proto);
-  assert.deepEqual(cleaned, { earned: { collector: 1 }, title: '' });
+  assert.deepEqual(cleaned, { ...EMPTY, earned: { collector: 1 } });
   assert.equal(Object.getPrototypeOf(cleaned), Object.prototype);
   // JSON round trip is stable and idempotent.
   const round = achievementDefaults(JSON.parse(JSON.stringify(cleaned)));
@@ -92,6 +126,11 @@ test('achievementStats totals profile and mine fields and tolerates legacy shape
     games: 0,
     wanderWins: 0,
     campDecor: 0,
+    regionBadges: 0,
+    races: 0,
+    events: 0,
+    fish: 0,
+    contests: 0,
   });
   const profile = {
     badges: { 0: [0, 1], 1: [0], 2: 'junk' },
@@ -121,6 +160,11 @@ test('achievementStats totals profile and mine fields and tolerates legacy shape
     games: 9,
     wanderWins: 2,
     campDecor: 2,
+    regionBadges: 0,
+    races: 0,
+    events: 0,
+    fish: 0,
+    contests: 0,
   });
   // Legacy aliases: rs/ds lists and numeric fallbacks; junk values become zero.
   assert.equal(achievementStats({}, { rs: [1, 2], ds: [3, 4, 5], camp: null, wanderWins: -3 }).relics, 2);
@@ -247,7 +291,7 @@ test('a full lifetime of milestones unlocks all 12 achievements and 8 titles wit
   assert.equal(prev, 12);
   assert.equal(Object.keys(ledger.earned).length, 12);
   assert.equal(ledger.title, 'monster-slayer', 'first earned title stays equipped');
-  for (const t of TITLES) {
+  for (const t of TITLES.filter(t => ledger.earned[t.id])) {
     assert.equal(achievementEquip(ledger, t.id), true, `equip ${t.id}`);
     assert.equal(ledger.title, t.id);
     assert.equal(achievementTitle(ledger).n, t.n);
@@ -262,7 +306,7 @@ test('Profile normalizes saved and legacy achievement ledgers on construction', 
   try {
     delete globalThis.localStorage;
     const fresh = new Profile(data);
-    assert.deepEqual(fresh.p.achievements, { earned: {}, title: '' }, 'Node/legacy missing storage yields an empty ledger');
+    assert.deepEqual(fresh.p.achievements, { earned: {}, at: {}, title: '', cosmetic: '', regionAt: {} }, 'Node/legacy missing storage yields an empty ledger');
     let stored = null;
     globalThis.localStorage = {
       getItem() {
@@ -273,13 +317,13 @@ test('Profile normalizes saved and legacy achievement ledgers on construction', 
       },
     };
     const legacy = new Profile(data);
-    assert.deepEqual(legacy.p.achievements, { earned: {}, title: '' }, 'profile without achievements is normalized');
+    assert.deepEqual(legacy.p.achievements, { earned: {}, at: {}, title: '', cosmetic: '', regionAt: {} }, 'profile without achievements is normalized');
     legacy.p.achievements = { earned: { collector: 1, bogus: 1 }, title: 'bogus' };
     legacy.p.badges = { 0: [0] };
     legacy.dirty = true;
     legacy.save();
     const loaded = new Profile(data);
-    assert.deepEqual(loaded.p.achievements, { earned: { collector: 1 }, title: '' }, 'malformed saved ledger is sanitized on load');
+    assert.deepEqual(loaded.p.achievements, { earned: { collector: 1 }, at: {}, title: '', cosmetic: '', regionAt: {} }, 'malformed saved ledger is sanitized on load');
     assert.equal(loaded.badges(0).length, 1, 'other profile fields still load');
   } finally {
     if (prevStorage === undefined) delete globalThis.localStorage;
@@ -319,11 +363,9 @@ test('achievements are client-side: world snapshots, mine and RNG are untouched'
 
 test('main.js wires tryAchievements into the tick, badge branch, Journey, info title and fixes questline order', () => {
   const main = src('../public/js/main.js');
-  assert.ok(
-    main.includes(
-      "import { ACHIEVEMENTS, ACHIEVEMENT_FEED, achievementEarn, achievementEquip, achievementDefaults, achievementProgress, achievementStats, achievementTitle } from '/shared/achievements.js'",
-    ),
-  );
+  const impEnd = main.indexOf("} from '/shared/achievements.js';");
+  const achImp = main.slice(main.lastIndexOf('import {', impEnd), impEnd);
+  for (const name of ['ACHIEVEMENTS', 'achievementEarn', 'achievementRegions', 'achievementShowcase', 'regionProgress']) assert.match(achImp, new RegExp(`\\b${name}\\b`));
   assert.ok(main.includes('function tryAchievements(me)'));
   // Per-second tick: tryQuestline, then tryAchievements, then profile.save().
   const tickBlock = main.slice(main.indexOf('if (now - seenAt > 1000 && mine) {'), main.indexOf('stats.frameMs ='));
@@ -345,4 +387,34 @@ test('main.js wires tryAchievements into the tick, badge branch, Journey, info t
   // Questline audit fixes folded in: LAN BR guard and save order.
   assert.ok(main.includes("if (!me || me.dead || runMode === 'br' || me.mode === 'br') return null;"));
   assert.equal(main.includes('profile.save();\n    if (me) tryQuestline(me);'), false);
+});
+
+test('S2 sanity: region badges, timestamps, cosmetics and LAN-visible titles', () => {
+  const profile = {
+    badges: { 0: [0, 1, 2, 3, 4, 5, 6, 7] },
+    champs: { 0: 1 },
+    questlines: { 0: { claimed: 1 } },
+  };
+  const me = { relics: [0], disc: [0, 1] };
+  assert.equal(regionProgress(profile, me)[0].complete, true);
+  const ledger = achievementDefaults(undefined);
+  const stats = achievementStats(profile, me);
+  assert.equal(stats.regionBadges, 1);
+  assert.ok(achievementEarn(ledger, stats, 5000).some(a => a.id === 'regional-ace'));
+  assert.equal(ledger.at['regional-ace'], 5000);
+  assert.equal(achievementRegions(ledger, regionProgress(profile, me), 6000)[0].at, 6000);
+  assert.equal(achievementRegions(ledger, regionProgress(profile, me), 7000).length, 0, 'region stamps are once-only');
+  achievementEarn(ledger, { ...stats, kos: 50 }, 5500);
+  assert.equal(achievementEquipCosmetic(ledger, 'ember-pin'), true);
+  assert.equal(achievementCosmetic(ledger).n, 'Ember Pin');
+  assert.equal(achievementPublicTitle('camp-host'), 'Camp Host');
+  const w = new World(data, { seed: 20261219, wilds: 0, events: false, story: false, trainers: false });
+  w.players.clear();
+  const p = w.addPlayer('Ash', w.starters[0], { opts: { title: 'camp-host' } });
+  assert.equal(w.snapshot().p.find(q => q.id === p.id).ti, 'Camp Host');
+  assert.equal(w.setAchievementTitle(p, 'high-flier'), true);
+  assert.equal(w.snapshot().p.find(q => q.id === p.id).ti, 'High Flier');
+  assert.equal(w.setAchievementTitle(p, 'not-a-title'), false);
+  assert.ok(src('../server/room.mjs').includes('title: (m, p) => world.setAchievementTitle(p, m.id)'));
+  assert.ok(src('../public/js/render.js').includes('p.ti ?'));
 });

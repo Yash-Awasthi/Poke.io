@@ -207,7 +207,7 @@ export function WorldActivities(Base) {
       const x = round(p.x),
         y = round(p.y);
       const line = circuit ? CIRCUIT_FEED.done(r.tn) : RACE_FEED.done(r.tn);
-      this.fx.push({ k: 'txt', id: p.id, x, y, s: line });
+      this.fx.push({ k: 'txt', id: p.id, x, y, s: line, race: 1 });
       this.fx.push({ k: 'feed', s: line, x, y });
       this.awardMedal(p, circuit ? 'circuit' : 'race');
       return true;

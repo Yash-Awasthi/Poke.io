@@ -569,7 +569,7 @@ test('client and room wiring: hosted keys, HUD badge, map line, wrappers and sch
   const room = src('../server/room.mjs');
   assert.ok(room.includes("hosted: m => m.op === 'tournament' || m.op === 'survey'"));
   assert.ok(room.includes('hosted: (m, p) => world.hostedAction(p, m.op)'));
-  assert.ok(room.includes('tc: snap.tc, sv: snap.sv'));
+  assert.ok(room.replace(/\s+/g, ' ').includes('tc: snap.tc, sv: snap.sv'));
   const core = src('../shared/world/core.js');
   assert.ok(core.includes('this.survey = null;'));
   assert.ok(core.includes('this.hostCd = 0;'));
