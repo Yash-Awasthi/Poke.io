@@ -1,6 +1,6 @@
 // WorldProgMoves: move-set scoring, type pools, starting moves, stat recalc, upgrades and learn-by-slot,
 // as a self-contained mixin chunk for WorldProgMoves.
-import { isOwnType, tutorAtLevel, tutorEntries } from '../typedMoves.js';
+import { isOwnType, tutorEntries } from '../typedMoves.js';
 import { ABIL, UPGRADE_MAX, UPGRADE_STEP, WEATHER, bodySize, calcStat, clamp, cooldown, natureMul, pickAbility } from './util.js';
 import { BOND, clampBond } from '../friendship.js';
 import { FIELD_WEATHER, weatherKind } from '../fieldWeather.js';
