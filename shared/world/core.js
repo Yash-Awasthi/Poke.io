@@ -303,6 +303,7 @@ export function WorldCore(Base = class {}) {
         const d0 = Array.isArray(p.disc) ? p.disc.length : 0;
         const r0 = Array.isArray(p.relics) ? p.relics.length : 0;
         this.step(p, dt);
+        if (!p.wild && !p.npc && !p.bot) this.stepEggs(p, dt);
         this.stepSites(p);
         this.stepRelics(p);
         // BR-HOSTED: new site/relic discoveries by survey members advance the shared survey rally.

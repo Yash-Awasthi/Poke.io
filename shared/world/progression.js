@@ -52,6 +52,9 @@ export function WorldProgression(Base) {
       const disc = Array.isArray(p.disc) ? p.disc : [];
       const relics = Array.isArray(p.relics) ? p.relics : [];
       const camp = p.camp || null;
+      const eggs = Array.isArray(p.eggs) ? p.eggs : [];
+      const incubator = p.incubator && typeof p.incubator === 'object' ? p.incubator : null;
+      const hatched = (p.hatched ?? 0) | 0;
       Object.assign(p, {
         sp,
         form: this.d.species[sp].base,
@@ -132,6 +135,9 @@ export function WorldProgression(Base) {
       p.disc = disc;
       p.relics = relics;
       p.camp = camp;
+      p.eggs = eggs;
+      p.incubator = incubator;
+      p.hatched = hatched;
       p.bd = clampBond(p.bd ?? (p.wild ? BOND.wildStart : BOND.start));
       p.bdDist = p.bdDist ?? 0;
       // Trait comes from a pure hash (no main RNG draw), so it leaves the shiny/iv/nat draw order above untouched.
@@ -147,6 +153,7 @@ export function WorldProgression(Base) {
       [p.x, p.y] = at || this.freeSpot(p, undefined, this.speciesRegion(sp));
       p.hx = p.x;
       p.hy = p.y;
+      if (typeof this.resetEggTrack === 'function') this.resetEggTrack(p);
     }
     /**
      * Build a plain Pokémon snapshot (MON_KEYS keys in order plus tr and bd after nat, and a final fainted flag) without touching world state,
@@ -367,7 +374,9 @@ export function WorldProgression(Base) {
       else if (kind === 'candy') this.spawnOrb('rare-candy', p.x + 30, p.y);
       else if (kind === 'item') this.spawnOrb(this.pick(HELD_NAMES), p.x - 30, p.y);
       else if (kind === 'exp') this.gain(p, this.lvlChunk(p) * 12);
-      else return;
+      else if (kind === 'egg') {
+        if (typeof this.giveEgg !== 'function' || !this.giveEgg(p, 'quest')) return;
+      } else return;
       this.fx.push({ k: 'txt', id: p.id, s: 'Quest reward!' });
     }
     respawn(p, sp, opts) {

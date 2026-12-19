@@ -86,7 +86,7 @@ export function intent(m) {
   };
 }
 
-const REWARDS = new Set(['balls', 'candy', 'item', 'exp']);
+const REWARDS = new Set(['balls', 'candy', 'item', 'exp', 'egg']);
 
 export function createRoom({ world, mode = 'ffa', max = 30, bots = 20, view = VIEW, now = Date.now, log = console, daily = false }) {
   const clients = new Map(); // socket → player entity

@@ -33,6 +33,7 @@ import { CANDY, CANDY_FEED } from '/shared/candy.js';
 import { RESEARCH, RESEARCH_FEED, RESEARCH_RULE } from '/shared/research.js';
 import { Research } from './research.js';
 import { climateById } from '/shared/climates.js';
+import { EGG, eggProgress } from '/shared/eggs.js';
 
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => {
@@ -327,6 +328,15 @@ function card(form, live) {
     // BR-CLUBS: active club on the Info card.
     const clubNow = profile?.p?.clubs ? clubProgress(profile.p.clubs, profile.p) : null;
     if (clubNow) box.append(el('div', 'dim', `Club: ${clubNow.name}`));
+    if (live.incubator)
+      box.append(
+        el(
+          'div',
+          'dim',
+          `Egg: ${live.incubator.src || 'wild'} - ${Math.round(live.incubator.walked)}/${live.incubator.need} px walked${live.eggs ? ` - ${live.eggs} waiting` : ''}${live.hatched ? ` - ${live.hatched} hatched` : ''}`,
+        ),
+      );
+    else if ((live.eggs ?? 0) > 0 || (live.hatched ?? 0) > 0) box.append(el('div', 'dim', `Eggs: ${live.eggs ?? 0}/${EGG.max} waiting - ${live.hatched ?? 0} hatched`));
     box.append(el('div', 'dim', `Upgrades: ${live.up.map((u, i) => `${STAT_NAMES[i]} ${u}`).join(' · ')}`));
     if (live.item) box.append(el('div', 'dim', `Holding ${HELD[live.item].n}: ${HELD[live.item].e}`));
   } else {
@@ -925,17 +935,20 @@ function onFx(e, players) {
     if (mine) profile.bump('wins');
     banner(e.s);
     audio.play('evo');
-  } else if (e.k === 'hatch' && mine) {
-    // BR-EGGS-b: hatching gives species candy and advances the daily hatch research task (hatch fx comes from eggs-a).
-    say(e.s);
-    audio.play('caught');
-    if (e.sp) {
-      const base = profile.root(e.sp),
-        added = profile.candyAdd(base, CANDY.hatch);
-      if (added) say(CANDY_FEED.gain(data.species[base]?.n || base, added));
+  } else if (e.k === 'hatch') {
+    if (mine || near(e, players, 1000)) feed(e.s, true);
+    if (mine) {
+      // BR-EGGS-b: hatching gives species candy and advances the daily hatch research task.
+      say(e.s);
+      audio.play('caught');
+      if (e.sp) {
+        const base = profile.root(e.sp),
+          added = profile.candyAdd(base, CANDY.hatch);
+        if (added) say(CANDY_FEED.gain(data.species[base]?.n || base, added));
+      }
+      researchDone(research.on({ k: 'hatch' }));
+      profile.save();
     }
-    researchDone(research.on({ k: 'hatch' }));
-    profile.save();
   } else if (e.k === 'feed') {
     feed(e.s, e.boss || e.streak >= 5);
     if (e.boss) {
@@ -1120,6 +1133,7 @@ function tryQuestline(me, { pay = true } = {}) {
     if (questlineClaim(profile.p.questlines, r, ctx)) {
       profile.dirty = true;
       src.reward(QUESTLINE.reward);
+      src.reward('egg');
       const line = QUESTLINE_FEED.done(REGIONS[r].n, progress.epilogue);
       say(line);
       feed(line, true);
@@ -1280,7 +1294,7 @@ function hud(players, now) {
     const bond = bondValue(rawBond) !== null ? bondRead(rawBond) : null;
     setOnce(
       'st',
-      `${p.s}|${me.temp?.k}|${me.temp?.t}|${me.wx?.t}|${me.wx?.s}|${p.pt}|${me.streak}|${me.duel ? 1 : 0}|${p.dl ? 1 : 0}|${me.race ? `R:${me.race.cp}:${Math.ceil(me.race.lim - me.race.t)}` : ''}${(me.raceCd ?? 0) > 0 && !me.race ? `|rc:${Math.ceil(me.raceCd)}` : ''}|${me.ex ? `E:${me.ex.wave}:${me.ex.foes}:${Math.ceil(me.ex.lim - me.ex.t)}` : ''}|${snap?.tc ? `TC:${snap.tc.red}:${snap.tc.blue}:${Math.ceil(snap.tc.lim - snap.tc.t)}` : ''}|${snap?.sv ? `SV:${snap.sv.have}:${snap.sv.need}:${Math.ceil(snap.sv.lim - snap.sv.t)}` : ''}|${assist ? `${assist.cls}:${assist.text}` : ''}${hot ? '|' + hot.key : ''}${env ? '|' + env.kind : ''}${tr ? '|' + tr.name : ''}${bond ? '|bd:' + bond.value + ':' + bond.key : ''}`,
+      `${p.s}|${me.temp?.k}|${me.temp?.t}|${me.wx?.t}|${me.wx?.s}|${p.pt}|${me.streak}|${me.duel ? 1 : 0}|${p.dl ? 1 : 0}|${me.race ? `R:${me.race.cp}:${Math.ceil(me.race.lim - me.race.t)}` : ''}${(me.raceCd ?? 0) > 0 && !me.race ? `|rc:${Math.ceil(me.raceCd)}` : ''}|${me.ex ? `E:${me.ex.wave}:${me.ex.foes}:${Math.ceil(me.ex.lim - me.ex.t)}` : ''}|${snap?.tc ? `TC:${snap.tc.red}:${snap.tc.blue}:${Math.ceil(snap.tc.lim - snap.tc.t)}` : ''}|${snap?.sv ? `SV:${snap.sv.have}:${snap.sv.need}:${Math.ceil(snap.sv.lim - snap.sv.t)}` : ''}|${assist ? `${assist.cls}:${assist.text}` : ''}${hot ? '|' + hot.key : ''}${env ? '|' + env.kind : ''}${tr ? '|' + tr.name : ''}${bond ? '|bd:' + bond.value + ':' + bond.key : ''}${me.incubator ? `|eg:${Math.floor(eggProgress(me.incubator) * 100)}:${me.eggs ?? 0}:${me.incubator.need}:${Math.round(me.incubator.walked)}` : (me.eggs ?? 0) > 0 ? `|egs:${me.eggs}` : ''}`,
       () => {
         const box = $('#meStatus');
         if (!box) return;
@@ -1371,17 +1385,31 @@ function hud(players, now) {
           b.title = 'Town Circuit cooldown';
           box.append(b, ' ');
         }
+        if (me.incubator) {
+          const pct = Math.floor(eggProgress(me.incubator) * 100);
+          const b = el('span', 'badge', `EGG ${pct}%${me.eggs ? ` +${me.eggs}` : ''}`);
+          b.title = `Incubating a ${me.incubator.src || 'wild'} egg: ${Math.round(me.incubator.walked)}/${me.incubator.need} px walked`;
+          box.append(b, ' ');
+        } else if ((me.eggs ?? 0) > 0) {
+          const b = el('span', 'badge', `EGGS ${me.eggs}/${EGG.max}`);
+          b.title = 'Pokemon Eggs waiting for the incubator';
+          box.append(b, ' ');
+        }
         if (p.pt) box.append('SAFE');
       },
     );
-    setOnce('ab', `${p.f}|${me.ab}${tr ? '|' + tr.name : ''}${bond ? '|bd:' + bond.value + ':' + bond.key : ''}`, () => {
-      const a = data.abilities[me.ab];
-      setText('#meAb', `${a?.n || me.ab}${ABIL[me.ab] ? '' : ' (no effect yet)'}`);
-      const ab = $('#meAb');
-      if (ab) ab.title = a?.e || '';
-      const info = $('#info');
-      if (info && !info.hidden) showInfo(info, p.f, me);
-    });
+    setOnce(
+      'ab',
+      `${p.f}|${me.ab}${tr ? '|' + tr.name : ''}${bond ? '|bd:' + bond.value + ':' + bond.key : ''}${me.incubator ? `|eg:${Math.floor(eggProgress(me.incubator) * 100)}:${me.eggs ?? 0}:${me.incubator.need}:${Math.round(me.incubator.walked)}` : (me.eggs ?? 0) > 0 ? `|egs:${me.eggs}` : ''}`,
+      () => {
+        const a = data.abilities[me.ab];
+        setText('#meAb', `${a?.n || me.ab}${ABIL[me.ab] ? '' : ' (no effect yet)'}`);
+        const ab = $('#meAb');
+        if (ab) ab.title = a?.e || '';
+        const info = $('#info');
+        if (info && !info.hidden) showInfo(info, p.f, me);
+      },
+    );
     // BR-EXPLORE: refresh an open Info panel when the discovered site count changes; legacy snapshots without disc/ds keep the key at ''.
     const sites = siteCount(me);
     setOnce('disc', sites === null ? '' : sites, () => {
@@ -1765,6 +1793,13 @@ function renderMapPanel() {
   if (me?.climate) {
     const c = climateById(me.climate);
     if (c) panel.append(el('div', 'dim', `Climate: ${c.n} - ${Math.round(c.temp)} C, ${Math.round(c.hum * 100)}% humidity, ${Math.round(c.alt)} m - favors ${c.types.join('/')} types`));
+  }
+  if (me) {
+    const inc = me.incubator;
+    const eggLine = inc
+      ? `Eggs: incubating ${inc.src || 'wild'} ${Math.floor(eggProgress(inc) * 100)}% (${Math.round(inc.walked)}/${inc.need} px)${me.eggs ? ` - ${me.eggs} waiting` : ''} - hatched ${me.hatched ?? 0}`
+      : `Eggs: ${me.eggs ?? 0}/${EGG.max} waiting - hatched ${me.hatched ?? 0} - stand in a Pokemon Center 20 s for Day-Care eggs`;
+    panel.append(el('div', 'dim', eggLine));
   }
   // BR-ACTIVITIES: race status line above the region rows; hidden/neutral text when idle.
   const raceLine = me?.race

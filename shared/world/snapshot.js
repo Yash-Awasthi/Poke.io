@@ -189,6 +189,7 @@ export function WorldSnapshot(Base) {
         ...((p.raceCd ?? 0) > 0 ? { raceCd: Math.round(p.raceCd * 10) / 10 } : {}),
         ...(p.camp ? { camp: this.baseMine(p) } : {}),
         ...(this.exp && this.exp.members && this.exp.members.has(p.id) ? { ex: this.expeditionMine(p) } : {}),
+        ...(typeof this.eggMine === 'function' ? this.eggMine(p) : {}),
       };
     }
   };

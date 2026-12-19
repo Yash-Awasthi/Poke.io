@@ -942,6 +942,7 @@ export function WorldCombat(Base) {
         this.gain(q, (boss.exp * 0.4) / crew.length);
         this.spawnOrb('rare-candy', q.x + 40, q.y);
         this.spawnOrb(this.pick(HELD_NAMES), q.x - 40, q.y);
+        if (typeof this.giveEgg === 'function') this.giveEgg(q, 'raid');
         this.fx.push({ k: 'raid', id: q.id, sp: boss.sp });
       }
       if (crew.length) this.fx.push({ k: 'feed', s: `Raid cleared! ${crew.map(q => q.name).join(', ')} defeated ${this.spName(boss)}!`, boss: 1 });
