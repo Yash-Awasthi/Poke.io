@@ -202,6 +202,9 @@ export class Net {
   race() {
     this.send({ t: 'race', op: 'start' });
   }
+  base(op, k) {
+    this.send({ t: 'base', op, k });
+  }
   upgrade(i) {
     this.send({ t: 'up', i });
   }

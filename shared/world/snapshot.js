@@ -55,6 +55,7 @@ export function WorldSnapshot(Base) {
           ds: Array.isArray(p.disc) ? p.disc.slice() : [],
           relics: Array.isArray(p.relics) ? p.relics.length : 0,
           rs: Array.isArray(p.relics) ? p.relics.slice() : [],
+          ...(p.camp ? { camp: this.baseRow(p) } : {}),
         });
       }
       const pr = this.proj.map(b => ({
@@ -182,6 +183,7 @@ export function WorldSnapshot(Base) {
             }
           : {}),
         ...((p.raceCd ?? 0) > 0 ? { raceCd: Math.round(p.raceCd * 10) / 10 } : {}),
+        ...(p.camp ? { camp: this.baseMine(p) } : {}),
       };
     }
   };

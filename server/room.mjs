@@ -1,4 +1,5 @@
 import { tableLine } from '../shared/daily.js';
+import { BASE_DECOR } from '../shared/bases.js';
 
 // One snapshot, serialised once. Every entity becomes a string a single time; a client's message is then just a
 // filter over references plus a join, so a full room costs one serialisation per entity, not one per client.
@@ -106,6 +107,7 @@ export function createRoom({ world, mode = 'ffa', max = 30, bots = 20, view = VI
     reward: m => REWARDS.has(m.kind),
     challenge: m => Number.isInteger(m.id) && m.id > 0 && Number.isInteger(m.badges) && m.badges >= 0 && m.badges <= 8,
     race: m => m.op === 'start',
+    base: m => m.op === 'pitch' || m.op === 'huddle' || (m.op === 'decor' && Number.isInteger(m.k) && m.k >= 0 && m.k < BASE_DECOR.length),
     respawn: m => typeof m.sp === 'string' && m.sp.length > 0 && m.sp.length <= 40,
     chat: m => typeof m.s === 'string',
   };
@@ -139,6 +141,7 @@ export function createRoom({ world, mode = 'ffa', max = 30, bots = 20, view = VI
     reward: (m, p) => world.reward(p, m.kind),
     challenge: (m, p) => world.challenge(p, m.id, m.badges),
     race: (m, p) => world.startRace(p),
+    base: (m, p) => (m.op === 'pitch' ? world.pitchBase(p) : m.op === 'huddle' ? world.huddleBase(p) : world.decorateBase(p, m.k)),
     respawn: (m, p) => world.respawn(p, m.sp, cleanOpts(m.opts)),
     chat: (m, p) => {
       const s = m.s.trim().slice(0, 120),

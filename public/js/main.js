@@ -25,6 +25,7 @@ import { prefersReducedMotion, motionMode, nextMotion } from './feedback.js';
 import { THEME, MOTION, TYPE_UI, STATUS_UI, typeUi, statusUi, paintType, clearType } from './tokens.js';
 import { QUESTLINE, QUESTLINE_FEED, questlineClaim, questlineProgress, questlineRecord } from '/shared/questline.js';
 import { RACE } from '/shared/activities.js';
+import { BASE, BASE_DECOR, baseRadius } from '/shared/bases.js';
 
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => {
@@ -946,6 +947,18 @@ function relicTotal(live) {
   if (typeof live?.relicTotal === 'number' && Number.isFinite(live.relicTotal) && live.relicTotal > 0) return Math.floor(live.relicTotal);
   return 25;
 }
+// BR-BASES: own snapshot row and the context action for KeyB (pitch a first camp, huddle at camp, or move camp).
+function ownRow() {
+  return me && snap ? (snap.p || []).find(q => q.id === me.id) || null : null;
+}
+function baseAuto() {
+  if (!me || !src) return;
+  if (!me.camp) return src.base('pitch');
+  const row = ownRow();
+  const d = row ? Math.hypot(row.x - me.camp.x, row.y - me.camp.y) : Infinity;
+  if (d <= baseRadius(me.camp.decor)) src.base('huddle');
+  else src.base('pitch');
+}
 // BR-QUESTLINE: record the player's current town and any regional site ids in the profile ledger, then auto-claim a
 // completed region trail once (paying one Rare Candy through the normal reward path) when alive and not in BR.
 function tryQuestline(me, { pay = true } = {}) {
@@ -1485,6 +1498,39 @@ function renderMapPanel() {
       ? `Race cooldown: ${Math.ceil(me.raceCd)}s`
       : 'Race: stand calm in a town and press T or START RACE';
   panel.append(el('div', 'dim', raceLine));
+  // BR-BASES: camp status line and one-place decoration shelf inside the world map panel.
+  if (me) {
+    const camp = el('div', 'dim');
+    if (!me.camp) camp.textContent = 'Camp: not pitched - press B on open land to pitch';
+    else {
+      const own = ownRow();
+      const near = !!own && Math.hypot(own.x - me.camp.x, own.y - me.camp.y) <= baseRadius(me.camp.decor);
+      const deco = Array.isArray(me.camp.decor) ? me.camp.decor : [];
+      const hint = near ? 'press B to huddle' : me.camp.moveCd > 0 ? `move cooldown ${Math.ceil(me.camp.moveCd)}s` : 'press B to move camp';
+      camp.textContent = `Camp: ${deco.length}/${BASE.maxDecor} decorations${deco.length ? ` (${deco.join(', ')})` : ''} - ${hint}`;
+    }
+    panel.append(camp);
+    if (me.camp) {
+      const own = ownRow();
+      const near = !!own && Math.hypot(own.x - me.camp.x, own.y - me.camp.y) <= baseRadius(me.camp.decor);
+      const shelf = el('div', 'dim');
+      BASE_DECOR.forEach((d, i) => {
+        if ((me.camp.decor || []).includes(d.id)) return;
+        const b = el('button', 'btn small', `+ ${d.n}`);
+        b.title = d.desc;
+        b.disabled = !near || me.camp.decor.length >= BASE.maxDecor || me.dead;
+        b.onclick = ev => {
+          ev.stopPropagation();
+          src?.base('decor', i);
+          setTimeout(() => {
+            if ($('#worldMap') && !$('#worldMap').hidden) renderMapPanel();
+          }, 250);
+        };
+        shelf.append(b, ' ');
+      });
+      if (shelf.children.length) panel.append(shelf);
+    }
+  }
   const rows = regionRows(data, {
     towns: renderer.towns,
     visited,
@@ -1782,6 +1828,7 @@ addEventListener('keydown', e => {
   else if (e.code === 'KeyO') toggleMap();
   else if (e.code === 'KeyP') saveShot();
   else if (e.code === 'KeyT' && !e.repeat) src.race();
+  else if (e.code === 'KeyB' && !e.repeat) baseAuto();
   else if (e.code === 'KeyJ') {
     if ($('#journey').hidden) openJourney();
     else {
