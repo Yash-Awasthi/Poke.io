@@ -43,7 +43,10 @@ export function WorldCore(Base = class {}) {
      * @param {any} data the fetched game data (`data/game.json` or a fixture)
      * @param {{seed?: number, wilds?: number, mode?: string, quiet?: boolean, teams?: boolean, tier?: string, events?: boolean, trainers?: boolean, story?: boolean, mapFeatures?: boolean, herds?: boolean}} [opts]
      */
-    constructor(data, { seed = randomSeed(), wilds = WILDS, mode = 'ffa', quiet = false, teams = false, tier = 'normal', events = true, trainers = false, story = true, mapFeatures = true, herds = true } = {}) {
+    constructor(
+      data,
+      { seed = randomSeed(), wilds = WILDS, mode = 'ffa', quiet = false, teams = false, tier = 'normal', events = true, trainers = false, story = true, mapFeatures = true, herds = true } = {},
+    ) {
       super();
       this.d = prep(data);
       this.seed = seed;
