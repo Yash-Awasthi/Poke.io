@@ -1,12 +1,16 @@
 // WorldSnapshot: snapshot methods, mixed into World by sim.js.
 import { BUDGET, clamp } from './util.js';
 import { teamScores } from '../rules.js';
+import { FIELD_WEATHER, weatherType } from '../fieldWeather.js';
 import { clampBond } from '../friendship.js';
 
 /** @param {new (...args: any[]) => any} Base */
 export function WorldSnapshot(Base) {
   return class extends Base {
     snapshot() {
+      // BR-6: field weather is shared, so every player row mirrors the active field type for the HUD/aura display.
+      const fk = this.fieldKind ? this.fieldKind() : null;
+      const ftype = fk ? weatherType(fk) : null;
       const P = [];
       for (const p of this.players.values()) {
         P.push({
@@ -37,7 +41,7 @@ export function WorldSnapshot(Base) {
           pt: p.prot > 0 ? 1 : 0,
           rl: p.roll > 0 ? 1 : 0,
           sd: p.shield > 0 ? 1 : 0,
-          wx: p.wx?.t || null,
+          wx: ftype,
           ks: p.streak || 0,
           wt: p.wet > 0 ? 1 : 0,
           dl: p.duel ? { id: p.duel.id, t: Math.round(p.duel.t * 10) / 10 } : null,
@@ -98,12 +102,14 @@ export function WorldSnapshot(Base) {
         sky: this.sky.map(s => s.k),
         sites: (Array.isArray(this.sites) ? this.sites : []).map(s => ({ id: s.id, x: Math.round(s.x), y: Math.round(s.y), t: s.type, n: s.n || s.type || '', r: s.radius })),
         ev: this.ev ? { k: this.ev.k, r: this.ev.r, ph: this.ev.ph, t: Math.ceil(Math.max(0, this.ev.t)) } : null,
+        ...(this.field ? { fw: { k: fk, t: Number.isFinite(this.field.t) ? Math.ceil(Math.max(0, this.field.t)) : 0 } } : {}),
         ...(this.exp ? { ex: this.expeditionSnapshot() } : {}),
         ...(this.tc ? { tc: this.tcSnapshot() } : {}),
         ...(this.survey ? { sv: this.surveySnapshot() } : {}),
       };
     }
     mine(p) {
+      const fk = this.fieldKind ? this.fieldKind() : null;
       let spec = 0;
       if (p.dead) {
         const k = this.players.get(p.killerId);
@@ -136,7 +142,8 @@ export function WorldSnapshot(Base) {
         pts: p.pts,
         dcd: Math.max(0, +p.dodgeCd.toFixed(2)),
         dmax: clamp(1 + Math.sqrt(p.kg) / 8 + p.r / 60, 1.2, 4.5),
-        wx: p.wx && { t: p.wx.t, s: Number.isFinite(p.wx.time) ? Math.ceil(p.wx.time) : 0 },
+        wx: fk ? { t: weatherType(fk), s: Number.isFinite(this.field.t) ? Math.ceil(Math.max(0, this.field.t)) : 0 } : null,
+        ...(fk ? { fw: { k: fk, s: Number.isFinite(this.field.t) ? Math.ceil(Math.max(0, this.field.t)) : 0 } } : {}),
         item: p.item,
         balls: p.balls ?? 0,
         duel: p.duel ? { id: p.duel.id, t: Math.round(p.duel.t * 10) / 10 } : null,
