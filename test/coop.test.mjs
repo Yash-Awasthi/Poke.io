@@ -576,10 +576,11 @@ test('client and room wiring: KeyE, coop wrappers, schema/action, badges, map li
   assert.ok(room.includes('coop: (m, p) => world.startExpedition(p)'));
   assert.ok(room.replace(/\s+/g, ' ').includes('ev: snap.ev, ex: snap.ex'));
   const rend = src('../public/js/render.js');
+  const basesSrc = src('../public/js/render-world-art-bases.js');
   assert.ok(rend.includes('drawExpeditionMarker(g, snap.ex, now, z)'));
-  assert.ok(rend.includes('function drawExpeditionMarker('));
+  assert.ok(basesSrc.includes('function drawExpeditionMarker('));
   // Renderer marker uses only FX_TOKENS colours (no raw hex/rgb inside the helper).
-  const helper = rend.slice(rend.indexOf('function drawExpeditionMarker('));
+  const helper = basesSrc.slice(basesSrc.indexOf('function drawExpeditionMarker('));
   assert.ok(!/#[0-9a-fA-F]{3,8}\b|rgba?\(/.test(helper), 'drawExpeditionMarker has no raw colours');
   const core = src('../shared/world/core.js');
   assert.ok(core.includes('if (this.exp) this.stepExpedition(dt);'));
