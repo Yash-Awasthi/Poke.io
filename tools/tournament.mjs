@@ -212,7 +212,7 @@ function median(xs) {
 
 // One configurable match. Returns the outcome, ticks used and captured moves.
 function playMatch(data, seed, leftSp, rightSp, level) {
-  const w = new World(data, { seed, wilds: 0 });
+  const w = new World(data, { seed, wilds: 0, story: false });
   w.players.clear();
   const left = w.addPlayer('a', leftSp, { bot: true, lvl: level });
   const right = w.addPlayer('b', rightSp, { bot: true, lvl: level });
@@ -357,7 +357,7 @@ function main() {
       throw new Error(`cannot parse data file: ${opts.data} (${err.message})`);
     }
 
-    const starters = new World(data, { seed: 1, wilds: 0 }).starters;
+    const starters = new World(data, { seed: 1, wilds: 0, story: false }).starters;
     if (!Array.isArray(starters) || starters.length === 0) {
       throw new Error('no starters found in data');
     }

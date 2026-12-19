@@ -848,7 +848,7 @@ function partyActive(w, starters, data) {
 
 function runSingle(data, { seed, dt, ticks, scenario, setup, stopWhen }) {
   // BR-WORLDEVENTS: scripted metrics run with world events off so scenario comparisons stay isolated.
-  const w = new World(data, { seed, wilds: 0, events: false });
+  const w = new World(data, { seed, wilds: 0, events: false, story: false });
   const prepared = setup(w) || {};
   // Setup fx (challenge/feed/boss spawn lines) belong to world construction, not to tick 1 of the scenario.
   w.flush();
@@ -922,7 +922,7 @@ function runSolo(data, opts) {
 }
 
 function runStarterSample(data, opts) {
-  const probeW = new World(data, { seed: opts.seed >>> 0, wilds: 0, events: false });
+  const probeW = new World(data, { seed: opts.seed >>> 0, wilds: 0, events: false, story: false });
   const list = (probeW.starters && probeW.starters.length ? probeW.starters : Object.keys(data.species || {})).slice();
   const max = opts.maxStarters || 24;
   const indexes = [];

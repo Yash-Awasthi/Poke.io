@@ -5,8 +5,19 @@ import { World } from './sim.js';
 export const REPLAY_VERSION = 1;
 export const DEFAULT_DT = 1 / 30;
 
-export function makeReplay({ seed, players, log, bots = 0, mode = 'ffa', dt = DEFAULT_DT, trainers = false, events = true }) {
-  return { v: REPLAY_VERSION, seed, mode, dt, bots, players, log, ...(trainers ? { trainers: true } : {}), ...(events === false ? { events: false } : {}) };
+export function makeReplay({ seed, players, log, bots = 0, mode = 'ffa', dt = DEFAULT_DT, trainers = false, events = true, story = true }) {
+  return {
+    v: REPLAY_VERSION,
+    seed,
+    mode,
+    dt,
+    bots,
+    players,
+    log,
+    ...(trainers ? { trainers: true } : {}),
+    ...(events === false ? { events: false } : {}),
+    ...(story === false ? { story: false } : {}),
+  };
 }
 
 export const encodeReplay = replay => JSON.stringify(replay);
@@ -28,7 +39,7 @@ export function decodeReplay(text) {
 
 // Rebuild the world exactly as it was recorded.
 export function playReplay(data, replay) {
-  const w = new World(data, { seed: replay.seed, mode: replay.mode, trainers: replay.trainers === true, events: replay.events !== false });
+  const w = new World(data, { seed: replay.seed, mode: replay.mode, trainers: replay.trainers === true, events: replay.events !== false, story: replay.story !== false });
   const byName = new Map();
   for (const pl of replay.players) byName.set(pl.name, w.addPlayer(pl.name, pl.sp, pl.opts ? { opts: pl.opts } : undefined));
   if (replay.bots) w.addBots(replay.bots);

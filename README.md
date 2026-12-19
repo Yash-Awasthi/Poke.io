@@ -164,6 +164,8 @@ On phones, drag anywhere to move and tap the move buttons. Aiming is automatic.
 - See [`docs/EVENTS.md`](docs/EVENTS.md) for the world event rules.
 - **Travelling trainers:** worlds with `trainers: true` (on by default in offline play and on the LAN server unless `TRAINERS=0`) send up to four original named wanderers along seeded town routes; they battle nearby wild Pokémon through the normal combat path, telegraph a challenge two seconds before starting a battle with a scaled two-Pokémon own-type party, and pay EXP plus orbs on a first win with a smaller rematch payout. Default test/tool worlds stay trainer-free.
 - See [`docs/NPCTRAINERS.md`](docs/NPCTRAINERS.md) for the travelling trainer rules.
+- **Regional relics:** each of the 25 regions hides one relic uncovered by walking within 60 px; discovery prints an original lore line and pays bonus EXP, and every fifth relic leaves a Rare Candy orb.
+- See [`docs/STORY.md`](docs/STORY.md) for the regional relic table and rules.
 - **Cries:** real Pokémon cries (`npm run fetch` downloads them) on spawn, swap, evolution and catch.
 - **Quests:** 3 rotating objectives that pay out Rare Candy, held items or bonus EXP.
 - **Area signs:** FireRed-style popups for each region, town and biome.

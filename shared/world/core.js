@@ -29,6 +29,7 @@ import {
 } from './util.js';
 import { BOT_TIERS, pickTeam } from '../rules.js';
 import { DISCOVER_RADIUS, SITE_TYPES, buildSites, hash32 } from '../sites.js';
+import { buildRelics } from '../story.js';
 
 /**
  * The base layer of the World chain: state, ticking and lookups. `Base` is left loose on purpose, so
@@ -39,9 +40,9 @@ export function WorldCore(Base = class {}) {
   return class extends Base {
     /**
      * @param {any} data the fetched game data (`data/game.json` or a fixture)
-     * @param {{seed?: number, wilds?: number, mode?: string, quiet?: boolean, teams?: boolean, tier?: string, events?: boolean, trainers?: boolean}} [opts]
+     * @param {{seed?: number, wilds?: number, mode?: string, quiet?: boolean, teams?: boolean, tier?: string, events?: boolean, trainers?: boolean, story?: boolean}} [opts]
      */
-    constructor(data, { seed = randomSeed(), wilds = WILDS, mode = 'ffa', quiet = false, teams = false, tier = 'normal', events = true, trainers = false } = {}) {
+    constructor(data, { seed = randomSeed(), wilds = WILDS, mode = 'ffa', quiet = false, teams = false, tier = 'normal', events = true, trainers = false, story = true } = {}) {
       super();
       this.d = prep(data);
       this.seed = seed;
@@ -63,6 +64,13 @@ export function WorldCore(Base = class {}) {
         this.sites = [];
       }
       if (!Array.isArray(this.sites)) this.sites = [];
+      // Regional relics and lore (BR-STORY): one deterministic hidden relic per region.
+      try {
+        this.relics = story === false ? [] : buildRelics(seed, this.world);
+      } catch {
+        this.relics = [];
+      }
+      if (!Array.isArray(this.relics)) this.relics = [];
       this.map = this.world;
       this.towns = this.world.towns;
       this.players = new Map();
@@ -278,6 +286,7 @@ export function WorldCore(Base = class {}) {
       for (const p of this.players.values()) {
         this.step(p, dt);
         this.stepSites(p);
+        this.stepRelics(p);
       }
       this.stepProj(dt);
       this.stepAreas(dt);
