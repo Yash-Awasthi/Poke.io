@@ -191,6 +191,7 @@ const mod = {
 
   keys: {
     F2(state) {
+      if (!state || typeof state.send !== 'function') return false;
       state.send({ f: 'biome-native', act: 'lure' });
       return true;
     },
