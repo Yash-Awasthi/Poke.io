@@ -4,6 +4,7 @@ import { isOwnType, tutorAtLevel, tutorEntries } from '../typedMoves.js';
 import { ABIL, HELD, HELD_NAMES, MON_KEYS, PARTY_MAX, PC_MAX, SPAWN_PROT, UPGRADE_MAX, UPGRADE_STEP, WEATHER, bodySize, calcStat, clamp, cooldown, natureMul, pickAbility } from './util.js';
 import { BOND, bondTier, clampBond } from '../friendship.js';
 import { CANDY } from '../candy.js';
+import { FIELD_WEATHER, weatherKind } from '../fieldWeather.js';
 
 const LEARNSET_SRC = 0,
   TUTOR_SRC = 1;
@@ -92,7 +93,6 @@ export function WorldProgression(Base) {
         faceT: 0,
         prot: p.wild ? 0 : SPAWN_PROT,
         shield: 0,
-        wx: null,
         calm: 0,
         sbT: 0,
         intT: 1,
@@ -349,8 +349,12 @@ export function WorldProgression(Base) {
       const r = bodySize(h);
       p.r = Number.isFinite(r) && r > 0 ? r : bodySize(10);
       p.swim = gmax || !!p.A.hover || p.types.includes('water') || p.types.includes('flying');
-      if (p.A.weather) p.wx = { t: p.A.weather, time: Infinity };
-      else if (p.wx?.time === Infinity) p.wx = null;
+      // BR-6: weather abilities set the shared field weather when a trainer's Pokemon enters; no personal aura.
+      // Wilds and NPCs do not rewrite the world field on every spawn.
+      if (p.A.weather && !p.wild && !p.npc) {
+        const k = weatherKind(p.A.weather);
+        if (k && this.fieldKind() !== k) this.setWeather(k, FIELD_WEATHER.abilityTime, p);
+      }
     }
     upgrade(p, i) {
       if (!(p.pts > 0) || !Number.isInteger(i) || i < 0 || i > 5 || p.up[i] >= UPGRADE_MAX) return;

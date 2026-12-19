@@ -345,7 +345,7 @@ export function WorldAi(Base) {
         const last = Number.isFinite(p.botShieldT) ? p.botShieldT : -Infinity;
         return this.time - last >= BOT_FEEL.shieldGap ? 80 : 0;
       }
-      if (k === 'weather') return p.wx ? 0 : 55;
+      if (k === 'weather') return this.fieldKind() ? 0 : 55;
       if (k === 'self') return 55;
       if (m.ail && m.ail !== 'none') return !f.status && d <= 380 ? 60 : 0;
       if (k === 'zone') return d <= 360 ? 35 : 0;

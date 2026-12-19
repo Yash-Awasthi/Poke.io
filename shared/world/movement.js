@@ -1,6 +1,7 @@
 // WorldMovement: movement methods, mixed into World by sim.js.
 import { DAY, DOT, FLY_COST, T, TILE, TREES, WORLD, angDiff, clamp, natureMul, stageMul, typeMul } from './util.js';
 import { ASSIST, DUEL, HOT, sameTeam } from '../rules.js';
+import { weatherHazardChip, weatherHeal, weatherSpeedMul } from '../fieldWeather.js';
 import { TRAITS } from '../personality.js';
 import { BOND, clampBond } from '../friendship.js';
 import { RACE_FEED } from '../activities.js';
@@ -138,7 +139,10 @@ export function WorldMovement(Base) {
       const A = p.A,
         t = this.tile(p.x, p.y);
       let k = p.status === 'paralysis' || p.status === 'trap' ? 0.5 : 1;
-      if (A.wSpeed && p.wx?.t === A.wSpeed) k *= 1.5;
+      // BR-6: weather speed abilities match the active field weather (or regional sky when no field weather is set).
+      if (A.wSpeed && this.weatherTypeAt(p) === A.wSpeed) k *= 1.5;
+      // BR-6: field weather slows unprotected types (sandstorm: rock/ground/steel exempt, snow: ice exempt).
+      k *= weatherSpeedMul(this.fieldKind(), p.types);
       if (A.quickFeet && p.status) k *= 1.5 / (p.status === 'paralysis' ? 0.5 : 1);
       if (t === T.SWAMP && !p.A.hover && !['poison', 'water', 'flying'].some(x => p.types.includes(x))) k *= 0.65;
       if (t === T.SNOW && !p.types.includes('ice')) k *= 0.9;
@@ -237,19 +241,19 @@ export function WorldMovement(Base) {
         p.stT = 0;
         p.st = p.st.map(s => s - Math.sign(s));
       }
-      if (p.wx && (p.wx.time -= dt) <= 0) p.wx = null;
       if (A.speedBoost && (p.sbT += dt) > 6 && p.st[4] < 3) {
         p.sbT = 0;
         this.stage(p, 4, 1);
       }
       if (A.regen && p.calm > 3) p.hp = Math.min(p.mh, p.hp + p.mh * A.regen * dt);
       if (I.regen) p.hp = Math.min(p.mh, p.hp + p.mh * I.regen * dt);
-      // Weather abilities (BR-SIGNATURE): regional sky or personal weather drives Rain Dish, Ice Body and Dry Skin without a calm gate.
+      // Weather abilities (BR-6): Rain Dish, Ice Body and Dry Skin are gated on real weather only — the shared field
+      // weather when one is active, otherwise the region sky. Clear weather heals nothing.
       if (A.rainDish || A.iceBody || A.drySkin) {
-        const sky = this.skyAt(p.x, p.y),
-          rain = sky === 'rain' || p.wx?.t === 'water',
-          snow = sky === 'snow' || sky === 'hail' || p.wx?.t === 'ice',
-          sun = sky === 'sun' || p.wx?.t === 'fire';
+        const wx = this.weatherAt(p.x, p.y),
+          rain = wx === 'rain',
+          snow = wx === 'snow',
+          sun = wx === 'sun';
         if (A.rainDish && rain) p.hp = Math.min(p.mh, p.hp + p.mh * 0.01 * dt);
         if (A.iceBody && snow) p.hp = Math.min(p.mh, p.hp + p.mh * 0.01 * dt);
         if (A.drySkin) {
@@ -259,6 +263,18 @@ export function WorldMovement(Base) {
             if (p.dead) return;
           }
         }
+      }
+      // Field weather hazards and healing (BR-6): sandstorm/snow chip unprotected types; Grassy Terrain heals grounded
+      // entities. Uses pure tables, no RNG; hazard damage is self-sourced so duels and quiet mode keep their rules.
+      const fk = this.fieldKind();
+      if (fk) {
+        const chip = weatherHazardChip(fk, p.types, !!A.magicGuard);
+        if (chip > 0) {
+          this.damage(p, p.mh * chip * dt, p.id);
+          if (p.dead) return;
+        }
+        const heal = weatherHeal(fk);
+        if (heal > 0 && this.grounded(p)) p.hp = Math.min(p.mh, p.hp + p.mh * heal * dt);
       }
       // Heal over Time (BR-HOT): one tick per HOT.tick for HOT.time seconds; expired casts are dropped in place.
       if (Array.isArray(p.hots) && p.hots.length) {
