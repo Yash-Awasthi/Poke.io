@@ -51,6 +51,8 @@ export function WorldProgression(Base) {
       const startLvl = clamp(lvl + startBonus, 1, 100);
       const disc = Array.isArray(p.disc) ? p.disc : [];
       const relics = Array.isArray(p.relics) ? p.relics : [];
+      // BR-STORY-S2: regional mystery progress survives respawn alongside discovered relics (no extra RNG draws).
+      const myst = Array.isArray(p.myst) ? p.myst.slice() : null;
       const camp = p.camp || null;
       const eggs = Array.isArray(p.eggs) ? p.eggs : [];
       const incubator = p.incubator && typeof p.incubator === 'object' ? p.incubator : null;
@@ -134,6 +136,8 @@ export function WorldProgression(Base) {
       });
       p.disc = disc;
       p.relics = relics;
+      if (myst) p.myst = myst;
+      else delete p.myst;
       p.camp = camp;
       p.eggs = eggs;
       p.incubator = incubator;

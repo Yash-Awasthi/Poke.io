@@ -183,6 +183,7 @@ test('other players keep separate relic lists', () => {
   const a = anchor(w, 10);
   const b = w.addPlayer('Misty', w.starters[1], { lvl: 10 });
   w.place(b, w.starters[1], w.starters[1], 10, 3000, 3000);
+  b.prot = 0;
   at(a, w.relics[0]);
   at(b, w.relics[0]);
   w.stepRelics(a);
