@@ -812,3 +812,7 @@ Adapt mechanics, data structures and techniques in pokeio's own code; never past
 - [ ] R6 Tuxemon progression: quest chains, NPC/monster-partner structure, content pipeline; design a quest/achievement layer for pokeio.
 - [ ] R7 pokerogue run structure: roguelike biome progression, node map, starter unlocks, daily runs, scaling curve; adopt a run-mode design that fits the slither arena.
 - [ ] R8 Cross-repo synthesis: one page in `docs/` comparing the seven engines with pokeio and ranking the adopted mechanics by measured impact (doc only, no code changes needed beyond the doc).
+
+### Loop fix cards
+
+- [ ] HUD overlap at 360x640 after the wave-1 merges: `test/hud-headless.test.mjs` "HUD layout has no overlap and keeps at least 30% play band at 1280x800 and 360x640" fails with `#me` overlapping `#areaSign` (area 644) and `#tools` (area 1932); fix the mobile CSS in `public/css/app.css` while keeping 1280x800 green. Card: `.loop/cards/0-2a-fix-hud-mobile-overlap.md`.
