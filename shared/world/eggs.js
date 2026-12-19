@@ -2,7 +2,7 @@
 // Mixed into World by sim.js. Egg state is server-authoritative per player; only non-bot humans receive and hatch eggs.
 import { BIOMES } from './util.js';
 import { climateById } from '../climates.js';
-import { EGG, EGG_FEED, eggPool } from '../eggs.js';
+import { EGG, EGG_FEED, eggPool, eggTierFor, eggTierInfo, EGG_TIER_BY_ID } from '../eggs.js';
 
 /** @param {new (...args: any[]) => any} Base */
 export function WorldEggs(Base) {
@@ -42,7 +42,8 @@ export function WorldEggs(Base) {
       if (this.eggFull(p)) return null;
       const pool = this.eggPoolFor(p);
       if (!pool.length) return null;
-      const egg = { pool, need: EGG.need, walked: 0, src: String(src || 'wild').slice(0, 16) };
+      const safeSrc = String(src || 'wild').slice(0, 16);
+      const egg = { pool, need: EGG.need, walked: 0, src: safeSrc, tier: eggTierFor(safeSrc) };
       if (!p.incubator) p.incubator = egg;
       else p.eggs.push(egg);
       this.fx.push({ k: 'txt', id: p.id, s: EGG_FEED.got(egg.src) });
@@ -57,19 +58,22 @@ export function WorldEggs(Base) {
       const inc = p.incubator;
       if (!inc || !Array.isArray(inc.pool) || !inc.pool.length) return null;
       const base = this.pick(inc.pool);
-      const mon = this.makeMon(base, EGG.hatchLvl);
+      const tier = typeof inc.tier === 'string' && Object.hasOwn(EGG_TIER_BY_ID, inc.tier) ? EGG_TIER_BY_ID[inc.tier] : eggTierInfo(inc.src),
+        mon = this.makeMon(base, tier.hatchLvl);
       if (!mon) return null;
       const store = this.giveMon(p, mon);
       if (!store) return null;
       p.hatched = (p.hatched ?? 0) + 1;
       p.incubator = null;
       if (Array.isArray(p.eggs) && p.eggs.length) {
-        const next = p.eggs.shift();
+        const next = p.eggs.shift(),
+          nsrc = typeof next.src === 'string' ? next.src : 'wild';
         p.incubator = {
           pool: Array.isArray(next.pool) ? next.pool.slice() : [],
           need: Number.isFinite(next.need) && next.need > 0 ? next.need : EGG.need,
           walked: 0,
-          src: typeof next.src === 'string' ? next.src : 'wild',
+          src: nsrc,
+          tier: typeof next.tier === 'string' && Object.hasOwn(EGG_TIER_BY_ID, next.tier) ? next.tier : eggTierFor(nsrc),
         };
       }
       const name = this.d.species[mon.sp]?.n || base;
@@ -78,6 +82,7 @@ export function WorldEggs(Base) {
         id: p.id,
         sp: mon.sp,
         to: store.to,
+        tier: tier.id,
         x: Math.round(p.x),
         y: Math.round(p.y),
         s: EGG_FEED.hatch(name),
@@ -124,17 +129,21 @@ export function WorldEggs(Base) {
     }
     // Compact egg fields for mine(p): waiting egg count, active incubator state, hatched count.
     eggMine(p) {
-      const inc = p?.incubator;
+      const inc = p?.incubator,
+        eggRow = e => {
+          const src = typeof e?.src === 'string' ? e.src : 'wild';
+          return {
+            pool: Array.isArray(e?.pool) ? e.pool.slice() : [],
+            need: Number.isFinite(e?.need) && e.need > 0 ? e.need : EGG.need,
+            walked: Math.round((Number.isFinite(e?.walked) ? Math.max(0, e.walked) : 0) * 10) / 10,
+            src,
+            tier: typeof e?.tier === 'string' && ['common', 'uncommon', 'rare'].includes(e.tier) ? e.tier : eggTierFor(src),
+          };
+        };
       return {
         eggs: Array.isArray(p?.eggs) ? p.eggs.length : 0,
-        incubator: inc
-          ? {
-              pool: Array.isArray(inc.pool) ? inc.pool.slice() : [],
-              need: Number.isFinite(inc.need) && inc.need > 0 ? inc.need : EGG.need,
-              walked: Math.round((Number.isFinite(inc.walked) ? Math.max(0, inc.walked) : 0) * 10) / 10,
-              src: typeof inc.src === 'string' ? inc.src : 'wild',
-            }
-          : null,
+        incubator: inc ? eggRow(inc) : null,
+        waiting: Array.isArray(p?.eggs) ? p.eggs.map(eggRow) : [],
         hatched: (p?.hatched ?? 0) | 0,
       };
     }
