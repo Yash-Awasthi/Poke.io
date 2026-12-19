@@ -253,6 +253,13 @@ export const MARKER = Object.freeze({
   visited: Object.freeze({ stroke: '#58f8a8' }),
 });
 
+/** Procedural egg sprite palettes per rarity tier (BR-EGGS-S3); `pattern` selects the drawing in art/eggs.js. */
+export const EGG_ART = Object.freeze({
+  common: Object.freeze({ tier: 'common', pattern: 'spots', ink: ENV.ink, shell: '#f6ecd2', shade: '#d9c69c', hi: '#fffbe8', spot: '#6fbf62', accent: '#c9ec94', glow: 'rgba(180,230,150,0.45)' }),
+  uncommon: Object.freeze({ tier: 'uncommon', pattern: 'bands', ink: ENV.ink, shell: '#7fc4ee', shade: '#4a8fc8', hi: '#e6f6ff', spot: '#ffd857', accent: '#fff4b8', glow: 'rgba(120,200,248,0.5)' }),
+  rare: Object.freeze({ tier: 'rare', pattern: 'stars', ink: ENV.ink, shell: '#b48cf2', shade: '#7346c0', hi: '#f1e4ff', spot: '#ffd857', accent: '#fff2a8', glow: 'rgba(206,150,255,0.55)' }),
+});
+
 /** Continuous day tint constants: night falls as day drops below 0.55, dusk peaks at 0.35. */
 export const DAY_TINT = Object.freeze({
   nightMax: 0.55,

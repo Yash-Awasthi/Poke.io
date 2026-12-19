@@ -196,6 +196,9 @@ export class Net {
   reward(kind) {
     this.send({ t: 'reward', kind });
   }
+  eggBoost(id) {
+    this.send({ t: 'egg', op: 'boost', id });
+  }
   challenge(id, badges) {
     this.send({ t: 'challenge', id, badges });
   }

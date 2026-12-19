@@ -3,6 +3,7 @@ import { BUDGET, clamp } from './util.js';
 import { teamScores } from '../rules.js';
 import { FIELD_WEATHER, weatherType } from '../fieldWeather.js';
 import { clampBond } from '../friendship.js';
+import { EGG_TIER_BY_ID, eggTierFor } from '../eggs.js';
 import { STORY } from '../story.js';
 
 /** @param {new (...args: any[]) => any} Base */
@@ -62,6 +63,13 @@ export function WorldSnapshot(Base) {
           relics: Array.isArray(p.relics) ? p.relics.length : 0,
           rs: Array.isArray(p.relics) ? p.relics.slice() : [],
           ...(p.camp ? { camp: this.baseRow(p) } : {}),
+          // BR-EGGS-S3: incubating trainers carry their tier egg sprite (and an active boost glow) in the snapshot.
+          ...(p.incubator && !p.dead
+            ? {
+                egt: typeof p.incubator.tier === 'string' && Object.hasOwn(EGG_TIER_BY_ID, p.incubator.tier) ? p.incubator.tier : eggTierFor(p.incubator.src),
+                ...(p.eggBoost && p.eggBoost.left > 0 ? { egb: 1 } : {}),
+              }
+            : {}),
           // BR-HERDS: herd id + alpha flag only for herd members, so herd-free rows keep their exact legacy shape.
           ...(p.herd ? { hd: p.herd, al: p.alpha ? 1 : 0 } : {}),
         });

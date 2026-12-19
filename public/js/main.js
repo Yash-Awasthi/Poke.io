@@ -67,7 +67,8 @@ import {
   seasonIndex,
   climateLevelShift,
 } from '/shared/climates.js';
-import { EGG, EGG_TIER_BY_ID, eggProgress } from '/shared/eggs.js';
+import { EGG, EGG_TIER_BY_ID, EGG_BOOSTS, EGG_BOOST_BY_ID, EGG_GIFT, eggPouchDefaults, eggProgress } from '/shared/eggs.js';
+import { drawEgg, EGG_SPRITE } from './art/eggs.js';
 import { COOP_CHARTERS, COOP_MEDAL_FEED, COOP_MEDAL_RULE, coopMedalDefaults, coopMedalProgress, coopMedalRecord } from '/shared/coop.js';
 import { HERD } from '/shared/herds.js';
 
@@ -538,7 +539,23 @@ function spawnChoice() {
   const start = profile.candyBonus(sp);
   // BR-ACHIEVEMENTS-S2: the equipped title travels with join/respawn opts so LAN peers see it on the name tag.
   const title = profile.p.achievements ? achievementTitle(profile.p.achievements) : null;
-  return { sp, opts: { mastery: profile.mastery(sp), shiny: wantShiny && profile.shinyOk(sp), ...(start ? { start } : {}), ...(title ? { title: title.id } : {}) } };
+  return { sp, opts: { mastery: profile.mastery(sp), shiny: wantShiny && profile.shinyOk(sp), ...(start ? { start } : {}), ...(title ? { title: title.id } : {}), ...eggPouchOpts() } };
+}
+// BR-EGGS-S3: join opts carry the profile's saved egg pouch once; the server sanitizes it and stays authoritative
+// for walking, hatching, boosts and gifts from then on.
+function eggPouchOpts() {
+  const pouch = eggPouchDefaults(profile.p.eggs);
+  return pouch.incubator || pouch.waiting.length || pouch.hatched > 0 || Object.keys(pouch.boosts).length ? { eggs: pouch } : {};
+}
+// BR-EGGS-S3: mirror the server-authoritative egg state (mine) back into the profile so walking progress, the pouch,
+// hatches and boost stock survive across sessions; only changes mark the profile dirty.
+function syncEggProfile(m) {
+  if (!m || !profile?.p || runMode === 'br' || m.mode === 'br') return;
+  const next = eggPouchDefaults({ incubator: m.incubator, waiting: m.waiting, hatched: m.hatched, boosts: m.boosts });
+  if (JSON.stringify(next) !== JSON.stringify(profile.p.eggs)) {
+    profile.p.eggs = next;
+    profile.dirty = true;
+  }
 }
 function pickRandom() {
   const ids = profile.starterIds();
@@ -753,6 +770,8 @@ function loop(now) {
     renderQuests();
     for (const p of snap.p) if (!p.d && Math.hypot(p.x - mine.x, p.y - mine.y) < 900) profile.see(p.sp);
     profile.best(mine.l);
+    // BR-EGGS-S3: persist authoritative egg walking progress/pouch/boost stock into the profile each second.
+    syncEggProfile(me);
     profile.save();
   }
   stats.frameMs = performance.now() - frameStart;
@@ -1023,7 +1042,13 @@ function onFx(e, players) {
           added = profile.candyAdd(base, CANDY.hatch);
         if (added) say(CANDY_FEED.gain(data.species[base]?.n || base, added));
       }
+      // BR-EGGS-S3: every 2nd/5th hatch rewards an incubator boost item from the server.
+      if (e.boost) {
+        const b = EGG_BOOST_BY_ID[e.boost];
+        if (b) say(`Hatch reward: ${b.n} (+${Math.round((b.mult - 1) * 100)}% walking for ${b.budget} px)!`);
+      }
       researchDone(research.on({ k: 'hatch' }));
+      syncEggProfile(me);
       profile.save();
     }
   } else if (e.k === 'feed') {
@@ -2092,24 +2117,64 @@ function openJourney() {
   // BR-EGGS-S2: dedicated egg and incubator inventory panel.
   const eggPanel = el('div', 'jRow');
   eggPanel.append(el('b', '', `Eggs${me?.hatched ? ` - ${me.hatched} hatched` : ''}`));
+  // BR-EGGS-S3: small procedural tier sprite beside each egg row (canvas drawn by art/eggs.js).
+  const eggSprite = (tier, boost, progress) => {
+    const c = el('canvas');
+    c.width = EGG_SPRITE.w;
+    c.height = EGG_SPRITE.h;
+    c.setAttribute('aria-hidden', 'true');
+    const g = typeof c.getContext === 'function' ? c.getContext('2d') : null;
+    if (g) drawEgg(g, tier, EGG_SPRITE.w / 2, EGG_SPRITE.h / 2 + 1, EGG_SPRITE.r, { boost: !!boost, progress: progress || 0 });
+    return c;
+  };
   const inc = me?.incubator;
   if (inc) {
     const tier = EGG_TIER_BY_ID[inc.tier] || EGG_TIER_BY_ID.common;
-    eggPanel.append(
-      el(
-        'div',
-        'dim',
-        `Incubator: ${tier.n} egg (${inc.src || 'wild'}) - ${Math.floor(eggProgress(inc) * 100)}% (${Math.round(inc.walked)}/${inc.need} px) - pool: ${(inc.pool || []).map(sp => data.species[sp]?.n || sp).join(', ')}`,
-      ),
+    const row = el('div', 'dim');
+    row.append(
+      eggSprite(tier.id, me.boost, eggProgress(inc)),
+      `Incubator: ${tier.n} egg (${inc.src || 'wild'}) - ${Math.floor(eggProgress(inc) * 100)}% (${Math.round(inc.walked)}/${inc.need} px) - pool: ${(inc.pool || []).map(sp => data.species[sp]?.n || sp).join(', ')}`,
     );
+    eggPanel.append(row);
+    if (me.boost)
+      eggPanel.append(el('div', 'dim', `Active boost: ${me.boost.n || EGG_BOOST_BY_ID[me.boost.id]?.n || me.boost.id} - ${Math.round(me.boost.left)} px left (walking counts ${me.boost.mult}x)`));
   } else eggPanel.append(el('div', 'dim', 'Incubator: empty - Day-Care, tree bumps, quests and raids give eggs'));
   const waiting = Array.isArray(me?.waiting) ? me.waiting : [];
   if (waiting.length) {
     waiting.forEach((e, i) => {
       const tier = EGG_TIER_BY_ID[e.tier] || EGG_TIER_BY_ID.common;
-      eggPanel.append(el('div', 'dim', `Waiting ${i + 1}: ${tier.n} egg (${e.src || 'wild'}) - pool: ${(e.pool || []).map(sp => data.species[sp]?.n || sp).join(', ')}`));
+      const row = el('div', 'dim');
+      row.append(eggSprite(tier.id, false, 0), `Waiting ${i + 1}: ${tier.n} egg (${e.src || 'wild'}) - pool: ${(e.pool || []).map(sp => data.species[sp]?.n || sp).join(', ')}`);
+      eggPanel.append(row);
     });
   } else eggPanel.append(el('div', 'dim', `Waiting eggs: 0/${EGG.max}`));
+  // BR-EGGS-S3: incubator boost inventory with per-item use buttons and an egg gift action for nearby trainers.
+  const ownedBoosts = me?.boosts || {};
+  let boostBar = null;
+  for (const b of EGG_BOOSTS) {
+    const n = ownedBoosts[b.id] | 0;
+    if (!n) continue;
+    boostBar ||= el('div', 'dim');
+    const btn = el('button', 'btn small', `Use ${b.n} (${n})`);
+    btn.title = `Walking counts ${b.mult}x for ${b.budget} px of incubating`;
+    btn.onclick = ev => {
+      ev.stopPropagation();
+      if (src && typeof src.eggBoost === 'function') src.eggBoost(b.id);
+      openJourney();
+    };
+    boostBar.append(btn, ' ');
+  }
+  if (boostBar) eggPanel.append(boostBar);
+  else eggPanel.append(el('div', 'dim', 'Incubator boosts: none - every 2nd hatch gives a Warm Incubator and every 5th a Super Incubator'));
+  const giftBar = el('div', 'dim');
+  const giftBtn = el('button', 'btn small', 'Gift first egg');
+  giftBtn.title = `Gift your first waiting egg (or incubator egg) to the nearest trainer within ${EGG_GIFT.range} px`;
+  giftBtn.onclick = ev => {
+    ev.stopPropagation();
+    socialWith('egg', EGG_GIFT.range);
+  };
+  giftBar.append(giftBtn);
+  eggPanel.append(giftBar);
   box.append(eggPanel);
   let total = 0,
     got = 0;
@@ -2625,8 +2690,11 @@ addEventListener('keydown', e => {
       $('#journey').hidden = true;
       blurDialog($('#journey'));
     }
-  } else if (e.code === 'KeyG' && promptLeader && !promptLeader.np[4]) src.challenge(promptLeader.id, profile.badges(promptLeader.np[1]).length);
-  else if (e.code === 'KeyR' && !e.repeat) swapNext();
+  } else if (e.code === 'KeyG' && !e.repeat) {
+    // BR-EGGS-S3: G challenges a nearby gym leader when prompted, otherwise gifts your first egg to the nearest trainer.
+    if (promptLeader && !promptLeader.np[4]) src.challenge(promptLeader.id, profile.badges(promptLeader.np[1]).length);
+    else socialWith('egg', EGG_GIFT.range);
+  } else if (e.code === 'KeyR' && !e.repeat) swapNext();
   else if (e.code === 'KeyF') {
     input.follow = !input.follow;
     toast(input.follow ? 'Mouse steering ON' : 'WASD movement');

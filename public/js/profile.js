@@ -4,6 +4,7 @@ import { clubDefaults } from '../../shared/clubs.js';
 import { CANDY, candyDefaults, candyLevelDefaults, candyCount, candyBonus as candyBonusOf, candyStartLevel, candyAdd as addCandy, candyBuy as buyCandy } from '../../shared/candy.js';
 import { researchDefaults } from '../../shared/research.js';
 import { researchStopDefaults } from '../../shared/researchStops.js';
+import { eggPouchDefaults } from '../../shared/eggs.js';
 import { climateCodexDefaults } from '../../shared/climates.js';
 import { coopMedalDefaults } from '../../shared/coop.js';
 // Trainer profile kept in this browser: Pokédex, unlocked starters, per-line catch mastery, shiny unlocks, lifetime stats.
@@ -61,6 +62,8 @@ export class Profile {
     this.p.research = researchDefaults(this.p.research);
     // BR-RESSTOPS: per-town research stop claim timestamps (seconds) for the 120 s cooldown.
     this.p.stops = researchStopDefaults(this.p.stops);
+    // BR-EGGS-S3: persisted egg pouch (incubator, waiting eggs, hatched count, boost stock) synced with the server.
+    this.p.eggs = eggPouchDefaults(this.p.eggs);
     // BR-CLIMATE-S3: persistent seasonal climate codex and regional climate survey masks.
     this.p.climateCodex = climateCodexDefaults(this.p.climateCodex);
     // BR-COOP-S2: expedition medal ledger and clear counters.

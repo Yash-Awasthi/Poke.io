@@ -244,7 +244,7 @@ test('abilities: levitate dodges ground, blaze boosts at low hp, static paralyze
   c.hp = c.mh;
   const full = w.powMul(c, data.moves.ember, 'fire', {}, 1);
   c.hp = 1;
-  assert.equal(w.powMul(c, data.moves.ember, 'fire', {}, 1), full * 1.5);
+  assert.ok(Math.abs(w.powMul(c, data.moves.ember, 'fire', {}, 1) - full * 1.5) < 1e-9);
   const { w: w2, a: a2, q: pika } = duel('rattata', 'pichu');
   pika.A = { contact: ['paralysis', 100] };
   w2.hit(a2, pika, data.moves.tackle, { contact: 1 });

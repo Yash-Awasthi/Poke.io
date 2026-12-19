@@ -286,6 +286,8 @@ export function WorldCore(Base = class {}) {
       p.tier = p.bot && !p.wild && !p.npc ? (BOT_TIERS[o.tier] ? o.tier : this.botTier) : null;
       this.players.set(p.id, p);
       this.reset(p, sp, o.lvl || 5, o.at || (p.bot ? [0, 0] : null));
+      // BR-EGGS-S3: restore a client-persisted egg pouch (sanitized server-side) for human players on join.
+      if (p.opts?.eggs && !p.bot && !p.wild && !p.npc && typeof this.restoreEggs === 'function') this.restoreEggs(p, p.opts.eggs);
       return p;
     }
     addBots(n) {

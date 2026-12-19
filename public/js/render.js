@@ -32,6 +32,7 @@ import { SPR_PAD, flashGate, modulationFor, glintAlpha, statusRingFor, shadowFor
 import { createPrep, drawGroundShadow, drawStatusRing, drawOwnRing, drawGlint, drawProtectRing, drawShieldStar, drawStatusBadge, drawHpBar, depthItems, fallbackMon, tailSprite } from './art/mons.js';
 import { FX_CAPS, FX_FLASH, FX_TOKENS, FX_CLASS, fxColors, typeCode, lifeFor, particleBudget, safeRect } from './fx-theme.js';
 import { drawZoneRing, drawProj as drawProjArt, drawFxList, drawLabels, drawParticles, ring as fxRing, labelPlate } from './art/fx.js';
+import { drawEgg } from './art/eggs.js';
 
 const FONT = THEME.type.font;
 const TWO_PI = Math.PI * 2;
@@ -713,6 +714,15 @@ export class Renderer {
         const p = it.p;
         this.drawPoke(p, p.id === meId, now, dt, frames.get(p.id), M, me);
       }
+    }
+    // BR-EGGS-S3: procedural tier egg sprites carried beside incubating trainers (halo when a boost is active).
+    let eggSprites = 0;
+    for (const p of list) {
+      if (!p.egt || eggSprites >= 48) continue;
+      const er = Math.max(6, Math.min(13, (p.r || 16) * 0.34)),
+        bob = this.opts?.motion ? 0 : Math.sin(now * 3 + p.id) * 1.4;
+      drawEgg(g, p.egt, p.x + (p.r || 16) * 0.95, p.y - er * 0.25 + bob, er, { boost: !!p.egb, alpha: 0.95 });
+      eggSprites++;
     }
 
     // 8. Projectiles and balls in flight, above mons.
@@ -1780,6 +1790,8 @@ export class Renderer {
         g.lineWidth = 2;
         g.stroke();
       }
+      // BR-EGGS-S3: tier egg glyph beside incubating trainers on the world map.
+      if (p.egt) drawEgg(g, p.egt, p.x * s + (mine ? 9 : 6), p.y * s - (mine ? 8 : 5), mine ? 3.4 : 2.6);
     }
     g.textAlign = 'left';
   }

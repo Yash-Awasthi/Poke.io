@@ -32,6 +32,9 @@ export class Offline {
   reward(kind) {
     this.w.reward(this.me, kind);
   }
+  eggBoost(id) {
+    this.w.useEggBoost(this.me, id);
+  }
   challenge(id, badges) {
     this.w.challenge(this.me, id, badges);
   }

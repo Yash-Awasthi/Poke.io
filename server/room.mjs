@@ -1,6 +1,7 @@
 import { tableLine } from '../shared/daily.js';
 import { BASE_DECOR } from '../shared/bases.js';
 import { CANDY } from '../shared/candy.js';
+import { eggPouchDefaults, eggPouchEmpty } from '../shared/eggs.js';
 import { achievementPublicTitle } from '../shared/achievements.js';
 
 // One snapshot, serialised once. Every entity becomes a string a single time; a client's message is then just a
@@ -84,9 +85,15 @@ export function cleanOpts(o) {
   const mastery = Math.max(0, Math.min(5, o?.mastery | 0)),
     shiny = !!o?.shiny,
     title = achievementPublicTitle(o?.title),
-    start = Number.isFinite(o?.start) ? Math.max(0, Math.min(CANDY.maxBonus, Math.floor(o.start))) : 0;
-  // BR-ACHIEVEMENTS-S2: the equipped title travels as a canonical display name; empty/unknown titles are omitted.
-  return { mastery, shiny, ...(start > 0 ? { start } : {}), ...(title ? { title } : {}) };
+    start = Number.isFinite(o?.start) ? Math.max(0, Math.min(CANDY.maxBonus, Math.floor(o.start))) : 0,
+    out = { mastery, shiny, ...(start > 0 ? { start } : {}), ...(title ? { title } : {}) };
+  // BR-EGGS-S3: the client may hand over its persisted egg pouch once at join; it is sanitized here and by the
+  // world's restoreEggs, and each egg pool is later filtered to the server's own starter species.
+  if (o?.eggs && typeof o.eggs === 'object' && !Array.isArray(o.eggs)) {
+    const eggs = eggPouchDefaults(o.eggs);
+    if (!eggPouchEmpty(eggs)) out.eggs = eggs;
+  }
+  return out;
 }
 
 export function intent(m) {
@@ -131,7 +138,8 @@ export function createRoom({ world, mode = 'ffa', max = 30, bots = 20, view = VI
     coop: m => m.op === 'start',
     raid: m => m.op === 'start',
     invite: m => m.op === 'expedition',
-    social: m => m.op === 'team' || ((m.op === 'trade' || m.op === 'duel') && Number.isInteger(m.id) && m.id > 0),
+    social: m => m.op === 'team' || ((m.op === 'trade' || m.op === 'duel') && Number.isInteger(m.id) && m.id > 0) || (m.op === 'egg' && Number.isInteger(m.id) && m.id > 0),
+    egg: m => m.op === 'boost' && typeof m.id === 'string' && m.id.length > 0 && m.id.length <= 24,
     hosted: m => m.op === 'tournament' || m.op === 'survey',
     story: m => (m.op === 'hint' || m.op === 'trade') && Number.isInteger(m.id) && m.id > 0,
     respawn: m => typeof m.sp === 'string' && m.sp.length > 0 && m.sp.length <= 40,
@@ -173,6 +181,7 @@ export function createRoom({ world, mode = 'ffa', max = 30, bots = 20, view = VI
     raid: (m, p) => world.startRaidCharter(p),
     invite: (m, p) => world.inviteExpedition(p),
     social: (m, p) => world.socialAction(p, m.op, m.id),
+    egg: (m, p) => world.useEggBoost(p, m.id),
     hosted: (m, p) => world.hostedAction(p, m.op),
     story: (m, p) => (m.op === 'hint' ? world.relicHint(p, m.id) : world.relicTrade(p, m.id)),
     respawn: (m, p) => world.respawn(p, m.sp, cleanOpts(m.opts)),
