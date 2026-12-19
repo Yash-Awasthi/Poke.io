@@ -224,6 +224,8 @@ Alongside it: `npm run typecheck` (`tsc` with `checkJs` over `shared/`), `npm ru
 - `server/room.mjs` — one room: sockets, the message gate, snapshots. No http and no timers, so a test drives it with fake sockets.
 - `public/index.html` — the shell: markup and a script tag, no style and no script body. `public/css/app.css` holds the styles, `public/js/` the client modules.
 - `public/js/canvas.js` — the one place a canvas is sized for the device and given a context; the game view and the world map both go through it.
+- `shared/features/` — feature modules (`<id>.js`, default export `{ id, on, init, tick, playerTick, input, snapshot, onEvent }`) loaded by `shared/features/registry.js` through the generated gitignored `index.js`; snapshots merge under `snap.f[id]`. `public/js/features/` mirrors it with client modules (`onSnapshot`, `drawWorld`, `drawHud`, `keys`, `panel`) loaded by `public/js/features/registry.js`; `zz-panel-dock.js` keeps feature panels hidden behind the Panels drawer.
+- `tools/gen-features.mjs` writes both feature indexes (runs on prestart/pretest and smoke); `tools/smoke-features.mjs` ticks a World 600 times and exercises every feature hook with a 2 KB snapshot cap; `tools/api-map.mjs` writes `.loop/api.md`; `tools/loc-rate.mjs` reports landed counted lines.
 - `tools/bench-tick.mjs` — CPU and bytes for one room tick. `tools/load-report.mjs` — what the first screen costs to download.
 
 ## Limits
