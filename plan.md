@@ -878,6 +878,31 @@ phase 0 seam edit covers feature needs. Optional later extraction if a hot-file 
 bootstrap 131-208, loop/clientState 675-802, onFx/say/feed 896-1208, hud/party/journey/map 1586-2629,
 settings/keydown 2739-2927 (own lane P3-D only).
 
+### Phase 0b - Split existing feature modules (parallel; new chunk files only, switched in P0-z)
+
+The existing 86 shared / 101 client feature modules include extension points shared by 2+ ideas and many >300-line
+single-owner blockers. Split them in Phase 0 too, before feature lanes start, so parallel lanes edit disjoint
+sibling modules. Rules: one registered feature `id` stays in its existing parent file (thin composition shell);
+pure chunks live in `shared/features/parts/<feature>/` (flat `gen-features.mjs` scans only top-level `isFile`
+entries, so `parts/` is ignored) or `public/js/features/parts/`; parent re-exports moved pure functions and calls
+chunk hooks so `snap.f` ids/shapes and hash-pinned digests stay byte-identical. New/refactored feature files
+<=250 lines. `tools/gen-features.mjs`/`smoke-features.mjs`/`api-map.mjs` skip `parts/` + `_*.js`/`*.part.js`.
+
+| Lane | Existing shared feature(s) | New parts (subdirectory) | Ideas | Split owners in Phase 2 |
+|---|---|---|---|---|
+| P0-s1 | `arena-grammar.js` (257), `arena-league.js` (449) | arena-grammar: dash / trial / core; arena-league: bracket / lobby / snapshot | 1,9,13,18,49,54,56 | P2-A #1, P2-F #9, P2-C #13, P3-B #18/#54 |
+| P0-s2 | `emerald-controls.js` (361), `slot-cast.js` (388) | emerald: dodge / aim / shared; slot-cast: gate / apply / snapshot | 2,6,10,14,26,39,49,55,56 | P2-E #2, P2-B #10/#14/#39/#49/#55, P1-F5 #6/#26, P3-C #56 |
+| P0-s3 | `move-depth.js` (393), `move-tags.js` (329) | move-depth: status-score / install / snapshot; move-tags: tutor / row / snapshot | 3,20,24,46,60 | P2-A #3, P1-F6 #20, P1-F3 #24, P2-C #46, P2-E #60 |
+| P0-s4 | `damage-preview.js` (382), `battle-props.js` (147), `clause-duel.js` (364), `fight-rhythm.js` (153) | preview: intel / hooks; battle: math / check; clause: model / guard / snapshot; rhythm: cap (re-export hitCap) / streak | 4,5,9,14,15,16,17,22,26,55,61 | P2-A #4/#15, P3-A #5, P2-E #16/#17, P1-F3 #22, P1-F5 #26, P2-F #9, P2-B #14/#55 |
+| P0-s5 | `threat-marker.js` (342), `ability-link.js` (281), `lure-module.js` (379), `auto-swap.js` (347) | threat: read / scan; link: rules / hooks; lure: pool / runtime; swap: pick / panel / snapshot | 6,12,13,16,20,31,38,46,49,58,62 | P2-C #12/#13/#31/#38/#46/#62, P2-E #16/#58, P2-B #49, P1-F5 #6, P1-F6 #20 |
+| P0-s6 | `type-font.js` (375), `daily-modifiers.js` (426), `run-nodes.js` (427), `team-audit.js` (440), `social-chronicle.js` (379), `radar-sonar.js` (384), `biome-native.js` (302), `weather-fronts.js` (255), `sustain-aura.js` (213), `terrain-react.js` (191), `juice-pack.js` (126), `learnset-audit.js` (232) | font geom/hooks; daily plan/runtime; run path/state/hooks; audit cover/hooks; chronicle wrap/hooks; radar scan/hooks; native lookup/hooks; fronts path/hooks; sustain events/ticks; terrain patches/pips; juice hitstop/knock/magnet; data-audit/learnset-feature | 3,8,9,11,12,16,18,21,22,25,28,30,32,33,34,35,38,42,43,47,48,54,60 | P2-F #8/#9/#42, P2-D #11/#32/#34/#35, P2-C #12/#38, P2-E #16/#43/#47/#60, P3-B #18/#28/#54, P1-F6 #21, P1-F3 #22, P1-F4 #25/#30, P2-H #33, P2-A #3 |
+| P0-s7 | client modules: `emerald-controls.js` (381), `slot-cast.js` (384), `move-tags.js` (326), `move-depth.js` (238), `damage-preview.js` (393), `threat-marker.js` (313), `arena-grammar.js` (402), `arena-league.js` (397), `run-nodes.js` (419), `auto-swap.js` (423), `fight-rhythm.js` (153), `juice-pack.js` (190) + `juice-burst.js` (387), `trait-field.js` (378), `boss-bounty.js` (369), `daily-draft.js` (387), `daily-modifiers.js` (378), `trade-offers.js` (387), `start-records.js` (387), `wanderer-codex.js` (359), `lure-module.js` (382), `geyser-field.js` (364), `safe-area-pass.js` (481), `onboarding-overlay.js` (410), `context-hints.js` (306), `keymap-help.js` (373), `keyboard-nav.js` (399), `touch-targets.js` (383), `discovery-keep.js` (626), `sound-options.js`/`sound-mix.js`/`sound-cut.js` | extract HUD strip vs panel vs state/DOM per module into `public/js/features/parts/<feature>/` (e.g. emerald-steady-hud / controls-panel; move-pips for recovery/heat; hit-explain/odds-card siblings; threat aim-telegraph; run-nodes-panel; discovery-keep store/view; keymap-data for hud-keycaps; safe-area rotate-hint; audio panels) | 2,3,4,5,8,9,10,11,12,14,15,16,17,18,31,33,34,39,40,42,44,47,49,52,53,54,55,56,57,58,59,60,61,62 | Same Phase 2/3 lanes; client files never shared in a round. `zz-panel-dock.js` (405) is a seam, do not split; `aim-lookahead.js` (353) camera-only, not edited by aim-template; keep `clause-duel.js` untouched as sibling for #9 |
+
+67 of 84 shared modules exceed 300 lines; only the overlapping files above are split up front. Untouched >300-line
+modules (`team-audit`, `route-graph`, `seasonal-bounty`, `collection-gallery`, `camp-blueprints`, `sky-omens`,
+`relic-offer`, `activity-exchange`, `region-badges`, `club-emblems`, `geyser-field`, `tourney-board`, etc.) stay
+single-owner and are split only if a later lane needs them.
+
 ### Phase 1 - Platform foundations (after P0-z; lanes own their files, run in parallel)
 
 | Lane | Ideas | New files / owned existing files | Depends | Gate |
