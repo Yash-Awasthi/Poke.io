@@ -166,7 +166,7 @@ On phones, drag anywhere to move and tap the move buttons. Aiming is automatic.
 - See [`docs/NPCTRAINERS.md`](docs/NPCTRAINERS.md) for the travelling trainer rules.
 - **Regional relics:** each of the 25 regions hides one relic uncovered by walking within 60 px; discovery prints an original lore line and pays bonus EXP, and every fifth relic leaves a Rare Candy orb.
 - See [`docs/STORY.md`](docs/STORY.md) for the regional relic table and rules.
-- **Region trails:** each region has a three-step trail (visit 2 towns, discover a regional site, earn 1 badge or the league title) tracked in the browser profile; the Journey panel and world map show progress, and finishing pays one Rare Candy.
+- **Region trails:** each region has a five-step Trail Chapter (visit 2 towns, discover a regional site, earn 1 badge or the league title, uncover the region relic, defeat a wandering trainer) tracked in the browser profile; the Journey panel shows progress, epilogue journal pages with long-form chapter stories and hosted goals, the world map shows trail progress badges, and finishing pays one Rare Candy, an egg and a share stamp. Clearing a Shared Survey counts as the region's hosted goal and persists across reloads.
 - See [`docs/QUESTLINE.md`](docs/QUESTLINE.md) for the region trail rules.
 - **Town Circuit race:** stand calm in a town and press `T` (or `START RACE` in the world map) to start a seeded three-gate race; passing the gates in order within 60 s pays 4x level-chunk EXP and 1 upgrade point once, timeouts and cancels pay nothing, and every race sets a 60 s cooldown.
 - See [`docs/ACTIVITIES.md`](docs/ACTIVITIES.md) for the race rules.

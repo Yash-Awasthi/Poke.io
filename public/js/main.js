@@ -23,7 +23,7 @@ import { stampRows, composeShot } from './share.js';
 import { joinLink, copyText } from './join.js';
 import { prefersReducedMotion, motionMode, nextMotion } from './feedback.js';
 import { THEME, MOTION, TYPE_UI, STATUS_UI, typeUi, statusUi, paintType, clearType } from './tokens.js';
-import { QUESTLINE, QUESTLINE_FEED, questlineClaim, questlineProgress, questlineRecord } from '/shared/questline.js';
+import { QUESTLINE, QUESTLINE_BADGES, QUESTLINE_FEED, questlineClaim, questlineHostedClear, questlineJournal, questlineProgress, questlineRecord, questlineStamp } from '/shared/questline.js';
 import { RACE } from '/shared/activities.js';
 import { BASE, BASE_DECOR, baseRadius } from '/shared/bases.js';
 import {
@@ -687,6 +687,8 @@ function loop(now) {
   const f = src.frame(dt);
   snap = f.snap;
   me = f.me;
+  // BR-QUESTLINE-S2: remember the region of an active hosted Shared Survey so its clear feed can credit the region goal.
+  if (snap && snap.sv && Number.isInteger(snap.sv.region) && snap.sv.region >= 0 && snap.sv.region < REGIONS.length) lastSurveyRegion = snap.sv.region;
   // BR-CLIMATE-S3: ambient sound hook fires once whenever the local climate changes.
   if (me?.climate && me.climate !== lastClimate) {
     lastClimate = me.climate;
@@ -885,6 +887,8 @@ let healFxAt = 0;
 // The gate is at least the 2200 ms dialog cadence, so even a fast signature move (cooldown ~1.7 s) cannot grow the dialog queue.
 const SIG_SAY_MS = 2400;
 let sigFxAt = -Infinity;
+// BR-QUESTLINE-S2: region of the active hosted Shared Survey (from snap.sv) so its clear feed credits the region goal.
+let lastSurveyRegion = -1;
 // BR-EXPLORE: a site discovery is one-shot per site (fx carries e.site); only an exact duplicate delivery within 1 s is dropped so a replayed fx cannot flood the dialog queue.
 const DISC_SAY_MS = 1000;
 let discFxAt = -Infinity,
@@ -1021,6 +1025,18 @@ function onFx(e, players) {
     }
   } else if (e.k === 'feed') {
     feed(e.s, e.boss || e.streak >= 5);
+    // BR-QUESTLINE-S2: a cleared Shared Survey (hosted event) records the hosted region goal in the profile ledger and saves it.
+    if (lastSurveyRegion >= 0 && questlineHostedClear(e.s)) {
+      if (profile?.p && me && !me.dead && runMode !== 'br' && me.mode !== 'br') {
+        const qm = questlineLedger();
+        if (questlineRecord(qm, lastSurveyRegion, 'hosted', true).added) {
+          profile.dirty = true;
+          profile.save();
+          feed(QUESTLINE_FEED.hosted(REGIONS[lastSurveyRegion].n), true);
+        }
+      }
+      lastSurveyRegion = -1;
+    }
     if (e.boss) {
       audio.play('boss');
       say(e.s);
@@ -1177,36 +1193,62 @@ function baseAuto() {
   if (d <= baseRadius(me.camp.decor)) src.base('huddle');
   else src.base('pitch');
 }
-// BR-QUESTLINE: record the player's current town and any regional site ids in the profile ledger, then auto-claim a
-// completed region trail once (paying one Rare Candy through the normal reward path) when alive and not in BR.
+// BR-QUESTLINE: the trail ledger lives in the profile; any malformed saved value collapses to a plain object first.
+function questlineLedger() {
+  if (!profile?.p) return {};
+  if (!profile.p.questlines || typeof profile.p.questlines !== 'object' || Array.isArray(profile.p.questlines)) profile.p.questlines = {};
+  return profile.p.questlines;
+}
+// BR-QUESTLINE-S2: last seen wanderer-win counter per local player so only fresh wins record the regional trainer step.
+let lastWanderId = 0,
+  lastWanderWins = 0;
+// BR-QUESTLINE: record the player's current town, regional site ids, own-region relic and fresh wanderer win in the
+// profile ledger, then auto-claim a completed five-step chapter once (Rare Candy and egg rewards) when alive and not in BR.
 function tryQuestline(me, { pay = true } = {}) {
   if (!me || me.dead || runMode === 'br' || me.mode === 'br') return null;
   const r = me.region;
   if (!Number.isInteger(r) || r < 0 || r >= REGIONS.length) return null;
-  if (!profile.p.questlines || typeof profile.p.questlines !== 'object' || Array.isArray(profile.p.questlines)) profile.p.questlines = {};
+  const ledger = questlineLedger();
   let added = false;
   if (me.town) {
-    const a = questlineRecord(profile.p.questlines, r, 'town', me.town);
+    const a = questlineRecord(ledger, r, 'town', me.town);
     if (a.added) added = true;
   }
   if (Array.isArray(me.disc)) {
     for (const id of me.disc) {
       if (Math.floor(id / 2) !== r) continue;
-      const a = questlineRecord(profile.p.questlines, r, 'site', id);
+      const a = questlineRecord(ledger, r, 'site', id);
       if (a.added) added = true;
     }
   }
-  const ctx = { badges: profile.badges(r), champs: profile.champs(r) };
-  const progress = questlineProgress(profile.p.questlines, r, ctx);
+  // BR-QUESTLINE-S2: relic ids equal their region index, so the own-region relic is a direct match on me.relics.
+  if (Array.isArray(me.relics) && me.relics.includes(r)) {
+    const a = questlineRecord(ledger, r, 'relic', r);
+    if (a.added) added = true;
+  }
+  const wins = typeof me.wanderWins === 'number' && Number.isFinite(me.wanderWins) ? Math.max(0, Math.floor(me.wanderWins)) : 0;
+  if (me.id !== lastWanderId) {
+    lastWanderId = me.id;
+    lastWanderWins = wins;
+  } else if (wins > lastWanderWins) {
+    const a = questlineRecord(ledger, r, 'trainer', me.town || 'Wanderer');
+    if (a.added) added = true;
+    lastWanderWins = wins;
+  } else if (wins < lastWanderWins) {
+    lastWanderWins = wins;
+  }
+  const ctx = { badges: profile.badges(r), champs: profile.champs(r), deep: true };
+  const progress = questlineProgress(ledger, r, ctx);
   if (added) profile.dirty = true;
   if (progress && progress.complete && !progress.claimed && pay && src) {
-    if (questlineClaim(profile.p.questlines, r, ctx)) {
+    if (questlineClaim(ledger, r, ctx)) {
       profile.dirty = true;
       src.reward(QUESTLINE.reward);
       src.reward('egg');
       const line = QUESTLINE_FEED.done(REGIONS[r].n, progress.epilogue);
       say(line);
       feed(line, true);
+      feed(QUESTLINE_FEED.journal(REGIONS[r].n), true);
     }
   }
   return progress;
@@ -1921,6 +1963,16 @@ function openJourney() {
     );
   }
   box.append(codex);
+  // BR-QUESTLINE-S2: epilogue journal pages for claimed trails, each with its epilogue line and long-form chapter story.
+  const pages = questlineJournal(profile.p.questlines);
+  const journal = el('div', 'jRow');
+  journal.append(el('b', '', 'Trail journal'), el('div', 'dim', pages.length ? `${pages.length}/${REGIONS.length} pages written` : 'No journal pages yet - finish a region trail to write one'));
+  for (const page of pages) {
+    journal.append(el('div', 'dim', `Page ${page.page}: ${page.title}${page.hosted ? ' - hosted goal done' : ''}`));
+    journal.append(el('div', 'dim', page.epilogue));
+    for (const para of page.story) journal.append(el('div', 'dim', para));
+  }
+  box.append(journal);
   // BR-EGGS-S2: dedicated egg and incubator inventory panel.
   const eggPanel = el('div', 'jRow');
   eggPanel.append(el('b', '', `Eggs${me?.hatched ? ` - ${me.hatched} hatched` : ''}`));
@@ -1952,11 +2004,12 @@ function openJourney() {
     total += r.gyms.length;
     got += b.length;
     row.append(el('b', '', r.n), el('div', 'dim', r.arc));
-    // BR-QUESTLINE: per-region trail progress line and epilogue once complete.
-    const q = questlineProgress(profile.p.questlines, i, { badges: b, champs: champ });
+    // BR-QUESTLINE: per-region five-step trail progress line, epilogue and hosted goal once recorded.
+    const q = questlineProgress(profile.p.questlines, i, { badges: b, champs: champ, deep: true });
     if (q) {
       row.append(el('div', 'dim', `Trail ${q.done}/${q.total}: ${q.steps.map(s => `${s.k} ${Math.min(s.have, s.need)}/${s.need}`).join(' | ')}`));
       if (q.complete) row.append(el('div', 'dim', q.epilogue));
+      if (q.hosted) row.append(el('div', 'dim', `Hosted goal: Shared Survey cleared in ${r.n}`));
     }
     // BR-ACHIEVEMENTS-S2: per-region completion badge progress and unlock stamp.
     const rc = regions[i];
@@ -2128,22 +2181,25 @@ function renderMapPanel() {
     champs: i => profile.champs(i),
     here: me ? me.region : -1,
     questlines: i => {
-      const q = questlineProgress(profile.p.questlines, i, { badges: profile.badges(i), champs: profile.champs(i) });
-      return q ? { done: q.done, total: q.total } : null;
+      const q = questlineProgress(profile.p.questlines, i, { badges: profile.badges(i), champs: profile.champs(i), deep: true });
+      return q ? { done: q.done, total: q.total, claimed: q.claimed, hosted: q.hosted, marks: q.marks } : null;
     },
   });
   for (const r of rows) {
     const row = el('div', `mapRow${r.here ? ' here' : ''}`);
+    const marks = r.q && Array.isArray(r.q.marks) ? r.q.marks.filter(k => QUESTLINE_BADGES[k]) : [];
     row.append(
       el('b', '', r.here ? `${r.name} · HERE` : r.name),
       el(
         'div',
         'mapStat',
-        `${r.seen}/${r.towns} towns · ${r.badges}/${r.badgeTotal} badges${r.champs ? ` · ${r.champs}★` : ''} · ${r.natives.count} natives${r.q ? ` | Trail ${r.q.done}/${r.q.total}` : ''}`,
+        `${r.seen}/${r.towns} towns · ${r.badges}/${r.badgeTotal} badges${r.champs ? ` · ${r.champs}★` : ''} · ${r.natives.count} natives${r.q ? ` | Trail ${r.q.done}/${r.q.total}${marks.length ? ` ${marks.map(k => QUESTLINE_BADGES[k].mark).join('')}` : ''}` : ''}`,
       ),
       el('div', 'dim', `Climates: ${(r.climates || []).join(', ')}`),
       el('div', 'mapList', r.natives.names.join(', ') + (r.natives.more ? ` +${r.natives.more}` : '')),
     );
+    // BR-QUESTLINE-S2: map progress badges line spelling out each trail mark for the region.
+    if (marks.length) row.append(el('div', 'dim', `Trail badges: ${marks.map(k => `${QUESTLINE_BADGES[k].mark} ${QUESTLINE_BADGES[k].label}`).join(' · ')}`));
     row.title = r.arc;
     panel.append(row);
   }
@@ -2247,6 +2303,8 @@ function saveShot() {
     name: $('#name').value.trim(),
     run: { peak: life.peak || 5, kos: life.kos || 0, cats: life.cats || 0, dist: life.dist || 0 },
     secs: life.secsLive || 0,
+    // BR-QUESTLINE-S2: claimed trails add a compact stamp to the run row; empty for fresh profiles leaves rows unchanged.
+    trail: questlineStamp(profile.p.questlines),
   });
   const shot = composeShot(renderer.c, { width: renderer.W, height: renderer.H, rows, dpr: renderer.dpr });
   const url = shot.toDataURL('image/png');
