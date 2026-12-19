@@ -236,7 +236,6 @@ export class Renderer {
 
   // Local minimap: 360×360 tiles around the camera, sampled every 3 tiles, each tinted by its tile climate.
   refreshLocalMini(time = 0) {
-
     const W = 120,
       STEP = 3,
       c = this.localMini,
