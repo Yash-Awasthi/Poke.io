@@ -109,6 +109,18 @@ test('melee lunge: melee cast resolves at the landing point and reaches a target
   assert.equal(p.x, 3096, 'caster lunged the full 96 px before the slash');
   assert.equal(p.dash, 0, 'melee cast no longer queues a second dash');
   assert.ok(foe.hp < hp0, `target 170 px away is hit at the landing point (${hp0} -> ${foe.hp})`);
+  // A target already inside the standing slash radius skips the lunge and still gets hit (no overshoot).
+  const w2 = flatWorld();
+  const p2 = place(w2, sp, 20, 3000, 3000);
+  p2.moves = [id, id, id, id];
+  p2.cd = [0, 0, 0, 0];
+  p2.aim = 0;
+  p2.ad = 70;
+  const near = place(w2, foeSp, 20, 3070, 3000);
+  const nhp = near.hp;
+  w2.useMove(p2, 0);
+  assert.equal(p2.x, 3000, 'close target does not trigger a lunge');
+  assert.ok(near.hp < nhp, 'close target is hit without overshooting');
 });
 
 test('catch EXP parity: winDuel grants 35% of the wild EXP, keeps kills/streak, and emits Catch EXP!', () => {

@@ -1,5 +1,5 @@
 // WorldAi: ai methods, mixed into World by sim.js.
-import { BOT_FEEL, BOT_TIERS, MELEE } from '../rules.js';
+import { BOT_FEEL, BOT_TIERS, MELEE, sameTeam } from '../rules.js';
 import { TRAITS } from '../personality.js';
 import { BIOMES, BOSS_EVERY, HELD_NAMES, KIND, NEAR, REGIONS, T, TILE, clamp, typeMul } from './util.js';
 
@@ -289,6 +289,8 @@ export function WorldAi(Base) {
       const r = Number.isFinite(p.r) ? p.r : 14;
       for (const b of this.proj) {
         if (!b || b.o === p.id) continue;
+        const owner = b.o != null ? this.players.get(b.o) : null;
+        if (owner && (owner.dead || (this.teamsOn && sameTeam(owner, p)) || !this.duelOkay(owner, p))) continue;
         const v2 = b.vx * b.vx + b.vy * b.vy;
         if (!(v2 > 0)) continue;
         const dx = p.x - b.x,
@@ -402,6 +404,8 @@ export function WorldAi(Base) {
           n++;
           boss ||= p.boss;
         }
+      // BR-WORLDEVENTS: do not spawn the periodic roaming boss during a legendary sighting telegraph.
+      boss ||= this.ev?.k === 'legend' && this.ev.ph === 0;
       const target = Math.min(this.wildTarget, 45 * Math.max(1, this.anchors().length));
       if (n < target && this.rand() < dt * 4) this.spawnWild(false);
       if (!boss && this.legends.length && (this.bossT -= dt) <= 0) {

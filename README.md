@@ -160,6 +160,8 @@ On phones, drag anywhere to move and tap the move buttons. Aiming is automatic.
 
 - **Day/night:** a 6-minute day. Nights are dark with light around Pokémon and towns, Ghost and Dark moves get 1.2x, and more Ghost and Dark types spawn.
 - **Regional weather:** rain, harsh sun, sandstorm, snow and fog. Each changes per region every 1-2.5 minutes, boosts matching types, and has on-screen effects.
+- **World events:** the world seed gives a 35% chance every 2 minutes (starting at 130 seconds) of one event at a time, announced in the feed 8 s ahead: at night a meteor shower scatters EXP orbs (with occasional Rare Candy and held item orbs) in one region for 40 s while Rock and Dragon moves deal 1.15x damage there; unusual weather pins an out-of-season sky in one region for 90 s (a daytime meteor slot becomes this instead), where sand slows non-Rock/Ground/Steel types to 0.9x speed and snow slows non-Ice types to 0.95x; a legendary sighting spawns one level 60 legendary raid boss in one region for 120 s. Each event ends cleanly and leaves no lasting world change.
+- See [`docs/EVENTS.md`](docs/EVENTS.md) for the world event rules.
 - **Cries:** real Pokémon cries (`npm run fetch` downloads them) on spawn, swap, evolution and catch.
 - **Quests:** 3 rotating objectives that pay out Rare Candy, held items or bonus EXP.
 - **Area signs:** FireRed-style popups for each region, town and biome.

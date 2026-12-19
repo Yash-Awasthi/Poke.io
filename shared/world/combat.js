@@ -338,8 +338,20 @@ export function WorldCombat(Base) {
         p.wx = { t: WEATHER[name], time: 20 };
         f.s = { water: 'Rain', fire: 'Harsh sun', rock: 'Sandstorm', ice: 'Snow' }[WEATHER[name]] || 'Terrain';
       } else if (kind === 'melee') {
-        // BR-FUN-R1: dart forward along the aim line first; the slash resolves at the landing point.
-        this.meleeLunge(p, ax, ay);
+        // BR-FUN-R1: dart forward along the aim line first; the slash resolves at the landing point. A target
+        // already inside the standing slash radius skips the lunge so a close foe is never overshot.
+        const preCx = p.x + ax * (p.r + 40),
+          preCy = p.y + ay * (p.r + 40),
+          preRad = 45 + p.r * 0.6;
+        let close = false;
+        for (const q of this.players.values()) {
+          if (q === p || q.dead || q.prot > 0 || q.roll > 0 || (q.shield > 0 && !p.A.infiltrator) || (this.teamsOn && sameTeam(p, q))) continue;
+          if (this.quiet && !q.wild && !q.npc) continue;
+          if (!this.duelOkay(p, q) || Math.hypot(q.x - preCx, q.y - preCy) >= preRad + q.r) continue;
+          close = true;
+          break;
+        }
+        if (!close) this.meleeLunge(p, ax, ay);
         if (p.roll <= 0) {
           p.dash = 0;
           p.dx = ax;
@@ -637,6 +649,8 @@ export function WorldCombat(Base) {
       if (BIOMES[this.biomeAt(a.x, a.y)].types.includes(type)) k *= 1.3;
       k *= SKY_BOOST[this.skyAt(a.x, a.y)]?.[type] || 1;
       if ((type === 'ghost' || type === 'dark') && this.isNight()) k *= 1.2;
+      // BR-WORLDEVENTS: meteor shower boosts rock/dragon attackers inside the event region (exactly 1 while idle).
+      k *= this.eventBoost(a, type);
       if (I.expert && eff > 1) k *= I.expert;
       if (A.pinch === type && low < 1 / 3) k *= 1.5;
       if (A.pinchAll && low < 0.5) k *= 1.3;

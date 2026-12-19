@@ -34,11 +34,12 @@ import { WorldCombat } from './world/combat.js';
 import { WorldAi } from './world/ai.js';
 import { WorldProgression } from './world/progression.js';
 import { WorldSnapshot } from './world/snapshot.js';
+import { WorldEvents } from './world/events.js';
 
 export * from './world/util.js';
 
-class WorldBase extends WorldSnapshot(WorldProgression(WorldAi(WorldCombat(WorldMovement(WorldCore()))))) {
-  /** @param {any} data @param {{seed?: number, wilds?: number, mode?: string}} [opts] */
+class WorldBase extends WorldSnapshot(WorldEvents(WorldProgression(WorldAi(WorldCombat(WorldMovement(WorldCore())))))) {
+  /** @param {any} data @param {{seed?: number, wilds?: number, mode?: string, events?: boolean}} [opts] */
   constructor(data, opts) {
     super(data, opts);
   }
@@ -47,7 +48,7 @@ class WorldBase extends WorldSnapshot(WorldProgression(WorldAi(WorldCombat(World
 export class World extends WorldBase {
   /**
    * @param {any} data the fetched game data (`data/game.json` or a fixture)
-   * @param {{seed?: number, wilds?: number, mode?: string}} [opts]
+   * @param {{seed?: number, wilds?: number, mode?: string, events?: boolean}} [opts]
    */
   constructor(data, opts) {
     super(data, opts);

@@ -6,7 +6,9 @@ draws, 453 mirrored starters). The source is `data/game.json`; draws are exclude
 from n. This sweep was re-run after iteration 21 landed the melee lunge
 (`MELEE{lunge:96,step:16}` in `shared/rules.js`, applied by `meleeLunge` in
 `shared/world/combat.js`) and the smart-bot feel rules (`BOT_FEEL` and
-`reactShot` in `shared/world/ai.js`); the iteration 10 BR-TYPEMOVES strict
+`reactShot` in `shared/world/ai.js`), plus the iteration-22 close-range lunge
+fix (a target already inside the standing slash radius skips the lunge so a
+close foe is never overshot); the iteration 10 BR-TYPEMOVES strict
 own-type movesets and the BR-EARLYDEPTH `shared/typedMoves.js` tutor table still
 apply.
 
@@ -28,29 +30,28 @@ Wilson 95% interval (z = 1.96).
 - `ranged-kite`: hold 240-420 px, strafe, use the strongest long-range move.
 - `orb-farm`: race levels on orbs; retreat and shoot only when the foe is close.
 
-Position A is the left slot. It won 229/450 decided games, rate 0.509, 95% CI
-[0.463, 0.555], so the position check passes.
+Position A is the left slot. It won 207/450 decided games, rate 0.460, 95% CI
+[0.414, 0.506], so the position check passes.
 
 ## Result
 
 | strategy    | wins |   n | win rate | 95% CI         | median ticks | median final level |
 | ----------- | ---: | --: | -------: | -------------- | -----------: | -----------------: |
-| orb-farm    |  193 | 265 |    0.728 | [0.672, 0.778] |          556 |               24.0 |
-| ranged-kite |  151 | 280 |    0.539 | [0.481, 0.597] |        353.5 |               22.0 |
-| melee-chase |  106 | 355 |    0.299 | [0.253, 0.348] |        174.5 |               21.0 |
+| orb-farm    |  196 | 266 |    0.737 | [0.681, 0.786] |          521 |               24.0 |
+| ranged-kite |  157 | 279 |    0.563 | [0.504, 0.620] |          353 |               22.0 |
+| melee-chase |   97 | 355 |    0.273 | [0.229, 0.322] |        160.5 |               21.0 |
 
 Median ticks cover all of a strategy's games, draws included.
 
-Pair outcomes (a wins / b wins / draws): melee vs ranged 61/124/15, melee vs farm
-45/125/30, ranged vs farm 27/68/105. The two kiting styles draw 105 of their 200
+Pair outcomes (a wins / b wins / draws): melee vs ranged 54/130/16, melee vs farm
+43/128/29, ranged vs farm 27/68/105. The two kiting styles draw 105 of their 200
 games (52.5%), so that head-to-head rests on 95 decided games. Every strategy
 clears the 200 decided-game minimum overall.
 
 ## Verdict
 
-Orb-farm is dominant: its interval excludes 0.5 and the position check passes.
-Melee-chase is dominated. Ranged-kite is neither: 151/280 at 0.539, 95% CI
-[0.481, 0.597], includes 0.5.
+Orb-farm and ranged-kite are dominant: their intervals exclude 0.5 and the
+position check passes. Melee-chase is dominated.
 
 Why they stay: orb-farm's edge is its level lead (median 24 vs 22 and 21), which
 comes from orb XP in `shared/world/progression.js` (`lvlChunk`) and the growth
@@ -74,12 +75,15 @@ Method gives either bot a roll against incoming shots, which no dominance policy
 requests. The R2 catch EXP share
 (`CATCH.expShare` in `shared/rules.js`, applied in `shared/world/combat.js`
 `winDuel`) never runs here because the sweep spawns no wilds. Against the
-previous sweep, win rates moved orb-farm 0.751 to 0.728, ranged-kite 0.624 to
-0.539 and melee-chase 0.185 to 0.299; median levels 22/21/20 to 24/22/21; median
-ticks 310/229.5/137 to 556/353.5/174.5; draws 113 to 150; position A 227/487 at
-0.466, 95% CI [0.422, 0.511], to 229/450 at 0.509, 95% CI [0.463, 0.555]; pair
+iteration-20 sweep, win rates moved orb-farm 0.751 to 0.737, ranged-kite 0.624 to
+0.563 and melee-chase 0.185 to 0.273; median levels 22/21/20 to 24/22/21; median
+ticks 310/229.5/137 to 521/353/160.5; draws 113 to 150; position A 227/487 at
+0.466, 95% CI [0.422, 0.511], to 207/450 at 0.460, 95% CI [0.414, 0.506]; pair
 outcomes (melee vs ranged, melee vs farm, ranged vs farm) 40/146/14, 27/149/24,
-48/77/75 to 61/124/15, 45/125/30, 27/68/105. Lowering duel orb XP has not landed
-and remains an owner decision.
+48/77/75 to 54/130/16, 43/128/29, 27/68/105. Against the iteration-21 sweep
+(run before the close-range lunge fix), melee-chase slipped 0.299 to 0.273 and
+ranged-kite rose 0.539 to 0.563, because close-range melee hits now land
+reliably for both sides. Lowering duel orb XP has not landed and remains an
+owner decision.
 
 Reproduce with the command above; the sweep is deterministic for this seed.
