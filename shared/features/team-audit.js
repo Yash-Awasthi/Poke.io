@@ -282,7 +282,7 @@ export function gradeFor(covN, weakN) {
   const gaps = Number.isFinite(weakN) ? weakN : 0;
   const score = hits * 2 - gaps;
   for (const [need, letter] of GRADES) {
-    if (score >= need) return letter;
+    if (score >= /** @type {number} */ (need)) return letter;
   }
   return DEFAULT_GRADE;
 }
