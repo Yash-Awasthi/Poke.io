@@ -71,9 +71,10 @@ export function WorldCore(Base = class {}) {
         this.relics = [];
       }
       if (!Array.isArray(this.relics)) this.relics = [];
-      // BR-COOP: active co-op expedition state (null while idle) and its sequence counter.
+      // BR-COOP: active co-op expedition state (null while idle), its sequence counter and coop action replay log.
       this.exp = null;
       this.expSeq = 0;
+      this.expLog = [];
       // BR-SOCIAL: active Team Challenge and its cooldown timer.
       this.tc = null;
       this.tcCd = 0;

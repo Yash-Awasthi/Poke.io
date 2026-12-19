@@ -2222,31 +2222,59 @@ function drawBaseMarker(g, b, now, z = 1) {
   g.restore();
 }
 
-// BR-COOP: expedition ground ring with one pip per wave (cleared waves filled).
+// BR-COOP / BR-COOP-S2: expedition ground ring with one pip per room (cleared rooms filled), the current room
+// center ring (site for room 1, drifted for later rooms), a raid-gold ring for charters and a boss diamond while
+// the boss leader is alive. Colours come only from FX_TOKENS.
 function drawExpeditionMarker(g, ex, now, z = 1) {
   if (!g || !ex || !Number.isFinite(ex.x) || !Number.isFinite(ex.y)) return;
   const s = z || 1,
     r = Number.isFinite(ex.r) && ex.r > 0 ? ex.r : 300;
+  const raid = ex.raid === 1;
   g.save();
   g.translate(ex.x, ex.y);
-  g.globalAlpha = 0.32;
-  g.strokeStyle = FX_TOKENS.magic;
-  g.lineWidth = 3 / s;
+  g.globalAlpha = raid ? 0.42 : 0.32;
+  g.strokeStyle = raid ? FX_TOKENS.buff : FX_TOKENS.magic;
+  g.lineWidth = (raid ? 4 : 3) / s;
   if (typeof g.setLineDash === 'function') g.setLineDash([14 / s, 10 / s]);
   g.beginPath();
   g.ellipse(0, 0, r, r * 0.55, 0, 0, Math.PI * 2);
   g.stroke();
   if (typeof g.setLineDash === 'function') g.setLineDash([]);
   g.globalAlpha = 0.9;
-  const waves = Math.max(1, Math.min(6, Number.isFinite(ex.waves) ? ex.waves : 3));
-  const cur = Number.isFinite(ex.wave) ? ex.wave : 0;
-  for (let i = 0; i < waves; i++) {
-    const px = (-(waves - 1) * 12 + i * 24) / s;
-    g.fillStyle = i < cur ? FX_TOKENS.level : FX_TOKENS.paper;
+  const rooms = Math.max(1, Math.min(6, Number.isFinite(ex.rooms) ? ex.rooms : Number.isFinite(ex.waves) ? ex.waves : 3));
+  const cur = Number.isFinite(ex.room) ? ex.room : Number.isFinite(ex.wave) ? ex.wave : 0;
+  for (let i = 0; i < rooms; i++) {
+    const px = (-(rooms - 1) * 12 + i * 24) / s;
+    g.fillStyle = i < cur ? (raid ? FX_TOKENS.buff : FX_TOKENS.level) : FX_TOKENS.paper;
     g.strokeStyle = FX_TOKENS.ink;
     g.lineWidth = 2 / s;
     g.beginPath();
     g.arc(px, 0, 7 / s, 0, Math.PI * 2);
+    g.fill();
+    g.stroke();
+  }
+  const ox = (Number.isFinite(ex.rx) ? ex.rx : ex.x) - ex.x,
+    oy = (Number.isFinite(ex.ry) ? ex.ry : ex.y) - ex.y;
+  if (ox || oy) {
+    g.globalAlpha = 0.5;
+    g.strokeStyle = FX_TOKENS.level;
+    g.lineWidth = 2 / s;
+    g.beginPath();
+    g.ellipse(ox, oy, 96, 56, 0, 0, Math.PI * 2);
+    g.stroke();
+    g.globalAlpha = 0.9;
+  }
+  if (ex.boss) {
+    const k = 10 / s;
+    g.fillStyle = FX_TOKENS.danger;
+    g.strokeStyle = FX_TOKENS.ink;
+    g.lineWidth = 2 / s;
+    g.beginPath();
+    g.moveTo(ox, oy - k);
+    g.lineTo(ox + k, oy);
+    g.lineTo(ox, oy + k);
+    g.lineTo(ox - k, oy);
+    g.closePath();
     g.fill();
     g.stroke();
   }
