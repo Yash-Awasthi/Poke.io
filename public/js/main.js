@@ -29,6 +29,9 @@ import { BASE, BASE_DECOR, baseRadius } from '/shared/bases.js';
 import { ACHIEVEMENTS, ACHIEVEMENT_FEED, achievementEarn, achievementEquip, achievementDefaults, achievementProgress, achievementStats, achievementTitle } from '/shared/achievements.js';
 import { SOCIAL } from '/shared/social.js';
 import { CLUBS, CLUB_FEED, clubClaim, clubDefaults, clubJoin, clubLeave, clubProgress } from '/shared/clubs.js';
+import { CANDY, CANDY_FEED } from '/shared/candy.js';
+import { RESEARCH, RESEARCH_FEED, RESEARCH_RULE } from '/shared/research.js';
+import { Research } from './research.js';
 import { climateById } from '/shared/climates.js';
 import { EGG, eggProgress } from '/shared/eggs.js';
 
@@ -86,6 +89,7 @@ function blurDialog(box) {
 const data = prep(await (await fetch('/data/game.json')).json());
 const profile = new Profile(data);
 const quests = new Quests(profile);
+const research = new Research(profile);
 const saved = (() => {
   try {
     const v = JSON.parse(store.get('settings') || '{}');
@@ -352,6 +356,34 @@ function card(form, live) {
   // BR-SIGNATURE: the line's real signature move from the shared lookup, shown next to the top-power list above.
   const sigId = sigMove(form);
   if (sigId) box.append(el('div', 'dim', `★ Signature move: ${data.moves[sigId].n} (+25% power, +crit stage)`));
+  // BR-EGGS-b: species candy, starting-level bonus and a spend button on the Pokemon card.
+  if (form && profile?.p && typeof profile.candy === 'function') {
+    const base = profile.root(form),
+      cn = profile.candy(base),
+      cb = profile.candyBonus(base),
+      row = el('div', 'dim');
+    row.append(`Species candy: ${cn} - starting level Lv${profile.candyStart(base)} (+${cb}/${CANDY.maxBonus}) `);
+    if (cb < CANDY.maxBonus) {
+      const b = el('button', 'btn small', `Spend ${CANDY.cost} candy (+1 start)`);
+      b.disabled = cn < CANDY.cost;
+      b.title = `Spend ${CANDY.cost} ${data.species[base]?.n || base} candy to raise its starting level by 1 (max +${CANDY.maxBonus})`;
+      b.onclick = ev => {
+        ev.stopPropagation();
+        const res = profile.candyBuy(base);
+        if (res.ok) {
+          say(CANDY_FEED.spend(data.species[base]?.n || base, res.startLevel));
+          profile.save();
+          const info = $('#info');
+          if (info && !info.hidden) showInfo(info, form, live);
+        } else {
+          say(res.reason === 'max' ? CANDY_FEED.max : CANDY_FEED.low);
+        }
+        renderQuests();
+      };
+      row.append(b);
+    }
+    box.append(row);
+  }
   box.append(moveList(form, live));
   return box;
 }
@@ -464,7 +496,8 @@ document.querySelectorAll('.shinyToggle').forEach(t => {
 
 function spawnChoice() {
   const sp = chosen && profile.unlocked(chosen) ? chosen : pickRandom();
-  return { sp, opts: { mastery: profile.mastery(sp), shiny: wantShiny && profile.shinyOk(sp) } };
+  const start = profile.candyBonus(sp);
+  return { sp, opts: { mastery: profile.mastery(sp), shiny: wantShiny && profile.shinyOk(sp), ...(start ? { start } : {}) } };
 }
 function pickRandom() {
   const ids = profile.starterIds();
@@ -532,6 +565,7 @@ async function start(mode, extra = {}) {
   renderer.setMap(src.map);
   visited = renderer.visited = new Set();
   quests.fill({ lvl: 5 });
+  research.ensure();
   renderQuests();
   newLife();
   runMode = mode;
@@ -635,6 +669,11 @@ function loop(now) {
     step(life, lastPos, mine);
     life.secsLive = (performance.now() - life.t0) / 1000;
   }
+  // BR-EGGS-b: walking progress for the daily research walk task (teleports above jumpMax are ignored).
+  if (mine && !me.dead && lastPos) {
+    const d = Math.hypot(mine.x - lastPos.x, mine.y - lastPos.y);
+    if (d > 0 && d <= RESEARCH.jumpMax) researchDone(research.on({ k: 'walk', d }));
+  }
   lastPos = mine && !me.dead ? { x: mine.x, y: mine.y } : null;
   if (now - seenAt > 1000 && mine) {
     seenAt = now;
@@ -642,6 +681,7 @@ function loop(now) {
     tryQuestline(me);
     tryAchievements(me);
     tryClubs(me);
+    research.ensure();
     renderQuests();
     for (const p of snap.p) if (!p.d && Math.hypot(p.x - mine.x, p.y - mine.y) < 900) profile.see(p.sp);
     profile.best(mine.l);
@@ -682,10 +722,33 @@ const dex = sp => data.pokemon[data.species[sp]?.base]?.id;
 function questDone(list) {
   for (const q of list) {
     src.reward(q.reward);
+    // BR-EGGS-b: finishing a quest earns +5 species candy for the active Pokemon.
+    if (me?.sp && typeof profile.candyAdd === 'function') {
+      const base = profile.root(me.sp),
+        added = profile.candyAdd(base, CANDY.quest);
+      if (added) say(CANDY_FEED.gain(data.species[base]?.n || base, added));
+    }
     say(`Quest complete: ${quests.label(q)}`);
     audio.play('lvl');
   }
-  if (list.length) renderQuests();
+  if (list.length) {
+    profile.save();
+    renderQuests();
+  }
+}
+// BR-EGGS-b: pay completed daily research tasks with one egg reward request each and narrate.
+function researchDone(list) {
+  if (!list || !list.length) return;
+  for (const t of list) {
+    if (src && typeof src.reward === 'function') src.reward('egg');
+    const line = RESEARCH_FEED.done(research.title(t));
+    say(line);
+    feed(line, true);
+    audio.play('lvl');
+  }
+  profile.dirty = true;
+  profile.save();
+  renderQuests();
 }
 function renderQuests() {
   const box = $('#questList');
@@ -697,6 +760,22 @@ function renderQuests() {
     row.append(el('span', '', quests.label(q)), el('span', 'qb'), el('b', '', `${Math.min(q.have, q.need)}/${q.need}`));
     row.children[1].append(bar);
     box.append(row);
+  }
+  // BR-EGGS-b: deterministic daily research rows below the rotating quests.
+  if (profile?.p) {
+    const rrows = research.rows();
+    const head = el('div', 'q');
+    head.append(el('span', '', `Daily research (${rrows.filter(t => t.claimed).length}/${rrows.length})`), el('span', 'qb'));
+    head.title = RESEARCH_RULE;
+    box.append(head);
+    for (const t of rrows) {
+      const row = el('div', 'q'),
+        bar = el('i');
+      bar.style.width = `${Math.min(1, t.have / t.need) * 100}%`;
+      row.append(el('span', '', RESEARCH_FEED.label(t)), el('span', 'qb'), el('b', '', `${Math.floor(Math.min(t.have, t.need))}/${t.need}`));
+      row.children[1].append(bar);
+      box.append(row);
+    }
   }
 }
 
@@ -749,6 +828,8 @@ let discFxAt = -Infinity,
 function onFx(e, players) {
   stats.fxEvents = (stats.fxEvents || 0) + 1;
   const mine = e.id === me?.id;
+  // BR-EGGS-b: winning a friendly duel advances the daily duel research task.
+  if (e.k === 'txt' && e.duel === 1 && e.win === 1 && e.id === me?.id) researchDone(research.on({ k: 'duel' }));
   if (e.sg && mine && me?.id != null) {
     // Signature casts keep their cueForEvent cue below; this own-cast block adds the impact sting and one coalesced dialog line.
     const nowMs = performance.now();
@@ -790,6 +871,7 @@ function onFx(e, players) {
   } else if (e.k === 'fly' && mine) {
     say(e.s);
     audio.play('evo');
+    lastPos = null;
   } else if (e.k === 'swap' && mine) {
     toast(e.s);
     const p = snap.p.find(q => q.id === me.id);
@@ -819,7 +901,10 @@ function onFx(e, players) {
     const sp = e.sp && data.species[e.sp] ? e.sp : null,
       sh = e.sh ?? snap.p.find(p => p.id === e.id)?.sh ?? 0;
     if (sp) {
+      const candyBefore = profile.candy(sp);
       for (const m of profile.caught(sp, sh)) say(m);
+      const candyGain = profile.candy(sp) - candyBefore;
+      if (candyGain > 0) say(CANDY_FEED.gain(data.species[profile.root(sp)]?.n || sp, candyGain));
       audio.cry(dex(sp), evolutionStage(sp, data.species));
       life.cats++;
       questDone(quests.on({ k: 'catch', types: data.pokemon[data.species[sp].base]?.t }, {}));
@@ -853,8 +938,16 @@ function onFx(e, players) {
   } else if (e.k === 'hatch') {
     if (mine || near(e, players, 1000)) feed(e.s, true);
     if (mine) {
+      // BR-EGGS-b: hatching gives species candy and advances the daily hatch research task.
       say(e.s);
       audio.play('caught');
+      if (e.sp) {
+        const base = profile.root(e.sp),
+          added = profile.candyAdd(base, CANDY.hatch);
+        if (added) say(CANDY_FEED.gain(data.species[base]?.n || base, added));
+      }
+      researchDone(research.on({ k: 'hatch' }));
+      profile.save();
     }
   } else if (e.k === 'feed') {
     feed(e.s, e.boss || e.streak >= 5);

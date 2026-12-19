@@ -1,5 +1,6 @@
 import { tableLine } from '../shared/daily.js';
 import { BASE_DECOR } from '../shared/bases.js';
+import { CANDY } from '../shared/candy.js';
 
 // One snapshot, serialised once. Every entity becomes a string a single time; a client's message is then just a
 // filter over references plus a join, so a full room costs one serialisation per entity, not one per client.
@@ -66,7 +67,10 @@ export const BURST = 90; // …and the burst allowed before it is cut off
 const num = (v, lo, hi, d = 0) => (Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d);
 
 export function cleanOpts(o) {
-  return { mastery: Math.max(0, Math.min(5, o?.mastery | 0)), shiny: !!o?.shiny };
+  const mastery = Math.max(0, Math.min(5, o?.mastery | 0)),
+    shiny = !!o?.shiny,
+    start = Number.isFinite(o?.start) ? Math.max(0, Math.min(CANDY.maxBonus, Math.floor(o.start))) : 0;
+  return start > 0 ? { mastery, shiny, start } : { mastery, shiny };
 }
 
 export function intent(m) {
