@@ -179,13 +179,7 @@ function ensureMenuButton() {
 function ensureHudButton() {
   const existing = byId('feat-keymap-open-hud');
   if (existing) { bindOpen(existing); return existing; }
-  const tools = byId('tools');
-  if (!tools || typeof tools.appendChild !== 'function') return null;
-  const btn = makeTriggerButton('feat-keymap-open-hud', 'btn', 'KEYS');
-  if (!btn) return null;
-  tools.appendChild(btn);
-  bindOpen(btn);
-  return btn;
+  return null;
 }
 
 function buildSections() {
