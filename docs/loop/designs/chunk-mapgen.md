@@ -27,6 +27,10 @@ The module is pure (no DOM, clocks, Rand or stored grids) so any chunk can be ge
 
 `WorldMap` gains `maxChunks = 512` and `chunkFeature(cx, cy)`; after inserting a newly built chunk, if `chunks.size > maxChunks` the oldest Map key is deleted. Evicted chunks rebuild identically next access. `overview(step)` keeps sampling `base`/overlay without filling the cache.
 
+## Opt-out
+
+`genMap(seed, { features: false })` / `new World(data, { mapFeatures: false })` sets `WorldMap.features = false`, makes `chunkFeature()` return null and skips the landmark pass so chunks equal pure base+overlay terrain. Tool harnesses with fixed baselines (playtest, dominance, tournament) pass `mapFeatures: false`; `makeReplay`/`playReplay`/`replayview` record and forward an optional `mapFeatures: false` flag alongside `story` and `events`.
+
 ## Determinism, compatibility and performance
 
 - Same seed + any access order produces identical chunk bytes; `base(tx, ty)` remains pure and unaffected by chunk generation; `tile`/`biome` delegate to the cached chunk.

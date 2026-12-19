@@ -343,6 +343,21 @@ test('source wiring: map.js uses the pure chunkgen feature layer with a bounded 
   assert.ok(s.includes('landmarkTile(feat, t, tx, ty, this.seed)'));
   assert.ok(s.includes('if (this.chunks.size > this.maxChunks)'));
   assert.ok(s.includes('if (oldest !== undefined) this.chunks.delete(oldest);'));
+  // Opt-out: features:false builds featureless chunks from base+overlay and reports null features.
+  const off = genMap(7, { features: false });
+  assert.equal(off.features, false);
+  const featChunk = findFeature(7);
+  assert.equal(off.chunkFeature(featChunk.cx, featChunk.cy), null);
+  const plain = off.chunk(featChunk.cx, featChunk.cy);
+  const ov = off.overlay.get(featChunk.cx * 4096 + featChunk.cy);
+  for (let ly = 0; ly < CH; ly++)
+    for (let lx = 0; lx < CH; lx++) {
+      const i = ly * CH + lx,
+        tx = featChunk.cx * CH + lx,
+        ty = featChunk.cy * CH + ly;
+      assert.equal(plain[i], ov?.get(i) ?? off.base(tx, ty)[0], 'featureless chunk matches base+overlay');
+    }
+  assert.ok(s.includes('this.features = features !== false;'));
   // No new client/server globals or HTML hooks are required by the map upgrade.
   const html = src('../public/index.html');
   assert.ok(!/MAPGEN|chunkFeature/.test(html));

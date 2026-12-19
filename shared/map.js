@@ -162,14 +162,16 @@ function cityTile(x, y, roll) {
   return roll < 0.1 ? T.TREE : T.GRASS;
 }
 
-export function genMap(seed = 7) {
-  return new WorldMap(seed);
+export function genMap(seed = 7, opts = {}) {
+  return new WorldMap(seed, opts);
 }
 
 export class WorldMap {
-  constructor(seed) {
+  constructor(seed, { features = true } = {}) {
     const r = rng(seed);
     this.seed = seed;
+    // BR-MAP: decorative chunk landmark features default on; deterministic harnesses/tools opt out to keep fixed baselines.
+    this.features = features !== false;
     // Shuffle which region sits in which grid cell, so every world is laid out differently.
     this.order = REGIONS.map((_, i) => i);
     for (let i = this.order.length - 1; i > 0; i--) {
@@ -311,7 +313,7 @@ export class WorldMap {
 
   /** The hashed landmark feature for a chunk, or null (pure function of seed and chunk coordinates). */
   chunkFeature(cx, cy) {
-    return featureFor(this.seed, cx, cy);
+    return this.features ? featureFor(this.seed, cx, cy) : null;
   }
 
   chunk(cx, cy) {
@@ -320,7 +322,7 @@ export class WorldMap {
     if (c) return c;
     c = new Uint8Array(CH * CH * 2);
     const ov = this.overlay.get(k),
-      feat = featureFor(this.seed, cx, cy);
+      feat = this.features ? featureFor(this.seed, cx, cy) : null;
     for (let ly = 0; ly < CH; ly++) {
       const ty = cy * CH + ly;
       for (let lx = 0; lx < CH; lx++) {
