@@ -112,10 +112,21 @@ function hideLegend(focusBtn) {
     if (focusBtn && UI.button && typeof UI.button.focus === 'function') UI.button.focus();
   } catch {}
 }
+function ensureLegend() {
+  try {
+    let legend = UI.legend;
+    if (!legend && typeof document.getElementById === 'function') legend = document.getElementById('feat-cvd-legend');
+    if (!legend) legend = buildLegend();
+    UI.legend = legend;
+    if (!isConnected(legend)) { const parent = document.body || document.documentElement; if (parent && typeof parent.appendChild === 'function') parent.appendChild(legend); }
+    if (!UI.legendOpen) legend.hidden = true;
+    return legend;
+  } catch { return null; }
+}
 function toggleLegend() {
   try {
     syncEnabled(); if (!UI.on) { hideLegend(false); return; }
-    mountChrome(); if (!UI.legend) return;
+    mountChrome(); if (!ensureLegend()) return;
     if (UI.legendOpen) { hideLegend(false); return; }
     UI.legend.hidden = false; UI.legendOpen = true; if (UI.button) UI.button.setAttribute('aria-expanded', 'true');
   } catch {}
@@ -149,9 +160,8 @@ function mountChrome() {
     btn.onclick = toggleLegend; btn.setAttribute('aria-expanded', UI.legendOpen ? 'true' : 'false'); UI.button = btn;
     if (!isConnected(btn)) placeButton(btn);
     let legend = UI.legend; if (!legend && typeof document.getElementById === 'function') legend = document.getElementById('feat-cvd-legend');
-    if (!legend) legend = buildLegend(); UI.legend = legend;
-    if (!isConnected(legend)) { const parent = document.body || document.documentElement; if (parent && typeof parent.appendChild === 'function') parent.appendChild(legend); }
-    if (!UI.legendOpen) legend.hidden = true; return true;
+    if (legend) { UI.legend = legend; if (!UI.legendOpen) legend.hidden = true; }
+    return true;
   } catch { return false; }
 }
 function initGlyphs() {

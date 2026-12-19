@@ -4,6 +4,27 @@ const list = [];
 const seen = new Set();
 const off = new Set();
 
+// Panel hooks update DOM readouts. Running all of them every frame dominates boot
+// and steady-state main-thread time with 100+ feature modules, so throttle them
+// and keep the first cycle off the initial page-load path (run it on window load).
+const PANEL_INTERVAL_MS = 100;
+const docRef = typeof document !== 'undefined' ? document : null;
+const winRef = typeof window !== 'undefined' ? window : null;
+let loadReady = !docRef || !winRef || typeof winRef.addEventListener !== 'function'
+  || docRef.readyState === 'complete' || !docRef.readyState;
+let loadBound = false;
+let panelPending = false;
+let panelState = null;
+let lastPanelAt = -Infinity;
+
+function clockMs() {
+  try {
+    const perf = typeof performance !== 'undefined' ? performance : null;
+    if (perf && typeof perf.now === 'function') return perf.now();
+  } catch {}
+  return Date.now();
+}
+
 for (const m of Array.isArray(FEATURES) ? FEATURES : []) {
   if (!m || typeof m !== 'object') continue;
   if (m.on === false) continue;
@@ -91,7 +112,32 @@ export function featureKey(state, ev) {
   return false;
 }
 
-// Runs each enabled module's panel hook once per frame.
-export function featurePanel(state) {
+// Runs each enabled module's panel hook (throttled; first run deferred to page load in browsers).
+function runPanels() {
+  lastPanelAt = clockMs();
+  const state = panelState;
   for (const mod of list) call(mod, 'panel', [state]);
+}
+
+function onPageLoad() {
+  loadReady = true;
+  if (!panelPending) return;
+  panelPending = false;
+  runPanels();
+}
+
+export function featurePanel(state) {
+  panelState = state;
+  if (!loadReady) {
+    panelPending = true;
+    if (!loadBound && winRef && typeof winRef.addEventListener === 'function') {
+      loadBound = true;
+      winRef.addEventListener('load', onPageLoad, { once: true });
+    }
+    return;
+  }
+  const now = clockMs();
+  if (docRef && lastPanelAt !== -Infinity && now - lastPanelAt < PANEL_INTERVAL_MS) return;
+  panelPending = false;
+  runPanels();
 }
