@@ -1,3 +1,5 @@
+> **SUPERSEDED 2026-12-19.** The live rules are in `.loop/RULES.md`. This contract describes the retired 10-lead swarm loop; do not follow it.
+
 # Autonomous loop contract — pokeio
 
 One invocation is **one iteration** and produces **at most one commit**:
