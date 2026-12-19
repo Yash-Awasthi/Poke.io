@@ -1,6 +1,7 @@
-// Regional relics and lore (user_requirement.md item 21 / BR-STORY).
+// Regional relics, lore, mystery chains and side stories (user_requirement.md item 21 / BR-STORY + BR-STORY-S2).
 // One hidden regional relic per region, placed deterministically from the world seed; each uncovers a short
 // original mystery/lore entry. Pure module: no RNG, clocks or DOM; the map object is only read.
+import { REGIONS } from './regions.js';
 
 export const RELIC = Object.freeze({
   count: 25,
@@ -9,9 +10,35 @@ export const RELIC = Object.freeze({
   expCapLvl: 50,
   candyEvery: 5,
   hashSalt: 0x2f6e2b1,
+  reachTiles: 128, // connected walkable tiles required around a relic so enclosures never trap it
 });
 
-export const RELIC_RULE = 'Each of the 25 regions hides one regional relic; walking within 60 px uncovers its lore, grants bonus EXP, and every fifth relic leaves a Rare Candy orb.';
+// BR-STORY-S2: keeper hints, relic trading and regional mystery chain tuning.
+export const STORY = Object.freeze({
+  steps: 3,
+  hintRange: 300,
+  hintCd: 5,
+  tradeRange: 220,
+  tradeCd: 15,
+  mysteryExpMul: 4,
+});
+
+export const MYSTERY_STEPS = Object.freeze([
+  Object.freeze({ k: 'relic', label: 'Relic found', text: 'Find the regional relic' }),
+  Object.freeze({ k: 'keeper', label: 'Keeper consulted', text: 'Ask a town keeper in the region about the nearest relic' }),
+  Object.freeze({ k: 'site', label: 'Site explored', text: 'Discover a hidden site in the region' }),
+]);
+
+export const RELIC_RULE =
+  'Each of the 25 regions hides one regional relic; walking within 60 px uncovers its lore, grants bonus EXP, and every fifth relic leaves a Rare Candy orb. Ask a town keeper (K) for a hint toward the nearest hidden relic and trade relics with a nearby trainer (L); each relic also starts a three-step regional mystery.';
+
+// Four original mystery epilogues per region; the theme is picked by hashing the region index, never by world RNG.
+export const MYSTERY_EPILOGUES = Object.freeze([
+  (region, relic) => `The keepers of ${region} say the ${relic} was never a key: it is a reminder that every road in ${region} was walked before.`,
+  (region, relic) => `With the ${relic} found, the old tale of ${region} ends where it began, at a quiet shrine with its lamp lit again.`,
+  (region, relic) => `Scholars now add a final line to the ${region} chronicle: the ${relic} was hidden so that someone would one day ask why.`,
+  (region, relic) => `Travellers in ${region} leave a small stone by the road where the ${relic} was found, and the mystery keeps no other monument.`,
+]);
 
 export const RELICS = Object.freeze([
   Object.freeze({ n: 'Ember Seal', lore: 'A scorched clay seal stamped with a mountain that no longer smokes.' }),
@@ -51,6 +78,39 @@ export const RELIC_FEED = Object.freeze({
   complete(who) {
     return `${who} has uncovered every regional relic!`;
   },
+  hint(keeper, regionName, dir, paces) {
+    return `${keeper}: "The nearest hidden relic lies ${dir}, in ${regionName}, about ${paces} paces away."`;
+  },
+  hintNone(keeper) {
+    return `${keeper}: "You have uncovered every regional relic already."`;
+  },
+  hintCool(keeper, secs) {
+    return `${keeper} is still pondering the last clue (${Math.max(0, Math.ceil(secs))}s).`;
+  },
+  mysteryStep(regionName, step, total, label) {
+    return `${regionName} Mystery ${Math.min(step, total)}/${total}: ${label}`;
+  },
+  mysteryDone(regionName, epilogue) {
+    return `${regionName} Mystery complete! ${epilogue}`;
+  },
+  mysteryAnnounce(who, regionName) {
+    return `${who} completed the ${regionName} Mystery!`;
+  },
+  relicTraded(a, b, relicA, relicB) {
+    return `${a} traded the ${relicA} to ${b} for the ${relicB}!`;
+  },
+  tradeDone(giveName, getName) {
+    return `Traded the ${giveName} for the ${getName}!`;
+  },
+  tradeNone() {
+    return 'Both trainers need a relic the other lacks to trade relics.';
+  },
+  tradeCool(secs) {
+    return `Relic trade cooldown: ${Math.max(0, Math.ceil(secs))}s left.`;
+  },
+  tradeFar() {
+    return 'No trainer nearby.';
+  },
 });
 
 /** FNV-1a 32-bit hash over string parts joined by '|'. */
@@ -60,6 +120,70 @@ export function hash32(...parts) {
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619) >>> 0;
   return h >>> 0;
 }
+
+/** The three-step regional mystery chain attached to each region's relic. */
+export const MYSTERIES = Object.freeze(
+  RELICS.map((row, r) => {
+    const regionName = REGIONS[r]?.n || `Region ${r}`;
+    const build = MYSTERY_EPILOGUES[hash32('mystery', r) % MYSTERY_EPILOGUES.length];
+    return Object.freeze({
+      region: r,
+      title: `${regionName} Mystery`,
+      relic: row.n,
+      epilogue: build(regionName, row.n),
+      steps: MYSTERY_STEPS,
+    });
+  }),
+);
+
+/** The regional mystery chain for a region index, or null for an invalid region. */
+export function mysteryFor(region) {
+  return Number.isInteger(region) && region >= 0 && region < MYSTERIES.length ? MYSTERIES[region] : null;
+}
+
+const COMPASS = Object.freeze(['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east']);
+
+/** Eight-way compass direction from a dx/dy offset (screen axes: +x east, +y south). */
+export function compassDir(dx, dy) {
+  if (!Number.isFinite(dx) || !Number.isFinite(dy) || (dx === 0 && dy === 0)) return 'nearby';
+  const idx = Math.round(Math.atan2(dy, dx) / (Math.PI / 4));
+  return COMPASS[((idx % 8) + 8) % 8];
+}
+
+/**
+ * Collection journal rows for all 25 regions: discovered flags and lore, locked entries stay lore-free,
+ * and optional per-region mystery step counts (0..3) add the current chapter label or epilogue.
+ */
+export function relicJournal(foundIds, mysterySteps = null) {
+  const found = new Set();
+  if (Array.isArray(foundIds)) for (const id of foundIds) if (Number.isInteger(id) && id >= 0 && id < RELIC.count) found.add(id);
+  const steps = Array.isArray(mysterySteps) ? mysterySteps : null;
+  return MYSTERIES.map((m, i) => {
+    const row = RELICS[i];
+    const raw = steps ? Number(steps[i]) : 0;
+    const mystery = Number.isFinite(raw) ? Math.max(0, Math.min(MYSTERY_STEPS.length, Math.floor(raw))) : 0;
+    return Object.freeze({
+      id: i,
+      region: i,
+      regionName: REGIONS[i]?.n || `Region ${i}`,
+      n: row.n,
+      lore: found.has(i) ? row.lore : '',
+      found: found.has(i),
+      title: m.title,
+      mystery,
+      total: MYSTERY_STEPS.length,
+      chapter: mystery > 0 ? MYSTERY_STEPS[mystery - 1].label : '',
+      epilogue: mystery >= MYSTERY_STEPS.length ? m.epilogue : '',
+    });
+  });
+}
+
+const NEIGH = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+];
 
 const BLOCKED = new Set([2, 3, 8, 9, 11, 14, 16, 20, 21, 23, 24]); // SOLID tiles, lava, water
 const TILE = 32;
@@ -98,6 +222,38 @@ export function buildRelics(seed, map) {
     }
     return true;
   };
+  // A tile only counts when it is open and sits in an open component of at least RELIC.reachTiles tiles,
+  // so a relic never lands inside a 1-3 tile pocket enclosed by trees, rocks, water or walls.
+  const reachNeed = Math.max(1, RELIC.reachTiles | 0);
+  const reachable = (sx, sy) => {
+    if (!open(sx, sy)) return false;
+    if (reachNeed <= 1) return true;
+    const seen = new Set([sy * MAP + sx]);
+    const q = [sx, sy];
+    let qi = 0,
+      count = 0;
+    while (qi < q.length) {
+      const x = q[qi++],
+        y = q[qi++];
+      if (++count >= reachNeed) return true;
+      for (const [dx, dy] of NEIGH) {
+        const nx = x + dx,
+          ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= MAP || ny >= MAP) continue;
+        const key = ny * MAP + nx;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        if (open(nx, ny)) q.push(nx, ny);
+      }
+    }
+    return false;
+  };
+  let openFallback = null;
+  const pick = (x, y) => {
+    if (!open(x, y)) return false;
+    if (!openFallback) openFallback = [x, y];
+    return reachable(x, y);
+  };
   const boxOf = r => {
     try {
       if (typeof map?.regionBox === 'function') {
@@ -123,7 +279,7 @@ export function buildRelics(seed, map) {
         h2 = hash32(seed, 'relic', r, k, 'y');
       const x = x0 + 8 + (h1 % Math.max(1, RS - 16));
       const y = y0 + 8 + (h2 % Math.max(1, RS - 16));
-      if (open(x, y)) {
+      if (pick(x, y)) {
         tx = x;
         ty = y;
         found = true;
@@ -137,7 +293,7 @@ export function buildRelics(seed, map) {
             if (Math.max(Math.abs(dx), Math.abs(dy)) !== rad) continue;
             const x = cx + dx,
               y = cy + dy;
-            if (x >= x0 && x < x0 + RS && y >= y0 && y < y0 + RS && open(x, y)) {
+            if (x >= x0 && x < x0 + RS && y >= y0 && y < y0 + RS && pick(x, y)) {
               tx = x;
               ty = y;
               found = true;
@@ -151,13 +307,17 @@ export function buildRelics(seed, map) {
         offY = hash32(seed, 'relic', r, 'ly') % 24;
       for (let y = y0 + offY; y < y0 + RS && !found; y += 24) {
         for (let x = x0 + offX; x < x0 + RS && !found; x += 24) {
-          if (open(x, y)) {
+          if (pick(x, y)) {
             tx = x;
             ty = y;
             found = true;
           }
         }
       }
+    }
+    if (!found && openFallback) {
+      tx = openFallback[0];
+      ty = openFallback[1];
     }
     const row = RELICS[r] || { n: `Relic ${r}`, lore: 'A relic whose story is lost.' };
     out.push(

@@ -43,6 +43,7 @@ import {
   regionProgress,
 } from '/shared/achievements.js';
 import { SOCIAL } from '/shared/social.js';
+import { STORY, relicJournal } from '/shared/story.js';
 import { CLUBS, CLUB_FEED, clubClaim, clubDefaults, clubJoin, clubLeave, clubProgress } from '/shared/clubs.js';
 import { CANDY, CANDY_FEED } from '/shared/candy.js';
 import { RESEARCH, RESEARCH_FEED, RESEARCH_RULE } from '/shared/research.js';
@@ -1074,6 +1075,12 @@ function onFx(e, players) {
         audio.play('lvl');
       }
     }
+  } else if (e.k === 'relic') {
+    // BR-STORY-S2: personal keeper hints and mystery chapter lines narrate in the dialog; other trainers stay quiet.
+    if (mine) {
+      say(typeof e.s === 'string' && e.s.trim() ? e.s : 'Relic lore!');
+      audio.play('lvl');
+    }
   }
 }
 
@@ -1181,6 +1188,35 @@ function socialWith(op, range) {
   const t = nearestHuman(range);
   if (!t) return;
   src.social(op, t.id);
+}
+// BR-STORY-S2: nearest town keeper NPC row (gym leader, league champion or wanderer) within range for K hints.
+function nearestKeeper(range) {
+  if (!me || !snap) return null;
+  const own = (snap.p || []).find(q => q.id === me.id);
+  if (!own || me.dead) return null;
+  let best = null,
+    bd = range;
+  for (const q of snap.p || []) {
+    if (!q || !q.np || q.d || q.id === me.id) continue;
+    const d = Math.hypot(q.x - own.x, q.y - own.y);
+    if (d <= bd) {
+      bd = d;
+      best = q;
+    }
+  }
+  return best;
+}
+function relicHintWith() {
+  if (!me || !src || typeof src.story !== 'function') return;
+  const t = nearestKeeper(STORY.hintRange);
+  if (!t) return toast('No keeper nearby - ask a town gym leader or league champion');
+  src.story('hint', t.id);
+}
+function relicTradeWith() {
+  if (!me || !src || typeof src.story !== 'function') return;
+  const t = nearestHuman(STORY.tradeRange);
+  if (!t) return toast('No trainer nearby to trade relics with');
+  src.story('trade', t.id);
 }
 // BR-BASES: own snapshot row and the context action for KeyB (pitch a first camp, huddle at camp, or move camp).
 function ownRow() {
@@ -1754,18 +1790,20 @@ function hud(players, now) {
       return;
     }
     if (kind === 3) {
-      prompt.textContent = `G: challenge ${near.n}`;
+      prompt.textContent = `G: challenge ${near.n} · K: relic hint`;
       return;
     }
     if (kind === 1) {
       const [n, t, badge] = reg.gyms[idx],
         got = profile.badges(r).includes(idx);
-      prompt.textContent = `G: challenge ${n} (${t.toUpperCase()}) for the ${badge}${got ? ' ✓' : ''}`;
+      prompt.textContent = `G: challenge ${n} (${t.toUpperCase()}) for the ${badge}${got ? ' ✓' : ''} · K: relic hint`;
     } else {
       const need = Math.min(8, reg.gyms.length),
         have = profile.badges(r).length;
       prompt.textContent =
-        have >= need ? `G: challenge the ${reg.league.n} (${reg.league.members.length} battles in a row)` : `${reg.league.n}: collect ${need} ${reg.n} badges first (${have}/${need})`;
+        have >= need
+          ? `G: challenge the ${reg.league.n} (${reg.league.members.length} battles in a row) · K: relic hint`
+          : `${reg.league.n}: collect ${need} ${reg.n} badges first (${have}/${need}) · K: relic hint`;
     }
   });
   const br = snap.br;
@@ -1966,6 +2004,28 @@ function openJourney() {
   clubRow.append(clubBar);
   if (club) for (const g of club.goals) clubRow.append(el('div', 'dim', `${g.done ? '[x]' : '[ ]'} ${g.label} ${g.have}/${g.need}${g.claimed ? ' (reward claimed)' : ''}`));
   box.append(clubRow);
+  // BR-STORY-S2: relic collection journal with found lore and regional mystery progress from the local player's mine().
+  const journal = relicJournal(me?.relics, me?.myst);
+  const journalFound = journal.filter(r => r.found).length;
+  const journalSolved = journal.filter(r => r.mystery >= STORY.steps).length;
+  const relicRow = el('div', 'jRow');
+  relicRow.append(
+    el('b', '', 'Relic journal'),
+    el(
+      'div',
+      'dim',
+      `${journalFound}/${journal.length} relics found - ${journalSolved}/${journal.length} regional mysteries solved - walk within 60 px of a relic to uncover it; K asks a keeper for a hint, L trades relics with a nearby trainer`,
+    ),
+  );
+  for (const r of journal) {
+    relicRow.append(el('div', 'dim', r.found ? `[x] ${r.n} - ${r.regionName}: ${r.lore}` : `[ ] ??? - ${r.regionName}`));
+    if (r.mystery > 0) {
+      const tail = r.mystery >= r.total ? `Mystery ${r.mystery}/${r.total} - ${r.epilogue}` : `Mystery ${r.mystery}/${r.total} - ${r.chapter}`;
+      relicRow.append(el('div', 'dim', `  ${tail}`));
+    }
+  }
+  box.append(relicRow);
+  // BR-CLIMATE-S2: climate codex listing every climate, native types, sky, ambient note and wild effect.
   // BR-CLIMATE-S2/S3: climate codex listing every climate, native types, sky, ambient note and wild effect,
   // plus persisted seasonal discovery (profile.p.climateCodex), three story steps and per-region climate surveys.
   const codexState = (profile.p.climateCodex = climateCodexDefaults(profile.p.climateCodex));
@@ -1989,14 +2049,14 @@ function openJourney() {
   box.append(codex);
   // BR-QUESTLINE-S2: epilogue journal pages for claimed trails, each with its epilogue line and long-form chapter story.
   const pages = questlineJournal(profile.p.questlines);
-  const journal = el('div', 'jRow');
-  journal.append(el('b', '', 'Trail journal'), el('div', 'dim', pages.length ? `${pages.length}/${REGIONS.length} pages written` : 'No journal pages yet - finish a region trail to write one'));
+  const trailJournal = el('div', 'jRow');
+  trailJournal.append(el('b', '', 'Trail journal'), el('div', 'dim', pages.length ? `${pages.length}/${REGIONS.length} pages written` : 'No journal pages yet - finish a region trail to write one'));
   for (const page of pages) {
-    journal.append(el('div', 'dim', `Page ${page.page}: ${page.title}${page.hosted ? ' - hosted goal done' : ''}`));
-    journal.append(el('div', 'dim', page.epilogue));
-    for (const para of page.story) journal.append(el('div', 'dim', para));
+    trailJournal.append(el('div', 'dim', `Page ${page.page}: ${page.title}${page.hosted ? ' - hosted goal done' : ''}`));
+    trailJournal.append(el('div', 'dim', page.epilogue));
+    for (const para of page.story) trailJournal.append(el('div', 'dim', para));
   }
-  box.append(journal);
+  box.append(trailJournal);
   // BR-EGGS-S2: dedicated egg and incubator inventory panel.
   const eggPanel = el('div', 'jRow');
   eggPanel.append(el('b', '', `Eggs${me?.hatched ? ` - ${me.hatched} hatched` : ''}`));
@@ -2062,7 +2122,7 @@ function openJourney() {
   const trails = REGIONS.filter((_, i) => profile.p.questlines?.[i]?.claimed).length;
   const achCount = profile.p.achievements ? Object.keys(profile.p.achievements.earned).length : 0;
   $('#journeyHead').textContent =
-    `Journey · ${got}/${total} badges · ${REGIONS.filter((_, i) => profile.champs(i)).length}/${REGIONS.length} leagues conquered | Trails ${trails}/${REGIONS.length} | Achievements ${achCount}/${ACHIEVEMENTS.length} | Codex ${story.climates}/${story.max.climates} climates (${story.seasonEntries}/${story.max.seasons} seasons) | Region badges ${stats.regionBadges}/${REGIONS.length}`;
+    `Journey · ${got}/${total} badges · ${REGIONS.filter((_, i) => profile.champs(i)).length}/${REGIONS.length} leagues conquered | Trails ${trails}/${REGIONS.length} | Achievements ${achCount}/${ACHIEVEMENTS.length} | Relics ${journalFound}/${journal.length} | Codex ${story.climates}/${story.max.climates} climates (${story.seasonEntries}/${story.max.seasons} seasons) | Region badges ${stats.regionBadges}/${REGIONS.length}`;
   const panel = $('#journey');
   const wasHidden = panel.hidden;
   panel.hidden = false;
@@ -2165,6 +2225,11 @@ function renderMapPanel() {
     ? `Shared Survey: ${snap.sv.have}/${snap.sv.need} found - ${Math.max(0, Math.ceil(snap.sv.lim - snap.sv.t))}s left`
     : 'Host: H tournament, N survey rally at a hidden site';
   panel.append(el('div', 'dim', hostedLine));
+  // BR-STORY-S2: relic journal summary with keeper hint and relic trade keys.
+  const relicRows = relicJournal(me?.relics, me?.myst);
+  const relicFoundN = relicRows.filter(r => r.found).length;
+  const relicMystN = relicRows.filter(r => r.mystery >= STORY.steps).length;
+  panel.append(el('div', 'dim', `Relics: ${relicFoundN}/${relicRows.length} found - ${relicMystN} mysteries solved - K ask a keeper for a hint, L trade relics with nearest trainer`));
   // BR-BASES: camp status line and one-place decoration shelf inside the world map panel.
   if (me) {
     const camp = el('div', 'dim');
@@ -2208,16 +2273,21 @@ function renderMapPanel() {
       const q = questlineProgress(profile.p.questlines, i, { badges: profile.badges(i), champs: profile.champs(i), deep: true });
       return q ? { done: q.done, total: q.total, claimed: q.claimed, hosted: q.hosted, marks: q.marks } : null;
     },
+    relics: i => {
+      const row = relicRows[i];
+      return row ? { found: row.found, step: row.mystery } : null;
+    },
   });
   for (const r of rows) {
     const row = el('div', `mapRow${r.here ? ' here' : ''}`);
+    const relicTag = r.relic ? ` | Relic ${r.relic.found ? 'found' : 'hidden'}${r.relic.step ? ` | Mystery ${r.relic.step}/${STORY.steps}` : ''}` : '';
     const marks = r.q && Array.isArray(r.q.marks) ? r.q.marks.filter(k => QUESTLINE_BADGES[k]) : [];
     row.append(
       el('b', '', r.here ? `${r.name} · HERE` : r.name),
       el(
         'div',
         'mapStat',
-        `${r.seen}/${r.towns} towns · ${r.badges}/${r.badgeTotal} badges${r.champs ? ` · ${r.champs}★` : ''} · ${r.natives.count} natives${r.q ? ` | Trail ${r.q.done}/${r.q.total}${marks.length ? ` ${marks.map(k => QUESTLINE_BADGES[k].mark).join('')}` : ''}` : ''}`,
+        `${r.seen}/${r.towns} towns · ${r.badges}/${r.badgeTotal} badges${r.champs ? ` · ${r.champs}★` : ''} · ${r.natives.count} natives${r.q ? ` | Trail ${r.q.done}/${r.q.total}${marks.length ? ` ${marks.map(k => QUESTLINE_BADGES[k].mark).join('')}` : ''}` : ''}${relicTag}`,
       ),
       el('div', 'dim', `Climates: ${(r.climates || []).join(', ')}`),
       el('div', 'mapList', r.natives.names.join(', ') + (r.natives.more ? ` +${r.natives.more}` : '')),
@@ -2507,6 +2577,8 @@ addEventListener('keydown', e => {
   else if (e.code === 'KeyY' && !e.repeat) src.social('team');
   else if (e.code === 'KeyH' && !e.repeat) src.hosted('tournament');
   else if (e.code === 'KeyN' && !e.repeat) src.hosted('survey');
+  else if (e.code === 'KeyK' && !e.repeat) relicHintWith();
+  else if (e.code === 'KeyL' && !e.repeat) relicTradeWith();
   else if (e.code === 'KeyB' && !e.repeat) baseAuto();
   else if (e.code === 'KeyJ') {
     if ($('#journey').hidden) openJourney();

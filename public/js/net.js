@@ -214,6 +214,9 @@ export class Net {
   hosted(op) {
     this.send({ t: 'hosted', op });
   }
+  story(op, id) {
+    this.send({ t: 'story', op, id });
+  }
   upgrade(i) {
     this.send({ t: 'up', i });
   }
