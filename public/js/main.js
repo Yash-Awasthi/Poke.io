@@ -1152,7 +1152,7 @@ function hud(players, now) {
     const bond = bondValue(rawBond) !== null ? bondRead(rawBond) : null;
     setOnce(
       'st',
-      `${p.s}|${me.temp?.k}|${me.temp?.t}|${me.wx?.t}|${me.wx?.s}|${p.pt}|${me.streak}|${me.duel ? 1 : 0}|${p.dl ? 1 : 0}|${me.race ? `R:${me.race.cp}:${Math.ceil(me.race.lim - me.race.t)}` : ''}${(me.raceCd ?? 0) > 0 && !me.race ? `|rc:${Math.ceil(me.raceCd)}` : ''}|${me.ex ? `E:${me.ex.wave}:${me.ex.foes}:${Math.ceil(me.ex.lim - me.ex.t)}` : ''}|${snap?.tc ? `TC:${snap.tc.red}:${snap.tc.blue}:${Math.ceil(snap.tc.lim - snap.tc.t)}` : ''}|${assist ? `${assist.cls}:${assist.text}` : ''}${hot ? '|' + hot.key : ''}${env ? '|' + env.kind : ''}${tr ? '|' + tr.name : ''}${bond ? '|bd:' + bond.value + ':' + bond.key : ''}`,
+      `${p.s}|${me.temp?.k}|${me.temp?.t}|${me.wx?.t}|${me.wx?.s}|${p.pt}|${me.streak}|${me.duel ? 1 : 0}|${p.dl ? 1 : 0}|${me.race ? `R:${me.race.cp}:${Math.ceil(me.race.lim - me.race.t)}` : ''}${(me.raceCd ?? 0) > 0 && !me.race ? `|rc:${Math.ceil(me.raceCd)}` : ''}|${me.ex ? `E:${me.ex.wave}:${me.ex.foes}:${Math.ceil(me.ex.lim - me.ex.t)}` : ''}|${snap?.tc ? `TC:${snap.tc.red}:${snap.tc.blue}:${Math.ceil(snap.tc.lim - snap.tc.t)}` : ''}|${snap?.sv ? `SV:${snap.sv.have}:${snap.sv.need}:${Math.ceil(snap.sv.lim - snap.sv.t)}` : ''}|${assist ? `${assist.cls}:${assist.text}` : ''}${hot ? '|' + hot.key : ''}${env ? '|' + env.kind : ''}${tr ? '|' + tr.name : ''}${bond ? '|bd:' + bond.value + ':' + bond.key : ''}`,
       () => {
         const box = $('#meStatus');
         if (!box) return;
@@ -1213,6 +1213,13 @@ function hud(players, now) {
           box.append(b, ' ');
         }
         if (me.temp) box.append(`${me.temp.k === 'mega' ? 'MEGA' : 'DMAX'} ${me.temp.t}s `);
+        if (snap?.sv) {
+          // BR-HOSTED: shared Survey Rally progress/timer badge, keyed into setOnce('st') above.
+          const sv = snap.sv;
+          const b = el('span', 'badge', `SURVEY ${sv.have}/${sv.need} ${Math.max(0, Math.ceil(sv.lim - sv.t))}s`);
+          b.title = 'Shared Survey Rally: discover new sites or relics together before the timer runs out';
+          box.append(b, ' ');
+        }
         if (snap?.tc) {
           // BR-SOCIAL: Team Challenge score/timer badge, keyed into setOnce('st') above.
           const tc = snap.tc;
@@ -1604,6 +1611,11 @@ function renderMapPanel() {
     ? `Team Challenge: Red ${snap.tc.red}/${snap.tc.need} vs Blue ${snap.tc.blue}/${snap.tc.need} - ${Math.max(0, Math.ceil(snap.tc.lim - snap.tc.t))}s`
     : 'Social: V trade, U friendly duel with nearest trainer, Y team challenge (team mode)';
   panel.append(el('div', 'dim', socialLine));
+  // BR-HOSTED: Shared Survey status or hosting hints.
+  const hostedLine = snap?.sv
+    ? `Shared Survey: ${snap.sv.have}/${snap.sv.need} found - ${Math.max(0, Math.ceil(snap.sv.lim - snap.sv.t))}s left`
+    : 'Host: H tournament, N survey rally at a hidden site';
+  panel.append(el('div', 'dim', hostedLine));
   // BR-BASES: camp status line and one-place decoration shelf inside the world map panel.
   if (me) {
     const camp = el('div', 'dim');
@@ -1938,6 +1950,8 @@ addEventListener('keydown', e => {
   else if (e.code === 'KeyV' && !e.repeat) socialWith('trade', SOCIAL.tradeRange);
   else if (e.code === 'KeyU' && !e.repeat) socialWith('duel', SOCIAL.duelRange);
   else if (e.code === 'KeyY' && !e.repeat) src.social('team');
+  else if (e.code === 'KeyH' && !e.repeat) src.hosted('tournament');
+  else if (e.code === 'KeyN' && !e.repeat) src.hosted('survey');
   else if (e.code === 'KeyB' && !e.repeat) baseAuto();
   else if (e.code === 'KeyJ') {
     if ($('#journey').hidden) openJourney();

@@ -99,6 +99,7 @@ export function WorldSnapshot(Base) {
         ev: this.ev ? { k: this.ev.k, r: this.ev.r, ph: this.ev.ph, t: Math.ceil(Math.max(0, this.ev.t)) } : null,
         ...(this.exp ? { ex: this.expeditionSnapshot() } : {}),
         ...(this.tc ? { tc: this.tcSnapshot() } : {}),
+        ...(this.survey ? { sv: this.surveySnapshot() } : {}),
       };
     }
     mine(p) {

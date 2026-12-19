@@ -77,6 +77,10 @@ export function WorldCore(Base = class {}) {
       // BR-SOCIAL: active Team Challenge and its cooldown timer.
       this.tc = null;
       this.tcCd = 0;
+      // BR-HOSTED: active shared survey rally, hosting cooldown and sequence counter.
+      this.survey = null;
+      this.hostCd = 0;
+      this.hostSeq = 0;
       this.map = this.world;
       this.towns = this.world.towns;
       this.players = new Map();
@@ -290,9 +294,13 @@ export function WorldCore(Base = class {}) {
     tick(dt) {
       this.time += dt;
       for (const p of this.players.values()) {
+        const d0 = Array.isArray(p.disc) ? p.disc.length : 0;
+        const r0 = Array.isArray(p.relics) ? p.relics.length : 0;
         this.step(p, dt);
         this.stepSites(p);
         this.stepRelics(p);
+        // BR-HOSTED: new site/relic discoveries by survey members advance the shared survey rally.
+        if (this.survey && ((Array.isArray(p.disc) && p.disc.length > d0) || (Array.isArray(p.relics) && p.relics.length > r0))) this.noteSurveyDiscovery(p);
       }
       this.stepProj(dt);
       this.stepAreas(dt);
@@ -302,6 +310,7 @@ export function WorldCore(Base = class {}) {
       if (this.trainersOn) this.upkeepWanderers();
       if (this.exp) this.stepExpedition(dt);
       this.stepTeamChallenge(dt);
+      this.stepHosted(dt);
       const want = Math.min(ORBS, 1000 * Math.max(1, this.anchors().length));
       for (let i = 0; i < 40 && this.ambient < want; i++) this.spawnOrb();
       this.recycle();
