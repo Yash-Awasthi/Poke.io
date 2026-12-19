@@ -90,7 +90,7 @@ export function WorldActivities(Base) {
       p.pts = (p.pts || 0) + RACE.rewardPts;
       const x = round(p.x),
         y = round(p.y);
-      this.fx.push({ k: 'txt', id: p.id, x, y, s: RACE_FEED.done(r.tn) });
+      this.fx.push({ k: 'txt', id: p.id, x, y, s: RACE_FEED.done(r.tn), race: 1 });
       this.fx.push({ k: 'feed', s: RACE_FEED.done(r.tn), x, y });
       return true;
     }
