@@ -1068,7 +1068,10 @@ function tryClubs(me) {
       feed(line, true);
     }
   }
-  if (claimedAny) profile.save();
+  if (claimedAny) {
+    profile.dirty = true;
+    profile.save();
+  }
   return clubProgress(profile.p.clubs, profile.p);
 }
 // Partner-assist HUD state from me.sup (per bench-partner cooldown in seconds, 0 = ready) and me.party.

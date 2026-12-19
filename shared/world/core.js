@@ -40,9 +40,9 @@ export function WorldCore(Base = class {}) {
   return class extends Base {
     /**
      * @param {any} data the fetched game data (`data/game.json` or a fixture)
-     * @param {{seed?: number, wilds?: number, mode?: string, quiet?: boolean, teams?: boolean, tier?: string, events?: boolean, trainers?: boolean, story?: boolean}} [opts]
+     * @param {{seed?: number, wilds?: number, mode?: string, quiet?: boolean, teams?: boolean, tier?: string, events?: boolean, trainers?: boolean, story?: boolean, mapFeatures?: boolean}} [opts]
      */
-    constructor(data, { seed = randomSeed(), wilds = WILDS, mode = 'ffa', quiet = false, teams = false, tier = 'normal', events = true, trainers = false, story = true } = {}) {
+    constructor(data, { seed = randomSeed(), wilds = WILDS, mode = 'ffa', quiet = false, teams = false, tier = 'normal', events = true, trainers = false, story = true, mapFeatures = true } = {}) {
       super();
       this.d = prep(data);
       this.seed = seed;
@@ -56,7 +56,7 @@ export function WorldCore(Base = class {}) {
       // Bot difficulty for every bot this world adds; per-player opts.tier still wins. See BOT_TIERS.
       this.botTier = BOT_TIERS[tier] ? tier : 'normal';
       // Lazily generated chunk world; everything that lives in it spawns around players.
-      this.world = genMap(seed);
+      this.world = genMap(seed, { features: mapFeatures !== false });
       // Hidden sites (caves, ruins, underwater areas, secret islands) are built from the same seed as the map.
       try {
         this.sites = buildSites(seed, this.world);

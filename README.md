@@ -182,6 +182,8 @@ On phones, drag anywhere to move and tap the move buttons. Aiming is automatic.
 - See [`docs/HOSTED.md`](docs/HOSTED.md) for the hosted tournament and survey rules.
 - **Clubs:** join one of four clubs in the Journey panel (Trailblazers, Collectors' Circle, Iron League or Horizon Club); each has three collective goals drawn from your profile totals, and finishing a goal pays one Rare Candy once while alive. Switch clubs freely and keep every claimed goal.
 - See [`docs/CLUBS.md`](docs/CLUBS.md) for the club goals and rules.
+- **Chunk map generation:** the world map is generated lazily in 64×64 chunks from pure seed hashes; each chunk derives an optional landmark feature (grove, pond, meadow or rocks) applied only over wild soft terrain, and the chunk cache is capped at 512 chunks so memory stays bounded and any area is deterministic and rule-driven.
+- See [`docs/MAPGEN.md`](docs/MAPGEN.md) for the chunk generator details.
 - **Cries:** real Pokémon cries (`npm run fetch` downloads them) on spawn, swap, evolution and catch.
 - **Quests:** 3 rotating objectives that pay out Rare Candy, held items or bonus EXP.
 - **Area signs:** FireRed-style popups for each region, town and biome.

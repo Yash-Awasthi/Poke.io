@@ -2,6 +2,7 @@
 // Terrain is a pure function of (seed, x, y); towns, roads and buildings are precomputed overlays stamped into chunks.
 import { B, BIOMES } from './biomes.js';
 import { REGIONS } from './regions.js';
+import { chunkFeature as featureFor, inFeature, hash01 } from './chunkgen.js';
 export { B, BIOMES, REGIONS };
 
 export const TILE = 32,
@@ -39,6 +40,24 @@ export const T = {
   PALM: 24,
 };
 export const SOLID = new Set([T.TREE, T.ROCK, T.SNOWTREE, T.CACTUS, T.BUILD, T.HOUSE, T.GRAVE, T.DEADTREE, T.PALM]);
+// BR-MAP: soft terrain tiles a chunk landmark feature may replace; roads, buildings, water, lava and solid tiles are never touched.
+const FEATURE_SOFT = new Set([T.GRASS, T.TALL, T.FLOWER, T.SAND, T.SNOW, T.HILL, T.ASH, T.MUD, T.DEADGRASS]);
+const MAX_CHUNKS = 512;
+function landmarkTile(feat, t, tx, ty, seed) {
+  if (!FEATURE_SOFT.has(t)) return t;
+  switch (feat.kind) {
+    case 'pond':
+      return T.WATER;
+    case 'grove':
+      return t === T.SNOW ? T.SNOWTREE : t === T.DEADGRASS ? T.DEADTREE : t === T.SAND ? T.PALM : T.TREE;
+    case 'meadow':
+      return t !== T.GRASS ? t : hash01(seed, 'meadow', tx, ty) < 0.45 ? T.FLOWER : T.TALL;
+    case 'rocks':
+      return T.ROCK;
+    default:
+      return t;
+  }
+}
 export const TREES = new Set([T.TREE, T.SNOWTREE, T.DEADTREE, T.PALM]);
 const { ROUTE: R, FOREST: F, VOLCANO: V, SNOW: S, SWAMP: W, CAVE: C, DESERT: D, SEA: O, HILLS: H, CITY: Y, HAUNTED: G, BEACH: E } = B;
 
@@ -143,14 +162,16 @@ function cityTile(x, y, roll) {
   return roll < 0.1 ? T.TREE : T.GRASS;
 }
 
-export function genMap(seed = 7) {
-  return new WorldMap(seed);
+export function genMap(seed = 7, opts = {}) {
+  return new WorldMap(seed, opts);
 }
 
 export class WorldMap {
-  constructor(seed) {
+  constructor(seed, { features = true } = {}) {
     const r = rng(seed);
     this.seed = seed;
+    // BR-MAP: decorative chunk landmark features default on; deterministic harnesses/tools opt out to keep fixed baselines.
+    this.features = features !== false;
     // Shuffle which region sits in which grid cell, so every world is laid out differently.
     this.order = REGIONS.map((_, i) => i);
     for (let i = this.order.length - 1; i > 0; i--) {
@@ -178,6 +199,7 @@ export class WorldMap {
     this.bridgeV = Array.from({ length: GRID }, () => Array.from({ length: GRID }, () => ((0.25 + r() * 0.5) * RS) | 0));
     this.bridgeH = Array.from({ length: GRID }, () => Array.from({ length: GRID }, () => ((0.25 + r() * 0.5) * RS) | 0));
     this.chunks = new Map();
+    this.maxChunks = MAX_CHUNKS;
     this.overlay = new Map();
     this.towns = [];
     this.layTowns(r);
@@ -289,20 +311,36 @@ export class WorldMap {
     });
   }
 
+  /** The hashed landmark feature for a chunk, or null (pure function of seed and chunk coordinates). */
+  chunkFeature(cx, cy) {
+    return this.features ? featureFor(this.seed, cx, cy) : null;
+  }
+
   chunk(cx, cy) {
     const k = cx * 4096 + cy;
     let c = this.chunks.get(k);
     if (c) return c;
     c = new Uint8Array(CH * CH * 2);
-    const ov = this.overlay.get(k);
-    for (let ly = 0; ly < CH; ly++)
+    const ov = this.overlay.get(k),
+      feat = this.features ? featureFor(this.seed, cx, cy) : null;
+    for (let ly = 0; ly < CH; ly++) {
+      const ty = cy * CH + ly;
       for (let lx = 0; lx < CH; lx++) {
         const i = ly * CH + lx,
-          [t, b] = this.base(cx * CH + lx, cy * CH + ly);
-        c[i] = ov?.get(i) ?? t;
+          tx = cx * CH + lx,
+          [bt, b] = this.base(tx, ty);
+        let t = ov?.get(i) ?? bt;
+        if (feat && !ov?.has(i) && inFeature(feat, lx, ly)) t = landmarkTile(feat, t, tx, ty, this.seed);
+        c[i] = t;
         c[CH * CH + i] = b;
       }
+    }
     this.chunks.set(k, c);
+    // Bounded chunk cache: evict the oldest generated chunk once the LRU cap is exceeded.
+    if (this.chunks.size > this.maxChunks) {
+      const oldest = this.chunks.keys().next().value;
+      if (oldest !== undefined) this.chunks.delete(oldest);
+    }
     return c;
   }
 
