@@ -17,6 +17,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { KIND, World, typeMul } from '../shared/sim.js';
+import { MELEE } from '../shared/rules.js';
 
 const TICK = 1 / 30;
 // Below the 75 s legendary spawn, so a roaming boss cannot decide a match.
@@ -97,7 +98,7 @@ const dist = (a, b) => Math.hypot(b.x - a.x, b.y - a.y);
 /** Range at which a move can connect, mirroring the bot's fight() check. */
 function kindRange(p, f, m) {
   const k = m.k;
-  if (k === 'melee') return p.r + 85 + f.r;
+  if (k === 'melee') return p.r + 85 + MELEE.lunge + f.r;
   if (k === 'aoe' || k === 'quake') return 130 + p.r * 1.5 + f.r;
   return KIND[k]?.range ?? 0;
 }

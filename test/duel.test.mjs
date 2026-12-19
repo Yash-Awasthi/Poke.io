@@ -418,7 +418,8 @@ test('moves aimed at a bystander during a duel leave the bystander untouched', (
   c.q.stun = 1e9;
   c.q.moves = [];
   const bc = wc.addPlayer('b', 'rattata', { bot: true, lvl: 20, at: [c.p.x, c.p.y + 100] });
-  Object.assign(bc, { prot: 0, roll: 0, shield: 0, stun: 0, think: 1e9 });
+  // Untrained bystander: the smart-bot dodge reaction does not apply, so the control shot must land.
+  Object.assign(bc, { prot: 0, roll: 0, shield: 0, stun: 0, think: 1e9, tier: null });
   c.p.moves = ['earth-power'];
   c.p.cd = [0, 0, 0, 0];
   const bcHp = bc.hp;

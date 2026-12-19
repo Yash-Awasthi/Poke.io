@@ -103,6 +103,8 @@ On phones, drag anywhere to move and tap the move buttons. Aiming is automatic.
 - **Cooldowns** scale with power and PP: Tackle is about 1 s, Hyper Beam about 3.5 s.
 - **Spawns**: bots and wild Pokémon start from stage-1 species. They match a human's level (±3) and evolution stage, and 1 in 25 is one stage up or down, never more.
 - **Fairness**: a single hit deals at most 35% of max HP. You get 3 s of spawn protection, and bots ignore much weaker trainers unless provoked.
+- **Melee lunge**: melee moves dart up to 96 px forward along the aim line before the strike lands, stopping before walls, water for non-swimmers and lava; bots and leaders use the same reach.
+- **Smart opponents**: trained bots and gym leaders lead moving targets and pick shield, heal and status moves by the situation; trained bots also roll out of predicted incoming shots, while wild Pokémon keep simpler aim and move choice.
 - **Healing over time**: the 16 healing moves (Recover, Life Dew, Heal Pulse and others) no longer heal instantly; each cast queues a heal-over-time that ticks every 0.5 s for 4 s and heals the bench too.
 - **Own-party AOE**: damaging burst and quake moves also hit your own benched partners for typed collateral at 15% scale; a partner reduced to 0 HP faints until it recovers.
 - See [`docs/SUSTAIN.md`](docs/SUSTAIN.md) for the healing-over-time and own-party AOE rules.
@@ -129,6 +131,7 @@ On phones, drag anywhere to move and tap the move buttons. Aiming is automatic.
 - **Foraging:** running through grass, surfing, or bumping into trees can drop berries and Rare Candy, or ambush you with a low-level wild Pokémon.
 - **Catching:**
   - Hold `C` and attack a nearby wild Pokémon to start a 1v1 duel; `C` alone does nothing. No other Pokémon can interrupt it. Defeat the target in the duel to catch it.
+  - Winning a catch duel also grants 35% of the wild Pokémon's EXP with a `Catch EXP!` pop-up. It pays no knockout or streak credit; knockouts still pay orbs and streak credit.
   - Caught Pokémon join your party if there is room, otherwise they go to the PC (30 slots). Benched party members trail behind you and occasionally add an assist attack of their own type when they can supplement your active Pokémon.
   - See [`docs/PARTNER_ASSIST.md`](docs/PARTNER_ASSIST.md) for the partner assist rules.
   - Swapping is instant, and a healthy teammate steps in when your active Pokémon faints; without one, your trainer dies.

@@ -1,5 +1,5 @@
 // WorldAi: ai methods, mixed into World by sim.js.
-import { BOT_TIERS } from '../rules.js';
+import { BOT_FEEL, BOT_TIERS, MELEE } from '../rules.js';
 import { TRAITS } from '../personality.js';
 import { BIOMES, BOSS_EVERY, HELD_NAMES, KIND, NEAR, REGIONS, T, TILE, clamp, typeMul } from './util.js';
 
@@ -153,6 +153,9 @@ export function WorldAi(Base) {
       }
     }
     think(p, dt) {
+      // BR-FUN-R3: trained bots (not NPC leaders or wilds) watch incoming shots every tick and roll sideways.
+      if (!p.npc && p.tier != null) this.reactShot(p);
+      else p.wantDodge = false;
       if ((p.think -= dt) > 0) return;
       const tier = BOT_TIERS[p.tier] || BOT_TIERS.normal;
       p.think = tier.react[0] + this.rand() * tier.react[1];
@@ -278,9 +281,59 @@ export function WorldAi(Base) {
         }
       }
     }
+    // BR-FUN-R3: predicted-shot dodge for trained bots. Pure geometry, zero RNG; sets wantDodge + dodgeDir for
+    // movement, which rolls on the next step if the dodge cooldown is ready.
+    reactShot(p) {
+      p.wantDodge = false;
+      if (p.dead || p.dodgeCd > 0 || p.stun > 0 || p.status === 'sleep' || p.status === 'freeze') return;
+      const r = Number.isFinite(p.r) ? p.r : 14;
+      for (const b of this.proj) {
+        if (!b || b.o === p.id) continue;
+        const v2 = b.vx * b.vx + b.vy * b.vy;
+        if (!(v2 > 0)) continue;
+        const dx = p.x - b.x,
+          dy = p.y - b.y;
+        const t = (dx * b.vx + dy * b.vy) / v2;
+        if (t < 0 || t > BOT_FEEL.look) continue;
+        const cx = b.x + b.vx * t,
+          cy = b.y + b.vy * t;
+        if (Math.hypot(p.x - cx, p.y - cy) > r + (b.r || 7) + BOT_FEEL.pad) continue;
+        const spd = Math.sqrt(v2);
+        const ux = b.vx / spd,
+          uy = b.vy / spd;
+        const side = (p.x - b.x) * -uy + (p.y - b.y) * ux >= 0 ? 1 : -1;
+        p.wantDodge = true;
+        p.dodgeDir = { ix: -uy * side, iy: ux * side };
+        return;
+      }
+    }
+    // BR-FUN-R3: deterministic value of a status/heal/guard move for trained bots and leaders (no RNG).
+    statusScore(p, f, m, d) {
+      const k = m.k;
+      if (k === 'heal' || (m.hl > 0 && m.c === 'status')) {
+        const r = p.mh > 0 ? p.hp / p.mh : 1;
+        return r < BOT_FEEL.healBelow && !(p.hots && p.hots.length) ? 85 : 0;
+      }
+      if (k === 'shield') {
+        if (d > 200 || p.shield > 0) return 0;
+        const last = Number.isFinite(p.botShieldT) ? p.botShieldT : -Infinity;
+        return this.time - last >= BOT_FEEL.shieldGap ? 80 : 0;
+      }
+      if (k === 'weather') return p.wx ? 0 : 55;
+      if (k === 'self') return 55;
+      if (m.ail && m.ail !== 'none') return !f.status && d <= 380 ? 60 : 0;
+      if (k === 'zone') return d <= 360 ? 35 : 0;
+      return 0;
+    }
     fight(p, f, d) {
       const tier = BOT_TIERS[p.tier] || BOT_TIERS.normal;
+      const smart = p.tier != null || !!p.npc;
       let aim = Math.atan2(f.y - p.y, f.x - p.x);
+      // BR-FUN-R3: trained bots and leaders lead moving targets; wilds keep the old aim and draw order.
+      if (smart && (f.vx || f.vy)) {
+        const lt = Math.min(BOT_FEEL.lead, d / 520);
+        aim = Math.atan2(f.y + (f.vy || 0) * lt - p.y, f.x + (f.vx || 0) * lt - p.x);
+      }
       // Aim error is the only aiming change: normal has none, so it does not consume a random draw.
       if (tier.aim) aim += (this.rand() - 0.5) * 2 * tier.aim;
       p.aim = aim;
@@ -290,15 +343,21 @@ export function WorldAi(Base) {
       p.moves.forEach((mv, i) => {
         const m = this.d.moves[mv],
           k = m.k,
-          range = k === 'melee' ? p.r + 85 + f.r : k === 'aoe' || k === 'quake' ? 130 + p.r * 1.5 + f.r : KIND[k].range;
+          range = k === 'melee' ? p.r + 85 + f.r + MELEE.lunge : k === 'aoe' || k === 'quake' ? 130 + p.r * 1.5 + f.r : KIND[k].range;
         if (p.cd[i] > 0 || d > range) return;
-        if (k === 'shield' && (d > 200 || this.rand() < 0.7)) return;
-        const s = m.c === 'status' ? this.rand() * 30 : (m.p || 50) * typeMul(this.d.types, m.t, f.types) * (p.types.includes(m.t) ? 1.5 : 1);
+        if (k === 'shield') {
+          if (smart) {
+            const last = Number.isFinite(p.botShieldT) ? p.botShieldT : -Infinity;
+            if (d > 200 || p.shield > 0 || this.time - last < BOT_FEEL.shieldGap) return;
+          } else if (d > 200 || this.rand() < 0.7) return;
+        }
+        const s = m.c === 'status' ? (smart ? this.statusScore(p, f, m, d) : this.rand() * 30) : (m.p || 50) * typeMul(this.d.types, m.t, f.types) * (p.types.includes(m.t) ? 1.5 : 1);
         if (s > score) {
           score = s;
           best = i;
         }
       });
+      if (best >= 0 && smart && this.d.moves[p.moves[best]].k === 'shield') p.botShieldT = this.time;
       p.use = best;
       const melee = p.moves.some(mv => this.d.moves[mv].p && this.d.moves[mv].k === 'melee');
       if (melee || d > 320) this.steer(p, f.x - p.x, f.y - p.y);

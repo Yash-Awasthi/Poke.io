@@ -98,6 +98,7 @@ test('bond gains: level-up +2, KO +3 for non-wild killer, catch +5, capped at 25
   const a = w2.addPlayer('a', 'charmander', { lvl: 20, at: [3000, 3000] });
   const target = w2.addPlayer('', 'squirtle', { wild: true, lvl: 20, at: [a.x + 70, a.y] });
   target.bd = 90;
+  target.exp = 0; // isolate the catch bond gain from any Catch EXP level-up
   target.prot = 0;
   const bd0 = a.bd;
   const hpBefore = a.pc.length + a.party.length;
