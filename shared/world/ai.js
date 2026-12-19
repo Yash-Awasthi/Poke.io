@@ -2,7 +2,7 @@
 import { BOT_FEEL, BOT_TIERS, MELEE, sameTeam } from '../rules.js';
 import { TRAITS } from '../personality.js';
 import { BIOMES, BOSS_EVERY, HELD_NAMES, KIND, NEAR, REGIONS, T, TILE, clamp, typeMul } from './util.js';
-import { climateById } from '../climates.js';
+import { climateById, climateLevelShift, climateAggroBonus, climateTreat } from '../climates.js';
 import { EGG } from '../eggs.js';
 
 const BOT_FOE_RANGE = 480;
@@ -90,12 +90,14 @@ export function WorldAi(Base) {
       return forms.some(f => !!this.d.pokemon[`${sp.base}-${f}`]);
     }
     spawnTiered(p, lvlShift = 0) {
-      const { lvl, stage } = this.tier(),
-        L = clamp(lvl + lvlShift, 3, 100);
+      const { lvl, stage } = this.tier();
       const [x, y] = this.spotNearAnchor(p.wild ? null : p, p.wild ? 900 : 1600, p.wild ? NEAR : 4200),
         here = this.regionOf(x, y),
+        cid = this.climateAt(x, y),
         types = BIOMES[this.biomeAt(x, y)]?.types || [],
-        ctypes = climateById(this.climateAt(x, y))?.types || [];
+        ctypes = climateById(cid)?.types || [],
+        // BR-CLIMATE-S2: wilds in harsh climates spawn one level higher; bots and trainers are unchanged.
+        L = clamp(lvl + lvlShift + (p.wild ? climateLevelShift(cid) : 0), 3, 100);
       // BR-CLIMATE spawn ladder for wilds: region gen + biome + climate -> biome -> climate -> region gen -> any.
       const biomeOk = b => !types.length || this.typed(b, types, here),
         climateOk = b => !ctypes.length || this.typed(b, ctypes, here),
@@ -124,7 +126,8 @@ export function WorldAi(Base) {
       if (p.duel) return;
       if ([...this.players.values()].filter(q => q.wild).length > this.wildTarget + 20) return;
       const region = this.regionOf(p.x, p.y),
-        L = clamp(p.lvl - 2 - ((this.rand() * 4) | 0), 2, 100);
+        cid = this.climateAt(x, y),
+        L = clamp(p.lvl - 2 - ((this.rand() * 4) | 0) + climateLevelShift(cid), 2, 100);
       const { base, sp } = this.lineAt(
         0,
         b => this.inGen(b, region) && this.typed(b, types, region),
@@ -132,13 +135,14 @@ export function WorldAi(Base) {
       );
       const w = this.place(this.addPlayer('', base, { wild: true }), base, sp, L, x, y);
       w.aggro = p.id;
-      w.aggroT = 6;
+      w.aggroT = 6 + climateAggroBonus(cid);
       this.fx.push({ k: 'txt', id: w.id, s: `A wild ${this.spName(w)} ${how}!` });
       return w;
     }
     dropTreat(p, x, y) {
+      // BR-CLIMATE-S2: the treat table follows the local climate (same single roll, no extra RNG).
       const r = this.rand(),
-        k = r < 0.5 ? 'oran-berry' : r < 0.75 ? 'sitrus-berry' : r < 0.87 ? 'lum-berry' : 'rare-candy';
+        k = climateTreat(this.climateAt(p.x, p.y), r);
       this.spawnOrb(k, x, y);
       this.fx.push({ k: 'txt', id: p.id, s: 'Something dropped!' });
     }

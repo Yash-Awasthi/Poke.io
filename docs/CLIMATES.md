@@ -68,3 +68,14 @@ Wild spawns try, in order:
 ## Follow-ups (`BR-CLIMATE-S2`)
 
 Climate-specific ambient effects and audio, seasonal drift of the climate fields, climate-aware orb/treat rewards and trainer pools, a climate codex page, and minimap tinting or map overlays for climate.
+
+## Seasons and climate depth (BR-CLIMATE-S2)
+
+World time drives a deterministic 360 s year (`SEASON.period`): Winter at phase 0 shifts temperature by -4 C and humidity by +0.05, Summer at phase 0.5 shifts temperature by +4 C and humidity by -0.05, and Spring/Autumn are neutral. `World.climateAt` passes `seasonPhase(this.time)` into the pure `climateAt`, so the local climate (and `mine.climate`) drifts seasonally with zero RNG draws; default `climateAt` calls without a season keep the original climate.
+
+- **Treats:** `CLIMATE_TREATS` gives per-climate berry/rare-candy roll cutoffs (`climateTreat(id, roll)`); harsh climates favour rarer treats (volcanic 0.38/0.62/0.76 vs temperate 0.5/0.75/0.87) and `dropTreat` still draws exactly one value.
+- **Wild level/aggro:** harsh climates (alpine, highland, arid, volcanic, mist) give wilds +1 level; arid/volcanic ambushers get +2 s aggro (others in that group +1 s), while bots/trainers keep their normal levels.
+- **Climate codex:** `CLIMATE_AMBIENT` and `CLIMATE_CODEX` feed the Journey Climate codex section (types, sky, ambient note, current marker, wild level shift) and the world map panel season line.
+- **Combined climate + terrain combat:** `terrainCombat` reactions (water conduction, grass/volcano fire patches, snow/ice patches) stack multiplicatively with the biome native boost (1.3), sky boost and `CLIMATE_BOOST` (1.12).
+
+Deferred follow-ups (`BR-CLIMATE-S3`): minimap climate tint/overlay, ambient particle/audio hooks, climate questline/story steps and climate-aware trainer type pools.

@@ -32,7 +32,7 @@ import { CLUBS, CLUB_FEED, clubClaim, clubDefaults, clubJoin, clubLeave, clubPro
 import { CANDY, CANDY_FEED } from '/shared/candy.js';
 import { RESEARCH, RESEARCH_FEED, RESEARCH_RULE } from '/shared/research.js';
 import { Research } from './research.js';
-import { climateById } from '/shared/climates.js';
+import { climateById, CLIMATES, CLIMATE_AMBIENT, seasonPhase, seasonName, climateLevelShift } from '/shared/climates.js';
 import { EGG, eggProgress } from '/shared/eggs.js';
 
 const $ = s => document.querySelector(s);
@@ -1718,6 +1718,19 @@ function openJourney() {
   clubRow.append(clubBar);
   if (club) for (const g of club.goals) clubRow.append(el('div', 'dim', `${g.done ? '[x]' : '[ ]'} ${g.label} ${g.have}/${g.need}${g.claimed ? ' (reward claimed)' : ''}`));
   box.append(clubRow);
+  // BR-CLIMATE-S2: climate codex listing every climate, native types, sky, ambient note and wild effect.
+  const codex = el('div', 'jRow');
+  codex.append(el('b', '', 'Climate codex'));
+  for (const c of CLIMATES) {
+    codex.append(
+      el(
+        'div',
+        'dim',
+        `${c.n} - ${c.types.join('/')} types, sky ${c.sky}${c.id === me?.climate ? ' (here)' : ''} - ${CLIMATE_AMBIENT[c.id] || ''}${climateLevelShift(c.id) ? ` - wilds +${climateLevelShift(c.id)} Lv` : ''}`,
+      ),
+    );
+  }
+  box.append(codex);
   let total = 0,
     got = 0;
   REGIONS.forEach((r, i) => {
@@ -1792,7 +1805,16 @@ function renderMapPanel() {
   panel.append(el('div', 'mapHead', `${flyCost} · click a visited town`));
   if (me?.climate) {
     const c = climateById(me.climate);
-    if (c) panel.append(el('div', 'dim', `Climate: ${c.n} - ${Math.round(c.temp)} C, ${Math.round(c.hum * 100)}% humidity, ${Math.round(c.alt)} m - favors ${c.types.join('/')} types`));
+    if (c)
+      panel.append(
+        el(
+          'div',
+          'dim',
+          `Climate: ${c.n} - ${Math.round(c.temp)} C, ${Math.round(c.hum * 100)}% humidity, ${Math.round(c.alt)} m - favors ${c.types.join('/')} types - ${CLIMATE_AMBIENT[c.id] || ''}`,
+        ),
+      );
+    const t = snap?.t ?? 0;
+    panel.append(el('div', 'dim', `Season: ${seasonName(t)} (${Math.round(seasonPhase(t) * 100)}% of year) - ${snap?.sky?.[me.region] || 'clear'} sky`));
   }
   if (me) {
     const inc = me.incubator;
