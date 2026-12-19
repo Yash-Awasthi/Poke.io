@@ -103,7 +103,7 @@ function valueNoise(seed, x, y, salt) {
 }
 
 /** Continuous climate fields for a tile (pure, no RNG). @param {number} seed @param {number} tx @param {number} ty @param {unknown} biome */
-export function climateFieldsAt(seed, tx, ty, biome) {
+export function climateFieldsAt(seed, tx, ty, biome, season = null) {
   const base = climateForBiome(biome);
   const s = Number.isFinite(seed) ? seed | 0 : 0;
   const t = Number.isFinite(tx) ? tx : 0,
@@ -112,8 +112,9 @@ export function climateFieldsAt(seed, tx, ty, biome) {
   const dh = valueNoise(s, t / 55, u / 55, 211) - 0.5;
   const da = valueNoise(s, t / 130, u / 130, 307) - 0.5;
   const alt = clampN(base.alt + da * 900, 0, 3200);
-  const temp = base.temp + dt * 10 - (alt - base.alt) * 0.004;
-  const hum = clamp01(base.hum + dh * 0.3);
+  const off = season == null ? { temp: 0, hum: 0 } : seasonOffsets(season);
+  const temp = base.temp + dt * 10 - (alt - base.alt) * 0.004 + off.temp;
+  const hum = clamp01(base.hum + dh * 0.3 + off.hum);
   return { temp, hum, alt };
 }
 
@@ -123,9 +124,9 @@ export function climateFieldsAt(seed, tx, ty, biome) {
  * @param {number} seed @param {number} tx @param {number} ty @param {unknown} biome
  * @returns {Climate}
  */
-export function climateAt(seed, tx, ty, biome) {
+export function climateAt(seed, tx, ty, biome, season = null) {
   const base = climateForBiome(biome);
-  const { temp, hum, alt } = climateFieldsAt(seed, tx, ty, biome);
+  const { temp, hum, alt } = climateFieldsAt(seed, tx, ty, biome, season);
   let best = base,
     bestD = Infinity;
   for (const c of CLIMATES) {
@@ -169,3 +170,101 @@ export function regionSkyPool(mix, skies) {
 
 // Exported biome ids for callers that build their own tables (avoids importing biomes.js twice).
 export const CLIMATE_BIOME_COUNT = B.BEACH + 1;
+
+// ---- BR-CLIMATE-S2: seasons, ambient/codex data, climate treats and wild level/aggro tables ----
+export const SEASON = Object.freeze({
+  period: 360, // world seconds per full year (matches DAY in world/util.js)
+  tempShift: 4, // +/- C at the winter/summer peaks
+  humShift: 0.05, // +/- humidity at the winter/summer peaks
+  names: Object.freeze(['Winter', 'Spring', 'Summer', 'Autumn']),
+});
+
+/** Normalized year phase in [0, 1) for a world time; non-finite time/period reads as 0. Pure. */
+export function seasonPhase(time, period = SEASON.period) {
+  if (!Number.isFinite(time) || !Number.isFinite(period) || period <= 0) return 0;
+  return (((time / period) % 1) + 1) % 1;
+}
+
+/** Season name for a world time or phase: Winter 0-.25, Spring .25-.5, Summer .5-.75, Autumn .75-1. */
+export function seasonName(timeOrPhase, period = SEASON.period, isPhase = false) {
+  const p = isPhase ? (Number.isFinite(timeOrPhase) ? ((timeOrPhase % 1) + 1) % 1 : 0) : seasonPhase(timeOrPhase, period);
+  return SEASON.names[Math.floor(p * 4) % 4];
+}
+
+/** Seasonal field offsets: phase 0 is Winter (cold/wet), 0.5 is Summer (hot/dry), 0.25/0.75 are mild transitions. */
+export function seasonOffsets(phase) {
+  const s = Number.isFinite(phase) ? ((phase % 1) + 1) % 1 : 0;
+  const c = Math.cos(s * Math.PI * 2);
+  return { season: s, temp: -c * SEASON.tempShift, hum: c * SEASON.humShift };
+}
+
+/** Short ambient/codex description for each climate. */
+export const CLIMATE_AMBIENT = Object.freeze({
+  alpine: 'thin cold air, drifting snow and steady footing',
+  highland: 'brisk ridge wind and scattered updrafts',
+  temperate: 'mild breeze, clear walking weather',
+  woodland: 'dappled shade and damp leaf-fall',
+  wetland: 'warm mist, croaking water and slow mud',
+  tropical: 'heavy warm rain and bright storms',
+  arid: 'dry heat shimmer and blowing sand',
+  volcanic: 'hot ash wind and drifting embers',
+  cavern: 'cool still air and echoing drips',
+  mist: 'dense fog and faint whispers',
+});
+
+// Climate-favoured treat cutoffs (cumulative roll cutoffs for oran/sitrus/lum; above lum is rare-candy).
+export const CLIMATE_TREATS = Object.freeze(
+  Object.fromEntries(
+    [
+      ['alpine', 0.52, 0.78, 0.93],
+      ['highland', 0.5, 0.76, 0.9],
+      ['temperate', 0.5, 0.75, 0.87],
+      ['woodland', 0.55, 0.8, 0.92],
+      ['wetland', 0.54, 0.8, 0.92],
+      ['tropical', 0.5, 0.78, 0.92],
+      ['arid', 0.42, 0.66, 0.8],
+      ['volcanic', 0.38, 0.62, 0.76],
+      ['cavern', 0.48, 0.72, 0.86],
+      ['mist', 0.46, 0.7, 0.84],
+    ].map(([id, a, b, c]) => [id, Object.freeze({ oran: a, sitrus: b, lum: c })]),
+  ),
+);
+
+/** Pure treat roll: pick a berry/rare-candy kind from the climate cutoffs and a roll in [0, 1). */
+export function climateTreat(climateId, r) {
+  const raw = climateId && Object.hasOwn(CLIMATE_TREATS, climateId) ? CLIMATE_TREATS[climateId] : CLIMATE_TREATS.temperate;
+  const t = /** @type {{oran:number, sitrus:number, lum:number}} */ (raw);
+  const x = Number.isFinite(r) ? Math.max(0, Math.min(0.999999, r)) : 0.5;
+  return x < t.oran ? 'oran-berry' : x < t.sitrus ? 'sitrus-berry' : x < t.lum ? 'lum-berry' : 'rare-candy';
+}
+
+// Wild level shift by climate (+1 only for harsh climates; others 0) and ambush aggression bonus seconds.
+export const CLIMATE_LEVEL = Object.freeze({ alpine: 1, highland: 1, arid: 1, volcanic: 1, mist: 1 });
+export const CLIMATE_AGGRO = Object.freeze({ alpine: 1, highland: 1, arid: 2, volcanic: 2, mist: 1 });
+
+/** Wild level shift for a climate id (0 for unknown/mild climates). */
+export function climateLevelShift(climateId) {
+  return climateId && Object.hasOwn(CLIMATE_LEVEL, climateId) ? CLIMATE_LEVEL[climateId] : 0;
+}
+
+/** Extra ambush aggro seconds for a climate id (0 for unknown/mild climates). */
+export function climateAggroBonus(climateId) {
+  return climateId && Object.hasOwn(CLIMATE_AGGRO, climateId) ? CLIMATE_AGGRO[climateId] : 0;
+}
+
+/** Climate codex rows for UI/docs: id, name, types, sky, ambient, treat, level shift. */
+export const CLIMATE_CODEX = Object.freeze(
+  CLIMATES.map(c =>
+    Object.freeze({
+      id: c.id,
+      n: c.n,
+      types: c.types,
+      sky: c.sky,
+      ambient: CLIMATE_AMBIENT[c.id] || '',
+      boost: CLIMATE_BOOST[c.id],
+      levelShift: climateLevelShift(c.id),
+      aggro: climateAggroBonus(c.id),
+      treat: CLIMATE_TREATS[c.id],
+    }),
+  ),
+);

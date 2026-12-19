@@ -29,7 +29,7 @@ import {
 import { BOT_TIERS, pickTeam } from '../rules.js';
 import { DISCOVER_RADIUS, SITE_TYPES, buildSites, hash32 } from '../sites.js';
 import { buildRelics } from '../story.js';
-import { climateAt as climateForTile, regionSkyPool } from '../climates.js';
+import { climateAt as climateForTile, regionSkyPool, seasonPhase } from '../climates.js';
 
 /**
  * The base layer of the World chain: state, ticking and lookups. `Base` is left loose on purpose, so
@@ -140,7 +140,8 @@ export function WorldCore(Base = class {}) {
     climateAt(x, y) {
       const tx = clamp((x / TILE) | 0, 0, MAP - 1),
         ty = clamp((y / TILE) | 0, 0, MAP - 1);
-      return climateForTile(this.world.seed, tx, ty, this.world.biome(tx, ty)).id;
+      // BR-CLIMATE-S2: seasonal drift is a pure function of world time (no RNG), so climate stays deterministic.
+      return climateForTile(this.world.seed, tx, ty, this.world.biome(tx, ty), seasonPhase(this.time)).id;
     }
     regionOf(x, y) {
       return this.world.regionAt(clamp((x / TILE) | 0, 0, MAP - 1), clamp((y / TILE) | 0, 0, MAP - 1));
