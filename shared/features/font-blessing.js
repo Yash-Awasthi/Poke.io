@@ -49,7 +49,7 @@ function hash32(...parts) {
 /**
  * Real human trainer predicate: not a wild mon, NPC or bot, and has an id.
  *
- * @param {object|null|undefined} p Candidate player row.
+ * @param {*} p Candidate player row.
  * @returns {boolean} True when the row belongs to a human trainer.
  */
 function human(p) {
@@ -106,8 +106,8 @@ function attunedTypes(seed, mask) {
  * read pokemon[base].t. Mirrors seasonal-bounty.js speciesTypes without
  * throwing on missing data rows or malformed events.
  *
- * @param {object} world World object holding `d.species` and `d.pokemon`.
- * @param {object} ev KO or catch event carrying `sp`.
+ * @param {*} world World object holding `d.species` and `d.pokemon`.
+ * @param {*} ev KO or catch event carrying `sp`.
  * @returns {string[]} Species type array, or an empty array.
  */
 function speciesTypes(world, ev) {
@@ -125,7 +125,7 @@ const states = new WeakMap();
 /**
  * Fetch or lazily create the state for an object world.
  *
- * @param {object} world World object used as WeakMap key.
+ * @param {*} world World object used as WeakMap key.
  * @returns {{ rows: Map }|null} Per-world state, or null for invalid worlds.
  */
 function stateFor(world) {
@@ -141,8 +141,8 @@ function stateFor(world) {
 /**
  * Fetch or lazily create the per-player narration row.
  *
- * @param {object} world World object.
- * @param {object} p Human player row with an id.
+ * @param {*} world World object.
+ * @param {*} p Human player row with an id.
  * @returns {{ hits: number }} Row whose `hits` counts narration lines paid.
  */
 function rowOf(world, p) {
@@ -159,8 +159,8 @@ function rowOf(world, p) {
 /**
  * Append a personal text line directed at player `p` through `world.fx`.
  *
- * @param {object} world World object whose `fx` array receives the line.
- * @param {object} p Recipient player row.
+ * @param {*} world World object whose `fx` array receives the line.
+ * @param {*} p Recipient player row.
  * @param {string} s Short message text.
  * @returns {void}
  */
@@ -173,7 +173,7 @@ function pushTxt(world, p, s) {
  * Derive the credited player id from a wild KO or catch event, or 0 when the
  * event is not one that pays font resonance.
  *
- * @param {object} ev Event with `k` and credit fields.
+ * @param {*} ev Event with `k` and credit fields.
  * @returns {number} Credited player id, or 0.
  */
 function creditedPid(ev) {
@@ -185,7 +185,7 @@ function creditedPid(ev) {
 /**
  * Normalize the stored fonts mask to an unsigned 32-bit integer.
  *
- * @param {object} p Player row that may carry `fonts`.
+ * @param {*} p Player row that may carry `fonts`.
  * @returns {number} Unsigned mask, or 0 when missing/invalid.
  */
 function maskOf(p) {
@@ -195,7 +195,7 @@ function maskOf(p) {
 /**
  * Normalized non-negative integer resonance counter for a player.
  *
- * @param {object} p Player row that may carry `fontRes`.
+ * @param {*} p Player row that may carry `fontRes`.
  * @returns {number} Whole-number count, never negative.
  */
 function resCount(p) {
@@ -230,7 +230,7 @@ function firstMatch(types, active) {
  * Initialize per-world narration state. Safe on the smoke fake world; calling
  * twice keeps the existing state instead of resetting counters.
  *
- * @param {object} world World object.
+ * @param {*} world World object.
  * @returns {void}
  */
 function init(world) {
@@ -246,8 +246,8 @@ function init(world) {
  * Rare Candy instead. Other events, non-humans, dead players and players
  * with no attuned fonts are ignored silently.
  *
- * @param {object} world World object.
- * @param {object} ev Game event (`ko` with `w === 1` or `catch`).
+ * @param {*} world World object.
+ * @param {*} ev Game event (`ko` with `w === 1` or `catch`).
  * @returns {void}
  */
 function onEvent(world, ev) {
@@ -295,9 +295,9 @@ function onEvent(world, ev) {
  * Inspect request: report cumulative resonance count, last matched type and
  * the remaining hits until the next orb. Unknown ops are silent.
  *
- * @param {object} world World object.
- * @param {object} p Player row issuing the request.
- * @param {object} msg Client message expected to carry `op: 'inspect'`.
+ * @param {*} world World object.
+ * @param {*} p Player row issuing the request.
+ * @param {*} msg Client message expected to carry `op: 'inspect'`.
  * @returns {void}
  */
 function input(world, p, msg) {
@@ -315,7 +315,7 @@ function input(world, p, msg) {
  * Snapshot rows: `[id, count, nextIn, lastType]` for up to HUMANS_MAX living
  * humans sorted by id. Returns undefined when no living human is present.
  *
- * @param {object} world World object.
+ * @param {*} world World object.
  * @returns {{ r: Array<Array<number|string>> }|undefined} Snapshot fragment.
  */
 function snapshot(world) {

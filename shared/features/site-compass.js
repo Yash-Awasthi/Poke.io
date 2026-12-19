@@ -149,8 +149,8 @@ function siteUsable(row, have) {
  * Nearest site whose id is not in p.disc. Ties keep the first site in world.sites order.
  * Returns { site, dx, dy, dist } or null when no undiscovered site remains.
  *
- * @param {object} world authoritative world
- * @param {object} p player row with finite x/y and optional disc array
+ * @param {*} world authoritative world
+ * @param {*} p player row with finite x/y and optional disc array
  * @returns {{ site: object, dx: number, dy: number, dist: number } | null}
  */
 export function nearest(world, p) {
@@ -170,7 +170,7 @@ export function nearest(world, p) {
   }
   if (!best) return null;
   const dx = Math.round(best.x - p.x);
-  const dy = Math.round(best.y - p.y);
+  const dy = Math.round(/** @type {any} */ (best).y - p.y);
   return { site: best, dx, dy, dist: bestDist };
 }
 
@@ -240,8 +240,8 @@ function rowOf(p, near) {
  * Non-living actors and busy states answer with MSG.bad() when an fx sink exists.
  * A successful ping arms the player cooldown and pushes one personal txt line.
  *
- * @param {object} world authoritative world
- * @param {object} p player row (or actor-shaped object)
+ * @param {*} world authoritative world
+ * @param {*} p player row (or actor-shaped object)
  * @param {{ op?: string }} msg routed input message
  * @returns {void}
  */
@@ -291,7 +291,7 @@ export function input(world, p, msg) {
 /**
  * Ensure per-world state exists. No player, world row or RNG is touched.
  *
- * @param {object} world authoritative world
+ * @param {*} world authoritative world
  * @returns {void}
  */
 export function init(world) {
@@ -314,7 +314,7 @@ function pruneCooldowns(st, players) {
 /**
  * Prune cooldown rows for departed players. dt is unused; cooldown reads world.time.
  *
- * @param {object} world authoritative world
+ * @param {*} world authoritative world
  * @param {number} dt unused step delta
  * @returns {void}
  */
@@ -334,7 +334,7 @@ export function tick(world, dt) {
  * Rows are [playerId, siteId, dx, dy, dist, typeIndex] for living humans sorted by id,
  * capped at ROW_CAP; players with every site discovered are omitted.
  *
- * @param {object} world authoritative world
+ * @param {*} world authoritative world
  * @returns {{ n: number[][] }}
  */
 export function snapshot(world) {

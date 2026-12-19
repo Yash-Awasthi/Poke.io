@@ -111,7 +111,7 @@ export function spName(world, sp) {
  * fx queue when the queue is present.
  *
  * @param {*} world world object
- * @param {object} p receiving player
+ * @param {*} p receiving player
  * @param {string} s line text
  * @returns {void}
  */
@@ -157,7 +157,7 @@ export function bearingDeg(dx, dy) {
  * Build one snapshot blip triple for a candidate wild.
  *
  * @param {*} world world object
- * @param {object} q candidate wild entity
+ * @param {*} q candidate wild entity
  * @param {number} dx relative x displacement
  * @param {number} dy relative y displacement
  * @param {number} d2 squared distance
@@ -190,8 +190,8 @@ export function formatBlips(blips) {
  * Order two scan candidates: nearest first, then ascending entity id so equal
  * distances resolve deterministically.
  *
- * @param {{ d2: number, q: object }} a first candidate
- * @param {{ d2: number, q: object }} b second candidate
+ * @param {{ d2: number, q: * }} a first candidate
+ * @param {{ d2: number, q: * }} b second candidate
  * @returns {number} comparator value
  */
 export function compareFound(a, b) {
@@ -269,7 +269,7 @@ export function init(world) {
  * Never throws on minimal or malformed worlds.
  *
  * @param {*} world world object
- * @param {object} p requesting player (excluded from results)
+ * @param {*} p requesting player (excluded from results)
  * @param {number} px scan origin x
  * @param {number} py scan origin y
  * @returns {Array<[string, number, number]>} nearest blips
@@ -307,7 +307,7 @@ export function scan(world, p, px, py) {
  * p.radar.until, then scans, updates the counter/row and narrates the result.
  *
  * @param {*} world world object
- * @param {object} p requesting player
+ * @param {*} p requesting player
  * @param {*} msg client message, expected { op: 'ping' }
  * @returns {void}
  */
