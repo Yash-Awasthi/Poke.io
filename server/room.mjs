@@ -3,6 +3,7 @@ import { BASE_CRAFTS, BASE_DECOR } from '../shared/bases.js';
 import { CANDY } from '../shared/candy.js';
 import { eggPouchDefaults, eggPouchEmpty } from '../shared/eggs.js';
 import { achievementPublicTitle } from '../shared/achievements.js';
+import { featureInput } from '../shared/features/registry.js';
 
 // One snapshot, serialised once. Every entity becomes a string a single time; a client's message is then just a
 // filter over references plus a join, so a full room costs one serialisation per entity, not one per client.
@@ -29,6 +30,7 @@ export function encodeSnapshot(snap, view = VIEW) {
     fw: snap.fw,
     def: snap.def,
     herds: snap.herds,
+    f: snap.f,
   }).slice(1, -1);
   const join = (list, keep) => {
     let out = '[';
@@ -165,6 +167,7 @@ export function createRoom({ world, mode = 'ffa', max = 30, bots = 20, view = VI
     respawn: m => typeof m.sp === 'string' && m.sp.length > 0 && m.sp.length <= 40,
     title: m => typeof m.id === 'string' && (m.id === '' || achievementPublicTitle(m.id) !== ''),
     chat: m => typeof m.s === 'string',
+    f: m => typeof m.f === 'string' && m.f.length > 0 && m.f.length <= 40,
   };
 
   const rejectMessage = why => {
@@ -222,6 +225,7 @@ export function createRoom({ world, mode = 'ffa', max = 30, bots = 20, view = VI
     story: (m, p) => (m.op === 'hint' ? world.relicHint(p, m.id) : world.relicTrade(p, m.id)),
     respawn: (m, p) => world.respawn(p, m.sp, cleanOpts(m.opts)),
     title: (m, p) => world.setAchievementTitle(p, m.id),
+    f: (m, p) => featureInput(world, p, m),
     chat: (m, p) => {
       const s = m.s.trim().slice(0, 120),
         at = now();

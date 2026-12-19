@@ -6,6 +6,7 @@ import { Renderer } from './render.js';
 import { Input } from './input.js';
 import { Offline } from './offline.js';
 import { Net } from './net.js';
+import { featureOnSnapshot, featureKey, featurePanel } from './features/registry.js';
 import { Audio } from './audio.js';
 import { evolutionStage, cueForEvent } from './sound.js';
 import { Profile, SHINY_AT } from './profile.js';
@@ -688,6 +689,19 @@ const stats = (window.__pokeio = {
   },
 });
 
+const clientState = {
+  id: null,
+  snap: null,
+  f: {},
+  me: null,
+  now: 0,
+  send(msg) {
+    if (!src) return;
+    if (typeof src.send === 'function') src.send({ t: 'f', ...msg });
+    else if (typeof src.feat === 'function') src.feat({ t: 'f', ...msg });
+  },
+};
+
 function loop(now) {
   const frameStart = performance.now();
   const dt = Math.min(0.1, (now - last) / 1000);
@@ -709,6 +723,12 @@ function loop(now) {
   const f = src.frame(dt);
   snap = f.snap;
   me = f.me;
+  clientState.id = me?.id ?? null;
+  clientState.snap = snap;
+  clientState.f = snap?.f || {};
+  clientState.me = me ?? null;
+  clientState.now = performance.now();
+  featureOnSnapshot(clientState, clientState.f);
   // BR-QUESTLINE-S2: remember the region of an active hosted Shared Survey so its clear feed can credit the region goal.
   if (snap && snap.sv && Number.isInteger(snap.sv.region) && snap.sv.region >= 0 && snap.sv.region < REGIONS.length) lastSurveyRegion = snap.sv.region;
   // BR-CLIMATE-S3: ambient sound hook fires once whenever the local climate changes.
@@ -732,6 +752,7 @@ function loop(now) {
   const worldMap = $('#worldMap');
   if (worldMap && !worldMap.hidden) renderer.drawWorld($('#worldCanvas'), snap, me);
   hud(players, now);
+  featurePanel(clientState);
   if (mine && !me.dead) {
     life.peak = Math.max(life.peak, mine.l);
     step(life, lastPos, mine);
@@ -2801,6 +2822,10 @@ $('#gBtn').onclick = () => {
 };
 
 addEventListener('keydown', e => {
+  if (featureKey(clientState, e)) {
+    e.preventDefault();
+    return;
+  }
   const chat = $('#chatIn');
   if (e.code === 'Escape') {
     if (e.target === chat) {

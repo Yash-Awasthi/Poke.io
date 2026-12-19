@@ -6,3 +6,6 @@ public/items/
 public/cries/
 .fetch.log
 .loop/
+shared/features/index.js
+public/js/features/index.js
+
