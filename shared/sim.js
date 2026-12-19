@@ -48,7 +48,7 @@ export * from './world/util.js';
 class WorldBase extends WorldSnapshot(
   WorldTrainers(WorldEvents(WorldProgression(WorldAi(WorldCombat(WorldMovement(WorldActivities(WorldBases(WorldCoop(WorldSocial(WorldHosted(WorldStory(WorldCore())))))))))))),
 ) {
-  /** @param {any} data @param {{seed?: number, wilds?: number, mode?: string, events?: boolean, trainers?: boolean, story?: boolean}} [opts] */
+  /** @param {any} data @param {{seed?: number, wilds?: number, mode?: string, events?: boolean, trainers?: boolean, story?: boolean, mapFeatures?: boolean}} [opts] */
   constructor(data, opts) {
     super(data, opts);
   }
@@ -57,7 +57,7 @@ class WorldBase extends WorldSnapshot(
 export class World extends WorldBase {
   /**
    * @param {any} data the fetched game data (`data/game.json` or a fixture)
-   * @param {{seed?: number, wilds?: number, mode?: string, events?: boolean, trainers?: boolean, story?: boolean}} [opts]
+   * @param {{seed?: number, wilds?: number, mode?: string, events?: boolean, trainers?: boolean, story?: boolean, mapFeatures?: boolean}} [opts]
    */
   constructor(data, opts) {
     super(data, opts);
