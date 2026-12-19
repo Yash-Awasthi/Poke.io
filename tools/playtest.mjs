@@ -849,6 +849,8 @@ function partyActive(w, starters, data) {
 function runSingle(data, { seed, dt, ticks, scenario, setup, stopWhen }) {
   // BR-WORLDEVENTS: scripted metrics run with world events off so scenario comparisons stay isolated.
   const w = new World(data, { seed, wilds: 0, events: false, story: false, mapFeatures: false });
+  // Wave-1 trial/rhythm/sustain/assist features stay inert in scripted baseline scenarios.
+  w.featureState = { inited: new Set(), off: new Set(['starter-trial', 'fight-rhythm', 'sustain-aura', 'assist-link']) };
   const prepared = setup(w) || {};
   // Setup fx (challenge/feed/boss spawn lines) belong to world construction, not to tick 1 of the scenario.
   w.flush();
