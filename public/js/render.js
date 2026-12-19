@@ -1,5 +1,6 @@
 import { TILE, MAP, T, BIOMES, REGIONS, bodySize } from '/shared/sim.js';
 import { TREES, GRID } from '/shared/map.js';
+import { chunkProps, PROP_CHUNK } from '/shared/chunkgen.js';
 import { DUEL } from '/shared/rules.js';
 import { setupCanvas } from '/js/canvas.js';
 import { Interp } from './interp.js';
@@ -9,6 +10,7 @@ import { TERRAIN_MINIMAP, BASE_OF_BIOME, EDGE } from './terrain-palette.js';
 import { buildTiles, bakeChunkCanvas, edgeRects, drawEdges, chunkKey, coordHash, CHUNK_TILES, CHUNK_PX } from './terrain-tiles.js';
 import { townTier, dayTint, MARKER } from './env-theme.js';
 import { researchStops } from '/shared/researchStops.js';
+import { climateAt as climateForTile, climateTintRgb, climateAmbientFx, seasonPhase } from '/shared/climates.js';
 import { rng } from './art/geom.js';
 import {
   makeCenter,
@@ -69,6 +71,19 @@ const ATTACKS = new Set(['melee', 'aoe', 'quake', 'self', 'shield', 'weather', '
 
 // Numeric tile ids -> packed rgb ints, built once from the palette minimap (no per-tile parseInt).
 const MINI_RGB = Object.fromEntries(Object.entries(TERRAIN_MINIMAP).map(([name, hex]) => [T[name], parseInt(hex.slice(1), 16)]));
+
+// BR-MAP-S2: chunk-local ambient ground props drawn over wild ground only; colours come from FX_TOKENS.
+const PROP_GROUND = new Set([T.GRASS, T.TALL, T.FLOWER, T.SAND, T.SNOW, T.HILL, T.ASH, T.MUD, T.DEADGRASS, T.SWAMP, T.CAVE, T.ICE]);
+const PROP_COLORS = Object.freeze({
+  pebble: FX_TOKENS.resist,
+  tuft: FX_TOKENS.heal,
+  bloom: FX_TOKENS.capture,
+  mushroom: FX_TOKENS.super,
+  shell: FX_TOKENS.paper,
+  ember: FX_TOKENS.level,
+});
+const PROP_DRAW_MAX = 96;
+const PROP_CACHE_MAX = 256;
 
 // Biome dark vignettes (cave / haunted) composited as a radial overlay.
 const VIGNETTE = { Cave: rgbaCss('#120d1e', 0.72), 'Haunted Grounds': rgbaCss('#1e0e34', 0.6) };
@@ -154,15 +169,18 @@ export class Renderer {
     this.opts = { particles: 'high', shake: true, names: true, motion: prefersReducedMotion(typeof matchMedia === 'function' ? matchMedia : null) };
     this.M = motionPolicy(this.opts);
     this.terrainChunks = new Map();
+    this.chunkPropsCache = new Map();
     this.useChunkCache = true;
     this.firstChunkFrame = true;
-    this.stats = { tiles: 0, tileBlits: 0, chunkBlits: 0, chunkBuilds: 0, lastChunkBuildMs: 0 };
+    this.stats = { tiles: 0, tileBlits: 0, chunkBlits: 0, chunkBuilds: 0, lastChunkBuildMs: 0, props: 0 };
     this._tw = new Map();
     this._now = 0;
     this._emitFrame = 0;
     this.night = document.createElement('canvas');
     const dr = rng(0x5eed);
     this.drops = Array.from({ length: 160 }, () => ({ x: dr(), y: dr(), s: 0.6 + dr() * 0.8 }));
+    // BR-CLIMATE-S3: deterministic climate ambient particles, separate from sky weather drops.
+    this.cdrops = Array.from({ length: 96 }, () => ({ x: dr(), y: dr(), s: 0.6 + dr() * 0.8, w: dr() }));
     this.last = performance.now() / 1000;
     this.items = Object.fromEntries(ITEMS.map(k => [k, this.img(`/items/${k}.png`)]));
     addEventListener('resize', () => this.resize());
@@ -199,6 +217,7 @@ export class Renderer {
     this.stats.chunkBlits = 0;
     this.stats.chunkBuilds = 0;
     this.stats.lastChunkBuildMs = 0;
+    this.stats.props = 0;
     const ov = world.overview(),
       c = document.createElement('canvas'),
       g = c.getContext('2d');
@@ -213,8 +232,8 @@ export class Renderer {
     this.localMini = document.createElement('canvas');
   }
 
-  // Local minimap: 360×360 tiles around the camera, sampled every 3 tiles.
-  refreshLocalMini() {
+  // Local minimap: 360×360 tiles around the camera, sampled every 3 tiles, each tinted by its tile climate.
+  refreshLocalMini(time = 0) {
     const W = 120,
       STEP = 3,
       c = this.localMini,
@@ -222,10 +241,17 @@ export class Renderer {
     if (c.width !== W) c.width = c.height = W;
     const img = g.createImageData(W, W),
       cx = ((this.cam.x / TILE) | 0) - (W * STEP) / 2,
-      cy = ((this.cam.y / TILE) | 0) - (W * STEP) / 2;
+      cy = ((this.cam.y / TILE) | 0) - (W * STEP) / 2,
+      w = this.world,
+      seed = w?.seed,
+      useClimate = Number.isFinite(seed) && typeof w.biome === 'function',
+      season = seasonPhase(Number.isFinite(time) ? time : 0);
     for (let y = 0; y < W; y++)
       for (let x = 0; x < W; x++) {
-        const n = MINI_RGB[this.world.tile(cx + x * STEP, cy + y * STEP)] ?? MINI_RGB[T.GRASS];
+        const tx = cx + x * STEP,
+          ty = cy + y * STEP;
+        let n = MINI_RGB[w.tile(tx, ty)] ?? MINI_RGB[T.GRASS];
+        if (useClimate) n = climateTintRgb(n, climateForTile(seed, tx, ty, w.biome(tx, ty), season).id);
         img.data.set([n >> 16, (n >> 8) & 255, n & 255, 255], (y * W + x) * 4);
       }
     g.putImageData(img, 0, 0);
@@ -289,7 +315,8 @@ export class Renderer {
 
   label(p) {
     const n = this.d.species[p.sp]?.n || p.sp;
-    return p.b ? `★ ${n}` : p.w ? n : `${p.n}`;
+    // BR-ACHIEVEMENTS-S2: a human player's equipped title (snapshot ti) prefixes the name tag, visible to LAN peers.
+    return p.b ? `★ ${n}` : p.w ? n : p.ti ? `${p.ti} ${p.n}` : `${p.n}`;
   }
 
   screenToWorld(sx, sy) {
@@ -514,12 +541,14 @@ export class Renderer {
     this.stats.chunkBlits = 0;
     this.stats.chunkBuilds = 0;
     this.stats.lastChunkBuildMs = 0;
+    this.stats.props = 0;
     if (this.world) {
       const cols = Math.max(0, x1 - x0 + 1),
         rows = Math.max(0, y1 - y0 + 1);
       this.stats.tiles = cols * rows;
       if (this.useChunkCache) this.drawTerrainChunks(g, x0, x1, y0, y1, cx, cy);
       else this.drawTerrainInline(g, x0, x1, y0, y1);
+      this.drawChunkProps(g, x0, x1, y0, y1);
       this.drawTreeShakes(g, x0, x1, y0, y1, now);
       this.firstChunkFrame = false;
     }
@@ -855,6 +884,67 @@ export class Renderer {
       };
       if (labelPlate(g, Math.round(sp[0]), y, style, { alpha: seen ? SITE_PLATE_ALPHA : 1, rect, measure })) drawn++;
     }
+    return drawn;
+  }
+
+  // BR-MAP-S2: chunk-local ambient ground props (pure hashes from shared/chunkgen.js) drawn on wild ground under entities.
+  drawChunkProps(g, x0, x1, y0, y1) {
+    const world = this.world;
+    if (!world || typeof world.tile !== 'function') return 0;
+    const seed = world.seed ?? 0;
+    const cx0 = Math.floor(x0 / PROP_CHUNK),
+      cx1 = Math.floor(x1 / PROP_CHUNK),
+      cy0 = Math.floor(y0 / PROP_CHUNK),
+      cy1 = Math.floor(y1 / PROP_CHUNK);
+    let drawn = 0;
+    for (let cy = cy0; cy <= cy1; cy++) {
+      for (let cx = cx0; cx <= cx1; cx++) {
+        const key = cx * 4096 + cy;
+        let list = this.chunkPropsCache.get(key);
+        if (!list) {
+          list = chunkProps(seed, cx, cy);
+          this.chunkPropsCache.set(key, list);
+          if (this.chunkPropsCache.size > PROP_CACHE_MAX) this.chunkPropsCache.clear();
+        }
+        for (const p of list) {
+          if (drawn >= PROP_DRAW_MAX) {
+            g.globalAlpha = 1;
+            return drawn;
+          }
+          const tx = cx * PROP_CHUNK + p.lx,
+            ty = cy * PROP_CHUNK + p.ly;
+          if (tx < x0 || tx > x1 || ty < y0 || ty > y1) continue;
+          if (!PROP_GROUND.has(world.tile(tx, ty))) continue;
+          const ox = tx * TILE + 7 + p.variant * 4,
+            oy = ty * TILE + 9 + ((p.variant * 5) & 7);
+          g.fillStyle = PROP_COLORS[p.kind] || FX_TOKENS.paper;
+          g.globalAlpha = 0.75;
+          if (p.kind === 'bloom') {
+            g.fillRect(ox, oy, 2, 2);
+            g.fillRect(ox + 3, oy + 2, 2, 2);
+          } else if (p.kind === 'tuft') {
+            g.fillRect(ox, oy, 1, 4);
+            g.fillRect(ox + 2, oy - 1, 1, 5);
+            g.fillRect(ox + 4, oy, 1, 4);
+          } else if (p.kind === 'pebble') {
+            g.fillRect(ox, oy, 4, 2);
+            g.fillRect(ox + 1, oy - 1, 2, 1);
+          } else if (p.kind === 'mushroom') {
+            g.fillRect(ox + 1, oy + 1, 2, 3);
+            g.fillRect(ox, oy, 4, 2);
+          } else if (p.kind === 'shell') {
+            g.fillRect(ox, oy, 4, 2);
+            g.fillRect(ox + 1, oy - 1, 2, 1);
+          } else {
+            g.fillRect(ox, oy, 2, 2);
+            g.fillRect(ox + 1, oy - 1, 1, 1);
+          }
+          drawn++;
+          this.stats.props = (this.stats.props || 0) + 1;
+        }
+      }
+    }
+    g.globalAlpha = 1;
     return drawn;
   }
 
@@ -1367,58 +1457,177 @@ export class Renderer {
       g.fillRect(0, 0, W, H);
     }
     const sky = mp && snap.sky?.[me?.region];
-    if (!sky || sky === 'clear') return;
-    const many = Math.min(this.drops.length, M.ambientDrops);
-    if (!(many > 0)) return;
-    if (sky === 'rain' || sky === 'snow' || sky === 'sand') {
-      g.strokeStyle = sky === 'rain' ? SKY.rain : sky === 'sand' ? SKY.sand : SKY.snow;
-      g.fillStyle = g.strokeStyle;
-      g.lineWidth = 1.5;
-      for (let i = 0; i < many; i++) {
-        const d = this.drops[i];
-        if (sky === 'rain') {
-          d.y += dt * 1.6 * d.s;
-          d.x += dt * 0.15;
-        } else if (sky === 'snow') {
-          d.y += dt * 0.18 * d.s;
-          d.x += Math.sin(now + i) * dt * 0.03;
-        } else {
-          d.x += dt * 1.2 * d.s;
-          d.y += dt * 0.05;
+    if (sky && sky !== 'clear') {
+      const many = Math.min(this.drops.length, M.ambientDrops);
+      if (many > 0) {
+        if (sky === 'rain' || sky === 'snow' || sky === 'sand') {
+          g.strokeStyle = sky === 'rain' ? SKY.rain : sky === 'sand' ? SKY.sand : SKY.snow;
+          g.fillStyle = g.strokeStyle;
+          g.lineWidth = 1.5;
+          for (let i = 0; i < many; i++) {
+            const d = this.drops[i];
+            if (sky === 'rain') {
+              d.y += dt * 1.6 * d.s;
+              d.x += dt * 0.15;
+            } else if (sky === 'snow') {
+              d.y += dt * 0.18 * d.s;
+              d.x += Math.sin(now + i) * dt * 0.03;
+            } else {
+              d.x += dt * 1.2 * d.s;
+              d.y += dt * 0.05;
+            }
+            d.x = (d.x + 1) % 1;
+            d.y = (d.y + 1) % 1;
+            const x = d.x * W,
+              y = d.y * H;
+            if (sky === 'snow') {
+              g.beginPath();
+              g.arc(x, y, 2 * d.s, 0, TWO_PI);
+              g.fill();
+            } else {
+              g.beginPath();
+              g.moveTo(x, y);
+              g.lineTo(x + (sky === 'rain' ? 4 : 18), y + (sky === 'rain' ? 16 : 2));
+              g.stroke();
+            }
+          }
+          if (sky === 'sand') {
+            g.fillStyle = SKY.sandVeil;
+            g.fillRect(0, 0, W, H);
+          }
+          if (sky === 'rain') {
+            g.fillStyle = SKY.rainVeil;
+            g.fillRect(0, 0, W, H);
+          }
+        } else if (sky === 'fog') {
+          g.fillStyle = `rgba(${SKY.fogRgb},${0.28 + Math.sin(now * 0.5) * 0.05})`;
+          g.fillRect(0, 0, W, H);
+        } else if (sky === 'sun') {
+          const grd = g.createRadialGradient(W * 0.85, -40, 10, W * 0.85, -40, W * 0.7);
+          grd.addColorStop(0, `rgba(${SKY.sunRgb},0.45)`);
+          grd.addColorStop(1, `rgba(${SKY.sunRgb},0)`);
+          g.fillStyle = grd;
+          g.fillRect(0, 0, W, H);
         }
-        d.x = (d.x + 1) % 1;
-        d.y = (d.y + 1) % 1;
-        const x = d.x * W,
-          y = d.y * H;
-        if (sky === 'snow') {
-          g.beginPath();
-          g.arc(x, y, 2 * d.s, 0, TWO_PI);
-          g.fill();
-        } else {
-          g.beginPath();
-          g.moveTo(x, y);
-          g.lineTo(x + (sky === 'rain' ? 4 : 18), y + (sky === 'rain' ? 16 : 2));
-          g.stroke();
-        }
       }
-      if (sky === 'sand') {
-        g.fillStyle = SKY.sandVeil;
-        g.fillRect(0, 0, W, H);
-      }
-      if (sky === 'rain') {
-        g.fillStyle = SKY.rainVeil;
-        g.fillRect(0, 0, W, H);
-      }
-    } else if (sky === 'fog') {
-      g.fillStyle = `rgba(${SKY.fogRgb},${0.28 + Math.sin(now * 0.5) * 0.05})`;
-      g.fillRect(0, 0, W, H);
-    } else if (sky === 'sun') {
-      const grd = g.createRadialGradient(W * 0.85, -40, 10, W * 0.85, -40, W * 0.7);
-      grd.addColorStop(0, `rgba(${SKY.sunRgb},0.45)`);
-      grd.addColorStop(1, `rgba(${SKY.sunRgb},0)`);
-      g.fillStyle = grd;
-      g.fillRect(0, 0, W, H);
     }
+    // BR-CLIMATE-S3: climate ambient particles follow the local climate even under a clear sky.
+    const cfx = me?.climate ? climateAmbientFx(me.climate) : null;
+    if (cfx) this.drawClimateAmbient(cfx, now, dt, M, W, H);
+  }
+
+  // BR-CLIMATE-S3: climate ambient particle layer (snow/wind/pollen/leaf/mist/rain/sand/ember/drip/wisp).
+  // Reads its own seeded drop table and the motion ambient budget (0 under reduced motion); colours come from SKY/FX_TOKENS only.
+  drawClimateAmbient(cfx, now, dt, M, W, H) {
+    const g = this.g,
+      drops = Array.isArray(this.cdrops) ? this.cdrops : [],
+      budget = Number.isFinite(M?.ambientDrops) ? M.ambientDrops : 0,
+      many = Math.min(drops.length, budget, 96);
+    if (!(many > 0)) return;
+    const kind = cfx?.p || 'pollen',
+      rate = Number.isFinite(cfx?.rate) ? cfx.rate : 0.2,
+      step = Math.max(0, Math.min(0.1, Number.isFinite(dt) ? dt : 0));
+    let fill = FX_TOKENS.paper,
+      alpha = 0.5,
+      shape = 'dot',
+      size = 1;
+    if (kind === 'snow') {
+      fill = SKY.snow;
+      alpha = 0.85;
+      size = 2.2;
+    } else if (kind === 'wind') {
+      fill = FX_TOKENS.white;
+      alpha = 0.3;
+      shape = 'streak';
+    } else if (kind === 'pollen') {
+      fill = FX_TOKENS.orbExp;
+      alpha = 0.65;
+      size = 1.8;
+    } else if (kind === 'leaf') {
+      fill = FX_TOKENS.heal;
+      alpha = 0.5;
+      shape = 'fleck';
+    } else if (kind === 'mist') {
+      fill = FX_TOKENS.paper;
+      alpha = 0.1;
+      size = 14;
+    } else if (kind === 'rain') {
+      fill = SKY.rain;
+      alpha = 0.45;
+      shape = 'rain';
+    } else if (kind === 'sand') {
+      fill = SKY.sand;
+      alpha = 0.4;
+      shape = 'streak';
+    } else if (kind === 'ember') {
+      fill = FX_TOKENS.super;
+      alpha = 0.8;
+      size = 1.8;
+    } else if (kind === 'drip') {
+      fill = FX_TOKENS.debuff;
+      alpha = 0.7;
+      size = 1.6;
+    } else if (kind === 'wisp') {
+      fill = FX_TOKENS.magic;
+      alpha = 0.3;
+      size = 3;
+    }
+    g.fillStyle = fill;
+    g.strokeStyle = fill;
+    g.lineWidth = 1.5;
+    g.globalAlpha = alpha;
+    for (let i = 0; i < many; i++) {
+      const d = drops[i];
+      if (kind === 'snow') {
+        d.y += step * rate * d.s;
+        d.x += Math.sin(now * 0.7 + i) * step * 0.02;
+      } else if (kind === 'wind') {
+        d.x += step * rate * (0.6 + d.s);
+        d.y += Math.sin(now + i) * step * 0.01;
+      } else if (kind === 'pollen' || kind === 'wisp') {
+        d.x += Math.sin(now * 0.5 + i) * step * 0.03;
+        d.y -= step * rate * d.s * 0.5;
+      } else if (kind === 'leaf') {
+        d.x += step * rate * d.s;
+        d.y += step * rate * 0.7 * d.s;
+      } else if (kind === 'mist') {
+        d.x += step * rate * d.s;
+      } else if (kind === 'rain' || kind === 'drip') {
+        d.y += step * rate * (0.8 + d.s);
+        if (kind === 'rain') d.x += step * rate * 0.2;
+      } else if (kind === 'sand') {
+        d.x += step * rate * (0.8 + d.s);
+        d.y += step * 0.05;
+      } else if (kind === 'ember') {
+        d.y -= step * rate * (0.5 + d.s);
+        d.x += Math.sin(now * 1.3 + i) * step * 0.04;
+      } else {
+        d.x += step * rate * 0.2;
+        d.y += step * 0.05;
+      }
+      d.x = ((d.x % 1) + 1) % 1;
+      d.y = ((d.y % 1) + 1) % 1;
+      const x = d.x * W,
+        y = d.y * H;
+      if (shape === 'streak') {
+        g.beginPath();
+        g.moveTo(x, y);
+        g.lineTo(x + 16 + d.s * 10, y + (kind === 'sand' ? 1.5 : 0));
+        g.stroke();
+      } else if (shape === 'fleck') {
+        g.fillRect(x, y, 3 * d.s, 2 * d.s);
+      } else if (shape === 'rain') {
+        g.beginPath();
+        g.moveTo(x, y);
+        g.lineTo(x + 3, y + 12 + d.s * 4);
+        g.stroke();
+      } else {
+        g.beginPath();
+        g.arc(x, y, size * d.s, 0, TWO_PI);
+        g.fill();
+      }
+    }
+    g.globalAlpha = 1;
   }
 
   // Per-draw housekeeping: prune stale effect/animation maps and cap them at 256 entries.
@@ -1539,7 +1748,7 @@ export class Renderer {
     const now = performance.now();
     if (now - (this.miniAt || 0) > 700) {
       this.miniAt = now;
-      this.refreshLocalMini();
+      this.refreshLocalMini(snap?.t ?? 0);
     }
     const m = this.mini,
       g = m.getContext('2d'),

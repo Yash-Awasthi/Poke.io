@@ -23,17 +23,49 @@ import { stampRows, composeShot } from './share.js';
 import { joinLink, copyText } from './join.js';
 import { prefersReducedMotion, motionMode, nextMotion } from './feedback.js';
 import { THEME, MOTION, TYPE_UI, STATUS_UI, typeUi, statusUi, paintType, clearType } from './tokens.js';
-import { QUESTLINE, QUESTLINE_FEED, questlineClaim, questlineProgress, questlineRecord } from '/shared/questline.js';
+import { QUESTLINE, QUESTLINE_BADGES, QUESTLINE_FEED, questlineClaim, questlineHostedClear, questlineJournal, questlineProgress, questlineRecord, questlineStamp } from '/shared/questline.js';
 import { RACE } from '/shared/activities.js';
 import { BASE, BASE_DECOR, baseRadius } from '/shared/bases.js';
-import { ACHIEVEMENTS, ACHIEVEMENT_FEED, achievementEarn, achievementEquip, achievementDefaults, achievementProgress, achievementStats, achievementTitle } from '/shared/achievements.js';
+import {
+  ACHIEVEMENTS,
+  ACHIEVEMENT_FEED,
+  COSMETICS,
+  achievementCosmetic,
+  achievementEarn,
+  achievementEquip,
+  achievementEquipCosmetic,
+  achievementDefaults,
+  achievementProgress,
+  achievementRegions,
+  achievementShowcase,
+  achievementStats,
+  achievementTitle,
+  regionProgress,
+} from '/shared/achievements.js';
 import { SOCIAL } from '/shared/social.js';
 import { CLUBS, CLUB_FEED, clubClaim, clubDefaults, clubJoin, clubLeave, clubProgress } from '/shared/clubs.js';
 import { CANDY, CANDY_FEED } from '/shared/candy.js';
 import { RESEARCH, RESEARCH_FEED, RESEARCH_RULE } from '/shared/research.js';
 import { Research } from './research.js';
 import { RESEARCH_STOP, RESEARCH_STOP_FEED, claimResearchStop, researchStops } from '/shared/researchStops.js';
-import { climateById, CLIMATES, CLIMATE_AMBIENT, seasonPhase, seasonName, climateLevelShift } from '/shared/climates.js';
+import {
+  climateById,
+  CLIMATES,
+  CLIMATE_AMBIENT,
+  CLIMATE_STORY,
+  CLIMATE_CODEX_RULE,
+  CLIMATE_FEED,
+  SEASON,
+  climateAmbientCue,
+  climateCodexDefaults,
+  climateCodexSee,
+  climateStoryProgress,
+  climateSurveyProgress,
+  seasonPhase,
+  seasonName,
+  seasonIndex,
+  climateLevelShift,
+} from '/shared/climates.js';
 import { EGG, EGG_TIER_BY_ID, eggProgress } from '/shared/eggs.js';
 
 const $ = s => document.querySelector(s);
@@ -326,6 +358,9 @@ function card(form, live) {
     // BR-ACHIEVEMENTS: equipped title from the profile ledger, appended only when one is selected.
     const title = profile?.p?.achievements ? achievementTitle(profile.p.achievements) : null;
     if (title) box.append(el('div', 'dim', `Title: ${title.n}`));
+    // BR-ACHIEVEMENTS-S2: worn cosmetic flair from the achievements ledger.
+    const flair = profile?.p?.achievements ? achievementCosmetic(profile.p.achievements) : null;
+    if (flair) box.append(el('div', 'dim', `Flair: ${flair.n}`));
     // BR-CLUBS: active club on the Info card.
     const clubNow = profile?.p?.clubs ? clubProgress(profile.p.clubs, profile.p) : null;
     if (clubNow) box.append(el('div', 'dim', `Club: ${clubNow.name}`));
@@ -498,7 +533,9 @@ document.querySelectorAll('.shinyToggle').forEach(t => {
 function spawnChoice() {
   const sp = chosen && profile.unlocked(chosen) ? chosen : pickRandom();
   const start = profile.candyBonus(sp);
-  return { sp, opts: { mastery: profile.mastery(sp), shiny: wantShiny && profile.shinyOk(sp), ...(start ? { start } : {}) } };
+  // BR-ACHIEVEMENTS-S2: the equipped title travels with join/respawn opts so LAN peers see it on the name tag.
+  const title = profile.p.achievements ? achievementTitle(profile.p.achievements) : null;
+  return { sp, opts: { mastery: profile.mastery(sp), shiny: wantShiny && profile.shinyOk(sp), ...(start ? { start } : {}), ...(title ? { title: title.id } : {}) } };
 }
 function pickRandom() {
   const ids = profile.starterIds();
@@ -602,7 +639,8 @@ $('#joinCopyBtn').onclick = async () => {
   btn.copyT = setTimeout(() => (btn.textContent = 'COPY'), 1200);
 };
 
-let spectating = false;
+let spectating = false,
+  lastClimate = null;
 let last = 0,
   snap = { p: [], pr: [] },
   me = null,
@@ -649,6 +687,13 @@ function loop(now) {
   const f = src.frame(dt);
   snap = f.snap;
   me = f.me;
+  // BR-QUESTLINE-S2: remember the region of an active hosted Shared Survey so its clear feed can credit the region goal.
+  if (snap && snap.sv && Number.isInteger(snap.sv.region) && snap.sv.region >= 0 && snap.sv.region < REGIONS.length) lastSurveyRegion = snap.sv.region;
+  // BR-CLIMATE-S3: ambient sound hook fires once whenever the local climate changes.
+  if (me?.climate && me.climate !== lastClimate) {
+    lastClimate = me.climate;
+    audio.play(climateAmbientCue(me.climate));
+  }
   const players = new Map(snap.p.map(p => [p.id, p]));
   for (const e of f.fx) {
     renderer.addFx(e, players, me?.id);
@@ -676,10 +721,12 @@ function loop(now) {
     if (d > 0 && d <= RESEARCH.jumpMax) researchDone(research.on({ k: 'walk', d }));
   }
   lastPos = mine && !me.dead ? { x: mine.x, y: mine.y } : null;
+  trackWorldEvent(snap?.ev);
   if (now - seenAt > 1000 && mine) {
     seenAt = now;
     questDone(quests.on({ k: 'tick' }, { lvl: mine.l, region: me.region, town: me.town }));
     tryQuestline(me);
+    tryClimateCodex(me);
     tryAchievements(me);
     tryClubs(me);
     research.ensure();
@@ -716,6 +763,7 @@ let life = {},
 function newLife() {
   life = { ...newRun(performance.now()), peak: 5 };
   lastPos = null;
+  lastClimate = null;
 }
 // The run is written down once, when the player dies: it is the score the local leaderboard ranks.
 function saveRun() {
@@ -839,6 +887,8 @@ let healFxAt = 0;
 // The gate is at least the 2200 ms dialog cadence, so even a fast signature move (cooldown ~1.7 s) cannot grow the dialog queue.
 const SIG_SAY_MS = 2400;
 let sigFxAt = -Infinity;
+// BR-QUESTLINE-S2: region of the active hosted Shared Survey (from snap.sv) so its clear feed credits the region goal.
+let lastSurveyRegion = -1;
 // BR-EXPLORE: a site discovery is one-shot per site (fx carries e.site); only an exact duplicate delivery within 1 s is dropped so a replayed fx cannot flood the dialog queue.
 const DISC_SAY_MS = 1000;
 let discFxAt = -Infinity,
@@ -846,6 +896,12 @@ let discFxAt = -Infinity,
 function onFx(e, players) {
   stats.fxEvents = (stats.fxEvents || 0) + 1;
   const mine = e.id === me?.id;
+  // BR-ACHIEVEMENTS-S2: a completed Town Circuit race carries the race marker on its own txt fx; count it once.
+  if (e.k === 'txt' && e.race === 1 && mine) {
+    profile.bump('races');
+    tryAchievements(me);
+    profile.save();
+  }
   // BR-EGGS-b: winning a friendly duel advances the daily duel research task.
   if (e.k === 'txt' && e.duel === 1 && e.win === 1 && e.id === me?.id) researchDone(research.on({ k: 'duel' }));
   if (e.sg && mine && me?.id != null) {
@@ -969,6 +1025,18 @@ function onFx(e, players) {
     }
   } else if (e.k === 'feed') {
     feed(e.s, e.boss || e.streak >= 5);
+    // BR-QUESTLINE-S2: a cleared Shared Survey (hosted event) records the hosted region goal in the profile ledger and saves it.
+    if (lastSurveyRegion >= 0 && questlineHostedClear(e.s)) {
+      if (profile?.p && me && !me.dead && runMode !== 'br' && me.mode !== 'br') {
+        const qm = questlineLedger();
+        if (questlineRecord(qm, lastSurveyRegion, 'hosted', true).added) {
+          profile.dirty = true;
+          profile.save();
+          feed(QUESTLINE_FEED.hosted(REGIONS[lastSurveyRegion].n), true);
+        }
+      }
+      lastSurveyRegion = -1;
+    }
     if (e.boss) {
       audio.play('boss');
       say(e.s);
@@ -1125,58 +1193,147 @@ function baseAuto() {
   if (d <= baseRadius(me.camp.decor)) src.base('huddle');
   else src.base('pitch');
 }
-// BR-QUESTLINE: record the player's current town and any regional site ids in the profile ledger, then auto-claim a
-// completed region trail once (paying one Rare Candy through the normal reward path) when alive and not in BR.
+// BR-QUESTLINE: the trail ledger lives in the profile; any malformed saved value collapses to a plain object first.
+function questlineLedger() {
+  if (!profile?.p) return {};
+  if (!profile.p.questlines || typeof profile.p.questlines !== 'object' || Array.isArray(profile.p.questlines)) profile.p.questlines = {};
+  return profile.p.questlines;
+}
+// BR-QUESTLINE-S2: last seen wanderer-win counter per local player so only fresh wins record the regional trainer step.
+let lastWanderId = 0,
+  lastWanderWins = 0;
+// BR-QUESTLINE: record the player's current town, regional site ids, own-region relic and fresh wanderer win in the
+// profile ledger, then auto-claim a completed five-step chapter once (Rare Candy and egg rewards) when alive and not in BR.
 function tryQuestline(me, { pay = true } = {}) {
   if (!me || me.dead || runMode === 'br' || me.mode === 'br') return null;
   const r = me.region;
   if (!Number.isInteger(r) || r < 0 || r >= REGIONS.length) return null;
-  if (!profile.p.questlines || typeof profile.p.questlines !== 'object' || Array.isArray(profile.p.questlines)) profile.p.questlines = {};
+  const ledger = questlineLedger();
   let added = false;
   if (me.town) {
-    const a = questlineRecord(profile.p.questlines, r, 'town', me.town);
+    const a = questlineRecord(ledger, r, 'town', me.town);
     if (a.added) added = true;
   }
   if (Array.isArray(me.disc)) {
     for (const id of me.disc) {
       if (Math.floor(id / 2) !== r) continue;
-      const a = questlineRecord(profile.p.questlines, r, 'site', id);
+      const a = questlineRecord(ledger, r, 'site', id);
       if (a.added) added = true;
     }
   }
-  const ctx = { badges: profile.badges(r), champs: profile.champs(r) };
-  const progress = questlineProgress(profile.p.questlines, r, ctx);
+  // BR-QUESTLINE-S2: relic ids equal their region index, so the own-region relic is a direct match on me.relics.
+  if (Array.isArray(me.relics) && me.relics.includes(r)) {
+    const a = questlineRecord(ledger, r, 'relic', r);
+    if (a.added) added = true;
+  }
+  const wins = typeof me.wanderWins === 'number' && Number.isFinite(me.wanderWins) ? Math.max(0, Math.floor(me.wanderWins)) : 0;
+  if (me.id !== lastWanderId) {
+    lastWanderId = me.id;
+    lastWanderWins = wins;
+  } else if (wins > lastWanderWins) {
+    const a = questlineRecord(ledger, r, 'trainer', me.town || 'Wanderer');
+    if (a.added) added = true;
+    lastWanderWins = wins;
+  } else if (wins < lastWanderWins) {
+    lastWanderWins = wins;
+  }
+  const ctx = { badges: profile.badges(r), champs: profile.champs(r), deep: true };
+  const progress = questlineProgress(ledger, r, ctx);
   if (added) profile.dirty = true;
   if (progress && progress.complete && !progress.claimed && pay && src) {
-    if (questlineClaim(profile.p.questlines, r, ctx)) {
+    if (questlineClaim(ledger, r, ctx)) {
       profile.dirty = true;
       src.reward(QUESTLINE.reward);
       src.reward('egg');
       const line = QUESTLINE_FEED.done(REGIONS[r].n, progress.epilogue);
       say(line);
       feed(line, true);
+      feed(QUESTLINE_FEED.journal(REGIONS[r].n), true);
     }
   }
   return progress;
 }
-// BR-ACHIEVEMENTS: evaluate milestones from the profile ledger plus the local player's mine() snapshot, mark newly
-// earned achievements, narrate each unlock, and persist the profile; returns the progress rows for the UI.
-function tryAchievements(me) {
+// BR-ACHIEVEMENTS-S2: one credit per active world event the living local player is present for in the event region.
+// Offline/LAN world events are already deterministic seed hashes; this only observes the snapshot and draws no RNG.
+let eventSeen = false;
+function trackWorldEvent(ev) {
+  if (!ev || ev.ph !== 1) {
+    eventSeen = false;
+    return;
+  }
+  if (eventSeen || runMode === 'br' || !me || me.dead || me.mode === 'br' || me.region !== ev.r) return;
+  eventSeen = true;
+  profile.bump('events');
+  profile.dirty = true;
+}
+// BR-ACHIEVEMENTS-S2: fixed UTC stamp text for Showcase timelines; 0/unknown reads as a legacy unlock.
+function fmtStamp(ms) {
+  if (!Number.isFinite(ms) || ms <= 0) return 'unlocked earlier';
+  try {
+    return `${new Date(ms).toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+  } catch {
+    return 'unlocked earlier';
+  }
+}
+// BR-CLIMATE-S3: record the player's current climate, season and region in the persistent climate codex,
+// narrating first climate records, new seasonal entries and the moment a regional climate survey completes.
+function tryClimateCodex(me) {
   if (!profile?.p) return null;
-  profile.p.achievements = achievementDefaults(profile.p.achievements);
-  const stats = achievementStats(profile.p, me || {});
-  const rows = achievementProgress(stats);
-  const fresh = achievementEarn(profile.p.achievements, stats);
-  if (fresh.length) {
+  profile.p.climateCodex = climateCodexDefaults(profile.p.climateCodex);
+  if (!me || me.dead || runMode === 'br' || me.mode === 'br') return climateStoryProgress(profile.p.climateCodex);
+  const season = seasonIndex(seasonName(snap?.t ?? 0));
+  const before = climateSurveyProgress(profile.p.climateCodex, me.region);
+  const res = climateCodexSee(profile.p.climateCodex, me.climate, season, me.region);
+  if (res.added) {
     profile.dirty = true;
-    for (const a of fresh) {
-      const line = ACHIEVEMENT_FEED.unlocked(a.n);
+    const name = climateById(me.climate)?.n || me.climate;
+    if (res.first) {
+      const line = CLIMATE_FEED.first(name, res.seasonName, CLIMATE_STORY[me.climate] || '');
+      say(line);
+      feed(line, true);
+    } else if (res.seasonNew) {
+      say(CLIMATE_FEED.season(name, res.seasonName));
+    }
+    const after = climateSurveyProgress(profile.p.climateCodex, me.region);
+    if (before && after && after.complete && !before.complete) {
+      const line = CLIMATE_FEED.survey(REGIONS[me.region]?.n || '');
       say(line);
       feed(line, true);
     }
     profile.save();
   }
-  return { stats, rows, fresh };
+  return res;
+}
+// BR-ACHIEVEMENTS: evaluate milestones from the profile ledger plus the local player's mine() snapshot, mark newly
+// earned achievements with timestamps, narrate each unlock, sync the LAN title, and persist the profile; returns
+// progress rows for the UI.
+function tryAchievements(me) {
+  if (!profile?.p) return null;
+  profile.p.achievements = achievementDefaults(profile.p.achievements);
+  const ledger = profile.p.achievements;
+  const stats = achievementStats(profile.p, me || {});
+  const regions = regionProgress(profile.p, me || {});
+  const rows = achievementProgress(stats);
+  const beforeTitle = ledger.title;
+  const stamp = Date.now();
+  const fresh = achievementEarn(ledger, stats, stamp);
+  const freshRegions = achievementRegions(ledger, regions, stamp);
+  if (fresh.length || freshRegions.length) {
+    profile.dirty = true;
+    for (const r of freshRegions) {
+      const line = ACHIEVEMENT_FEED.region(r.n);
+      say(line);
+      feed(line, true);
+    }
+    for (const a of fresh) {
+      const line = ACHIEVEMENT_FEED.unlocked(a.n);
+      say(line);
+      feed(line, true);
+    }
+    if (ledger.title !== beforeTitle && typeof src?.title === 'function') src.title(ledger.title);
+    profile.save();
+  }
+  return { stats, rows, regions, fresh, freshRegions };
 }
 // BR-CLUBS: claim completed club goals once each while alive, paying one Rare Candy via src.reward and narrating.
 function tryClubs(me) {
@@ -1668,13 +1825,24 @@ function renderParty(p) {
 function openJourney() {
   const box = $('#journeyList');
   box.textContent = '';
-  // BR-ACHIEVEMENTS: milestone summary, earned title selector and per-achievement progress rows at the top of Journey.
+  // BR-ACHIEVEMENTS: milestone summary, earned title/cosmetic selectors, Showcase timeline and progress rows at the top of Journey.
   profile.p.achievements = achievementDefaults(profile.p.achievements);
-  const achRows = achievementProgress(achievementStats(profile.p, me || {}));
-  const achEarned = achRows.filter(r => r.done).length;
+  const ledger = profile.p.achievements;
+  const stats = achievementStats(profile.p, me || {});
+  const regions = regionProgress(profile.p, me || {});
+  const achRows = achievementProgress(stats);
+  const achEarned = Object.keys(ledger.earned).length;
   const curTitle = achievementTitle(profile.p.achievements);
+  const curFlair = achievementCosmetic(ledger);
   const ms = el('div', 'jRow');
-  ms.append(el('b', '', 'Milestones'), el('div', 'dim', `${achEarned}/${achRows.length} achievements unlocked${curTitle ? ` - Title: ${curTitle.n}` : ''}`));
+  ms.append(
+    el('b', '', 'Milestones'),
+    el(
+      'div',
+      'dim',
+      `${achEarned}/${achRows.length} achievements unlocked - ${stats.regionBadges}/${REGIONS.length} region badges${curTitle ? ` - Title: ${curTitle.n}` : ''}${curFlair ? ` - Flair: ${curFlair.n}` : ''}`,
+    ),
+  );
   const earnedTitles = ACHIEVEMENTS.filter(a => a.title && profile.p.achievements.earned[a.id]);
   if (earnedTitles.length) {
     const bar = el('div', 'dim');
@@ -1688,6 +1856,7 @@ function openJourney() {
         if (achievementEquip(profile.p.achievements, a.id)) {
           profile.dirty = true;
           profile.save();
+          if (typeof src?.title === 'function') src.title(a.id);
           say(ACHIEVEMENT_FEED.equipped(label));
           openJourney();
         }
@@ -1696,8 +1865,45 @@ function openJourney() {
     });
     ms.append(bar);
   }
+  const earnedCosmetics = COSMETICS.filter(c => profile.p.achievements.earned[c.achievement]);
+  if (earnedCosmetics.length) {
+    const bar = el('div', 'dim');
+    earnedCosmetics.forEach(c => {
+      const equipped = profile.p.achievements.cosmetic === c.id;
+      const btn = el('button', 'btn small', equipped ? `Worn: ${c.n}` : `Wear ${c.n}`);
+      btn.disabled = equipped;
+      btn.title = c.desc;
+      btn.onclick = ev => {
+        ev.stopPropagation();
+        if (achievementEquipCosmetic(profile.p.achievements, c.id)) {
+          profile.dirty = true;
+          profile.save();
+          say(ACHIEVEMENT_FEED.flair(c.n));
+          openJourney();
+        }
+      };
+      bar.append(btn, ' ');
+    });
+    ms.append(bar);
+  }
   box.append(ms);
-  for (const r of achRows) box.append(el('div', 'dim', `${r.done ? '[x]' : '[ ]'} ${r.n} ${r.have}/${r.need} - ${r.desc}`));
+  // BR-ACHIEVEMENTS-S2: Showcase page section - equipped title/flair, newest-first unlock timeline, region badges and cosmetics.
+  const sc = el('div', 'jRow');
+  sc.append(el('b', '', 'Showcase'));
+  sc.append(el('div', 'dim', `Title: ${curTitle ? curTitle.n : 'none equipped'} | Flair: ${curFlair ? curFlair.n : 'none worn'}`));
+  const showcase = achievementShowcase(ledger);
+  if (showcase.length) {
+    sc.append(el('div', 'dim', `Unlock timeline (${showcase.length})`));
+    for (const a of showcase) sc.append(el('div', 'dim', `${fmtStamp(a.at)} - ${a.n}${a.titleName && a.titleName !== a.n ? ` (${a.titleName})` : ''}`));
+  } else sc.append(el('div', 'dim', 'No achievements unlocked yet.'));
+  const earnedRegions = regions.filter(r => r.complete);
+  if (earnedRegions.length) {
+    sc.append(el('div', 'dim', `Region badges (${earnedRegions.length}/${REGIONS.length})`));
+    for (const r of earnedRegions) sc.append(el('div', 'dim', `${r.n} - ${fmtStamp(ledger.regionAt[r.region])}`));
+  } else sc.append(el('div', 'dim', `Region badges 0/${REGIONS.length} - finish a region's gyms, league, Trail Chapter, relic and sites.`));
+  if (earnedCosmetics.length) sc.append(el('div', 'dim', `Cosmetics unlocked: ${earnedCosmetics.map(c => c.n).join(', ')}`));
+  box.append(sc);
+  for (const r of achRows) box.append(el('div', 'dim', `${ledger.earned[r.id] ? '[x]' : '[ ]'} ${r.n} ${r.have}/${r.need} - ${r.desc}`));
   // BR-CLUBS: club summary, goal progress and join/leave controls inside Journey.
   profile.p.clubs = clubDefaults(profile.p.clubs);
   const club = clubProgress(profile.p.clubs, profile.p);
@@ -1736,19 +1942,37 @@ function openJourney() {
   clubRow.append(clubBar);
   if (club) for (const g of club.goals) clubRow.append(el('div', 'dim', `${g.done ? '[x]' : '[ ]'} ${g.label} ${g.have}/${g.need}${g.claimed ? ' (reward claimed)' : ''}`));
   box.append(clubRow);
-  // BR-CLIMATE-S2: climate codex listing every climate, native types, sky, ambient note and wild effect.
+  // BR-CLIMATE-S2/S3: climate codex listing every climate, native types, sky, ambient note and wild effect,
+  // plus persisted seasonal discovery (profile.p.climateCodex), three story steps and per-region climate surveys.
+  const codexState = (profile.p.climateCodex = climateCodexDefaults(profile.p.climateCodex));
+  const story = climateStoryProgress(codexState);
   const codex = el('div', 'jRow');
   codex.append(el('b', '', 'Climate codex'));
+  codex.append(el('div', 'dim', `Recorded ${story.climates}/${story.max.climates} climates and ${story.seasonEntries}/${story.max.seasons} season entries - ${CLIMATE_CODEX_RULE}`));
+  for (const s of story.steps) codex.append(el('div', 'dim', `${s.done ? '[x]' : '[ ]'} ${s.text} ${s.have}/${s.need}`));
   for (const c of CLIMATES) {
+    const row = story.rows.find(x => x.id === c.id),
+      seasons = row ? SEASON.names.filter((_, i) => row.seasons[i]) : [],
+      seenTxt = seasons.length ? `recorded in ${seasons.join(', ')}` : 'not yet recorded';
     codex.append(
       el(
         'div',
         'dim',
-        `${c.n} - ${c.types.join('/')} types, sky ${c.sky}${c.id === me?.climate ? ' (here)' : ''} - ${CLIMATE_AMBIENT[c.id] || ''}${climateLevelShift(c.id) ? ` - wilds +${climateLevelShift(c.id)} Lv` : ''}`,
+        `${c.n} - ${c.types.join('/')} types, sky ${c.sky}${c.id === me?.climate ? ' (here)' : ''} - ${CLIMATE_AMBIENT[c.id] || ''}${climateLevelShift(c.id) ? ` - wilds +${climateLevelShift(c.id)} Lv` : ''} - ${seenTxt}${seasons.length ? ` - ${CLIMATE_STORY[c.id] || ''}` : ''}`,
       ),
     );
   }
   box.append(codex);
+  // BR-QUESTLINE-S2: epilogue journal pages for claimed trails, each with its epilogue line and long-form chapter story.
+  const pages = questlineJournal(profile.p.questlines);
+  const journal = el('div', 'jRow');
+  journal.append(el('b', '', 'Trail journal'), el('div', 'dim', pages.length ? `${pages.length}/${REGIONS.length} pages written` : 'No journal pages yet - finish a region trail to write one'));
+  for (const page of pages) {
+    journal.append(el('div', 'dim', `Page ${page.page}: ${page.title}${page.hosted ? ' - hosted goal done' : ''}`));
+    journal.append(el('div', 'dim', page.epilogue));
+    for (const para of page.story) journal.append(el('div', 'dim', para));
+  }
+  box.append(journal);
   // BR-EGGS-S2: dedicated egg and incubator inventory panel.
   const eggPanel = el('div', 'jRow');
   eggPanel.append(el('b', '', `Eggs${me?.hatched ? ` - ${me.hatched} hatched` : ''}`));
@@ -1780,12 +2004,25 @@ function openJourney() {
     total += r.gyms.length;
     got += b.length;
     row.append(el('b', '', r.n), el('div', 'dim', r.arc));
-    // BR-QUESTLINE: per-region trail progress line and epilogue once complete.
-    const q = questlineProgress(profile.p.questlines, i, { badges: b, champs: champ });
+    // BR-QUESTLINE: per-region five-step trail progress line, epilogue and hosted goal once recorded.
+    const q = questlineProgress(profile.p.questlines, i, { badges: b, champs: champ, deep: true });
     if (q) {
       row.append(el('div', 'dim', `Trail ${q.done}/${q.total}: ${q.steps.map(s => `${s.k} ${Math.min(s.have, s.need)}/${s.need}`).join(' | ')}`));
       if (q.complete) row.append(el('div', 'dim', q.epilogue));
+      if (q.hosted) row.append(el('div', 'dim', `Hosted goal: Shared Survey cleared in ${r.n}`));
     }
+    // BR-ACHIEVEMENTS-S2: per-region completion badge progress and unlock stamp.
+    const rc = regions[i];
+    row.append(
+      el(
+        'div',
+        'dim',
+        `${rc.complete ? '[x]' : '[ ]'} Region badge ${rc.gyms}/${rc.gymNeed} gyms | league ${rc.champ ? 'done' : 'open'} | trail ${rc.trail ? 'done' : 'open'} | relic ${rc.relic ? 'done' : 'open'} | sites ${rc.sites}/${rc.siteNeed}${rc.complete ? ` | ${fmtStamp(ledger.regionAt[i])}` : ''}`,
+      ),
+    );
+    // BR-CLIMATE-S3: per-region climate survey checklist from the persisted codex ledger.
+    const survey = climateSurveyProgress(codexState, i);
+    if (survey) row.append(el('div', 'dim', `Climate survey ${survey.have}/${survey.need}: ${survey.steps.map(s => `${s.n} ${s.seen ? '[x]' : '[ ]'}`).join(', ')}`));
     const badges = el('div', 'jBadges');
     r.gyms.forEach(([n, t, badge, town], gi) => {
       const c = el('span', `jBadge ${b.includes(gi) ? 'got' : ''}`, b.includes(gi) ? '●' : '○');
@@ -1801,7 +2038,7 @@ function openJourney() {
   const trails = REGIONS.filter((_, i) => profile.p.questlines?.[i]?.claimed).length;
   const achCount = profile.p.achievements ? Object.keys(profile.p.achievements.earned).length : 0;
   $('#journeyHead').textContent =
-    `Journey · ${got}/${total} badges · ${REGIONS.filter((_, i) => profile.champs(i)).length}/${REGIONS.length} leagues conquered | Trails ${trails}/${REGIONS.length} | Achievements ${achCount}/${ACHIEVEMENTS.length}`;
+    `Journey · ${got}/${total} badges · ${REGIONS.filter((_, i) => profile.champs(i)).length}/${REGIONS.length} leagues conquered | Trails ${trails}/${REGIONS.length} | Achievements ${achCount}/${ACHIEVEMENTS.length} | Codex ${story.climates}/${story.max.climates} climates (${story.seasonEntries}/${story.max.seasons} seasons) | Region badges ${stats.regionBadges}/${REGIONS.length}`;
   const panel = $('#journey');
   const wasHidden = panel.hidden;
   panel.hidden = false;
@@ -1869,6 +2106,9 @@ function renderMapPanel() {
       );
     const t = snap?.t ?? 0;
     panel.append(el('div', 'dim', `Season: ${seasonName(t)} (${Math.round(seasonPhase(t) * 100)}% of year) - ${snap?.sky?.[me.region] || 'clear'} sky`));
+    // BR-CLIMATE-S3: persistent climate codex and story-step summary in the world map panel.
+    const cs = climateStoryProgress(profile.p.climateCodex);
+    panel.append(el('div', 'dim', `Climate codex: ${cs.climates}/${cs.max.climates} climates, ${cs.seasonEntries}/${cs.max.seasons} season entries - story ${cs.done}/${cs.total} steps`));
   }
   if (me) {
     const hereStops = ensureStops().filter(st => st.region === me.region).length;
@@ -1941,22 +2181,25 @@ function renderMapPanel() {
     champs: i => profile.champs(i),
     here: me ? me.region : -1,
     questlines: i => {
-      const q = questlineProgress(profile.p.questlines, i, { badges: profile.badges(i), champs: profile.champs(i) });
-      return q ? { done: q.done, total: q.total } : null;
+      const q = questlineProgress(profile.p.questlines, i, { badges: profile.badges(i), champs: profile.champs(i), deep: true });
+      return q ? { done: q.done, total: q.total, claimed: q.claimed, hosted: q.hosted, marks: q.marks } : null;
     },
   });
   for (const r of rows) {
     const row = el('div', `mapRow${r.here ? ' here' : ''}`);
+    const marks = r.q && Array.isArray(r.q.marks) ? r.q.marks.filter(k => QUESTLINE_BADGES[k]) : [];
     row.append(
       el('b', '', r.here ? `${r.name} · HERE` : r.name),
       el(
         'div',
         'mapStat',
-        `${r.seen}/${r.towns} towns · ${r.badges}/${r.badgeTotal} badges${r.champs ? ` · ${r.champs}★` : ''} · ${r.natives.count} natives${r.q ? ` | Trail ${r.q.done}/${r.q.total}` : ''}`,
+        `${r.seen}/${r.towns} towns · ${r.badges}/${r.badgeTotal} badges${r.champs ? ` · ${r.champs}★` : ''} · ${r.natives.count} natives${r.q ? ` | Trail ${r.q.done}/${r.q.total}${marks.length ? ` ${marks.map(k => QUESTLINE_BADGES[k].mark).join('')}` : ''}` : ''}`,
       ),
       el('div', 'dim', `Climates: ${(r.climates || []).join(', ')}`),
       el('div', 'mapList', r.natives.names.join(', ') + (r.natives.more ? ` +${r.natives.more}` : '')),
     );
+    // BR-QUESTLINE-S2: map progress badges line spelling out each trail mark for the region.
+    if (marks.length) row.append(el('div', 'dim', `Trail badges: ${marks.map(k => `${QUESTLINE_BADGES[k].mark} ${QUESTLINE_BADGES[k].label}`).join(' · ')}`));
     row.title = r.arc;
     panel.append(row);
   }
@@ -2060,6 +2303,8 @@ function saveShot() {
     name: $('#name').value.trim(),
     run: { peak: life.peak || 5, kos: life.kos || 0, cats: life.cats || 0, dist: life.dist || 0 },
     secs: life.secsLive || 0,
+    // BR-QUESTLINE-S2: claimed trails add a compact stamp to the run row; empty for fresh profiles leaves rows unchanged.
+    trail: questlineStamp(profile.p.questlines),
   });
   const shot = composeShot(renderer.c, { width: renderer.W, height: renderer.H, rows, dpr: renderer.dpr });
   const url = shot.toDataURL('image/png');

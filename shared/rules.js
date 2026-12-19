@@ -83,6 +83,8 @@ export const WEATHER = {
   'misty-terrain': 'fairy',
 };
 
+export { FIELD_WEATHER, FIELD_WEATHER_RULE } from './fieldWeather.js';
+
 const SELF = new Set(['user', 'users-field', 'user-and-allies', 'ally', 'user-or-ally', 'all-allies']);
 const AOE = new Set(['all-opponents', 'all-other-pokemon', 'all-pokemon', 'entire-field', 'opponents-field']);
 const PROTECT = /^(protect|detect|kings-shield|spiky-shield|baneful-bunker|obstruct|silk-trap|burning-bulwark|max-guard|endure|wide-guard|quick-guard|mat-block|crafty-shield)$/;

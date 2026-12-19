@@ -9,8 +9,10 @@ export const BAND = 46; // band height at 1x, in the same 8px pixel type as the 
 const pad = n => String(n).padStart(2, '0');
 
 // Top to bottom: the world, the run, the moment. Defaults keep a picture taken before the first frame readable.
-export function stampRows({ seed = 0, mode = 'ffa', name = '', run = { peak: 1, kos: 0, cats: 0, dist: 0 }, secs = 0, when = new Date() } = {}) {
-  return [`PokeIO · ${mode} · seed ${seed}`, `${name || 'Trainer'} · ${label(run, secs)}`, `${when.toISOString().slice(0, 10)} ${pad(when.getUTCHours())}:${pad(when.getUTCMinutes())}`];
+// BR-QUESTLINE-S2: an optional trail stamp (questlineStamp) is appended to the run row; empty keeps the default rows.
+export function stampRows({ seed = 0, mode = 'ffa', name = '', run = { peak: 1, kos: 0, cats: 0, dist: 0 }, secs = 0, when = new Date(), trail = '' } = {}) {
+  const stamp = typeof trail === 'string' && trail.trim() ? ` · ${trail.trim()}` : '';
+  return [`PokeIO · ${mode} · seed ${seed}`, `${name || 'Trainer'} · ${label(run, secs)}${stamp}`, `${when.toISOString().slice(0, 10)} ${pad(when.getUTCHours())}:${pad(when.getUTCMinutes())}`];
 }
 
 // Copy the frame and paint the band under it. The output canvas is sized through setupCanvas like every other screen.
