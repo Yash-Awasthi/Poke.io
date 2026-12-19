@@ -169,6 +169,19 @@ export function WorldSnapshot(Base) {
         sites: Array.isArray(this.sites) ? this.sites.length : 0,
         relics: Array.isArray(p.relics) ? p.relics.slice() : [],
         relicTotal: Array.isArray(this.relics) ? this.relics.length : 0,
+        // BR-ACTIVITIES: race state and cooldown appear in mine(p) only while active or cooling, so idle hashes stay unchanged.
+        ...(p.race
+          ? {
+              race: {
+                town: p.race.town,
+                cp: p.race.cp,
+                gates: p.race.gates.map(g => ({ x: g.x, y: g.y })),
+                t: Math.round(p.race.t * 10) / 10,
+                lim: p.race.lim,
+              },
+            }
+          : {}),
+        ...((p.raceCd ?? 0) > 0 ? { raceCd: Math.round(p.raceCd * 10) / 10 } : {}),
       };
     }
   };

@@ -3,6 +3,7 @@ import { DAY, DOT, FLY_COST, T, TILE, TREES, WORLD, angDiff, clamp, natureMul, s
 import { ASSIST, DUEL, HOT, sameTeam } from '../rules.js';
 import { TRAITS } from '../personality.js';
 import { BOND, clampBond } from '../friendship.js';
+import { RACE_FEED } from '../activities.js';
 
 // Arena Trap (BR-SIGNATURE): a live opposing holder within TRAP_RANGE slows the victim and blocks Fly.
 const TRAP_RANGE = 260;
@@ -117,6 +118,7 @@ export function WorldMovement(Base) {
     // Low-level native that bursts out of grass, water or a shaken tree and goes for the trainer who disturbed it.
     fly(p, townId) {
       const t = this.towns[townId];
+      if (p?.race) return this.fx.push({ k: 'txt', id: p.id, s: RACE_FEED.noFly() });
       if (!t || p.dead || p.wild || this.zone || p.calm < 4 || (p.flyCd ?? 0) > this.time) return this.fx.push({ k: 'txt', id: p.id, s: p.calm < 4 ? "Can't fly mid-battle!" : 'Fly is recharging' });
       if (this.arenaTrapped(p)) return this.fx.push({ k: 'txt', id: p.id, s: "Can't fly while trapped!" });
       if (!((p.pts ?? 0) >= FLY_COST)) return this.fx.push({ k: 'txt', id: p.id, s: `Fly costs ${FLY_COST} upgrade point${FLY_COST === 1 ? '' : 's'}` });
@@ -192,6 +194,12 @@ export function WorldMovement(Base) {
       if (Math.hypot(q.x - p.x, q.y - p.y) > DUEL.leash) return this.endDuel(p, 'leash');
     }
     step(p, dt) {
+      // BR-ACTIVITIES: tick the race timer before the dead early-return, and cancel a race if its runner dies.
+      if ((p.raceCd ?? 0) > 0) p.raceCd = Math.max(0, p.raceCd - dt);
+      if (p.race) {
+        if (p.dead) this.endRace(p, 'dead');
+        else this.stepRace(p, dt);
+      }
       if (p.dead) {
         p.deadT += dt;
         if (p.duel) this.endDuel(p, 'gone');

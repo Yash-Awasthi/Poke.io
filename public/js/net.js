@@ -199,6 +199,9 @@ export class Net {
   challenge(id, badges) {
     this.send({ t: 'challenge', id, badges });
   }
+  race() {
+    this.send({ t: 'race', op: 'start' });
+  }
   upgrade(i) {
     this.send({ t: 'up', i });
   }
