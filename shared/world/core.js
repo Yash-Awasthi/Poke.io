@@ -27,6 +27,7 @@ import {
   starterList,
 } from './util.js';
 import { BOT_TIERS, pickTeam } from '../rules.js';
+import { FIELD_WEATHER, fieldBoost, skyWeatherKind, weatherKind, weatherType } from '../fieldWeather.js';
 import { DISCOVER_RADIUS, SITE_TYPES, buildSites, hash32 } from '../sites.js';
 import { buildRelics } from '../story.js';
 import { climateAt as climateForTile, regionSkyPool, seasonPhase } from '../climates.js';
@@ -40,9 +41,12 @@ export function WorldCore(Base = class {}) {
   return class extends Base {
     /**
      * @param {any} data the fetched game data (`data/game.json` or a fixture)
-     * @param {{seed?: number, wilds?: number, mode?: string, quiet?: boolean, teams?: boolean, tier?: string, events?: boolean, trainers?: boolean, story?: boolean, mapFeatures?: boolean}} [opts]
+     * @param {{seed?: number, wilds?: number, mode?: string, quiet?: boolean, teams?: boolean, tier?: string, events?: boolean, trainers?: boolean, story?: boolean, mapFeatures?: boolean, herds?: boolean}} [opts]
      */
-    constructor(data, { seed = randomSeed(), wilds = WILDS, mode = 'ffa', quiet = false, teams = false, tier = 'normal', events = true, trainers = false, story = true, mapFeatures = true } = {}) {
+    constructor(
+      data,
+      { seed = randomSeed(), wilds = WILDS, mode = 'ffa', quiet = false, teams = false, tier = 'normal', events = true, trainers = false, story = true, mapFeatures = true, herds = true } = {},
+    ) {
       super();
       this.d = prep(data);
       this.seed = seed;
@@ -107,6 +111,8 @@ export function WorldCore(Base = class {}) {
       this.legends = Object.keys(data.species).filter(n => data.species[n].leg && data.pokemon[data.species[n].base]);
       this.legendSet = new Set(this.legends);
       if (mode === 'br') this.initZone();
+      // BR-6: one world-level field weather shared by every entity (null when no weather move/ability is active).
+      this.field = null;
       this.sky = REGIONS.map(() => ({ k: 'clear', t: 20 + this.rand() * 60 }));
       // BR-WORLDEVENTS: seeded rare world events (off with events:false or in Battle Royale).
       this.eventsOn = events !== false;
@@ -114,6 +120,11 @@ export function WorldCore(Base = class {}) {
       this.evC = -1;
       // BR-NPCTRAINERS: opt-in travelling trainers (off by default; never in Battle Royale or quiet mode).
       this.trainersOn = trainers === true && mode !== 'br' && !quiet;
+      // BR-HERDS: migrating wild herds with alpha leaders (off with herds:false or in Battle Royale); schedule hashes live in shared/herds.js.
+      this.herdsOn = herds !== false && mode !== 'br';
+      this.herds = new Map();
+      this.herdSeq = 0;
+      this.herdC = -1;
       if (mode !== 'br') this.spawnLeaders();
     }
     // Seeded helpers: the sim never touches host randomness.
@@ -301,6 +312,7 @@ export function WorldCore(Base = class {}) {
     }
     tick(dt) {
       this.time += dt;
+      this.stepField(dt);
       for (const p of this.players.values()) {
         const d0 = Array.isArray(p.disc) ? p.disc.length : 0;
         const r0 = Array.isArray(p.relics) ? p.relics.length : 0;
@@ -337,7 +349,7 @@ export function WorldCore(Base = class {}) {
         }
         if (n.value.a && !this.nearAnchor(n.value.x, n.value.y, FAR)) this.removeOrb(n.value);
       }
-      if (this.rand() < 0.2) for (const p of this.players.values()) if (p.wild && !p.boss && !p.duel && !p.aggro && !this.nearAnchor(p.x, p.y, FAR)) this.players.delete(p.id);
+      if (this.rand() < 0.2) for (const p of this.players.values()) if (p.wild && !p.boss && !p.herd && !p.duel && !p.aggro && !this.nearAnchor(p.x, p.y, FAR)) this.players.delete(p.id);
     }
     daylight() {
       return 0.5 - 0.5 * Math.cos((this.time / DAY) * Math.PI * 2 + Math.PI * 0.6);
@@ -363,6 +375,45 @@ export function WorldCore(Base = class {}) {
     }
     skyAt(x, y) {
       return this.sky[this.regionOf(x, y)].k;
+    }
+    // BR-6: field weather state. One shared field overrides the regional sky while active; no RNG is drawn.
+    fieldKind() {
+      const f = this.field;
+      return f && f.t > 0 && Object.hasOwn(FIELD_WEATHER.kinds, f.k) ? f.k : null;
+    }
+    setWeather(v, time = FIELD_WEATHER.time, by = null) {
+      const k = weatherKind(v);
+      if (!k) return null;
+      const f = { k, t: Number.isFinite(time) && time > 0 ? time : FIELD_WEATHER.time, by: by?.id ?? null };
+      this.field = f;
+      return f;
+    }
+    clearWeather() {
+      this.field = null;
+    }
+    stepField(dt) {
+      const f = this.field;
+      if (!f) return;
+      if (Number.isFinite(f.t) && (f.t -= dt) <= 0) this.field = null;
+    }
+    // Effective weather kind at a world position: active field weather wins over the region sky.
+    weatherAt(x, y) {
+      const k = this.fieldKind();
+      if (k) return k;
+      return skyWeatherKind(this.skyAt(x ?? 0, y ?? 0));
+    }
+    weatherTypeAt(p) {
+      const k = this.weatherAt(p?.x ?? 0, p?.y ?? 0);
+      return k ? weatherType(k) : null;
+    }
+    fieldMul(type) {
+      return fieldBoost(this.fieldKind(), type);
+    }
+    // Terrain weather only affects grounded entities: Flying types and levitators float above it.
+    grounded(p) {
+      if (!p) return false;
+      const types = Array.isArray(p.types) ? p.types : [];
+      return !types.includes('flying') && !p.A?.hover;
     }
     flush() {
       this.fx = [];

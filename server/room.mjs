@@ -1,6 +1,7 @@
 import { tableLine } from '../shared/daily.js';
 import { BASE_DECOR } from '../shared/bases.js';
 import { CANDY } from '../shared/candy.js';
+import { achievementPublicTitle } from '../shared/achievements.js';
 
 // One snapshot, serialised once. Every entity becomes a string a single time; a client's message is then just a
 // filter over references plus a join, so a full room costs one serialisation per entity, not one per client.
@@ -12,7 +13,20 @@ export function encodeSnapshot(snap, view = VIEW) {
     fx = items(snap.fx);
   // Same keys and the same undefined-dropping as JSON.stringify of an object, so `br: undefined` never leaks as
   // the literal string "undefined".
-  const meta = JSON.stringify({ t: snap.t, n: snap.n, br: snap.br, day: snap.day, sky: snap.sky, sites: snap.sites, ev: snap.ev, ex: snap.ex, tc: snap.tc, sv: snap.sv }).slice(1, -1);
+  const meta = JSON.stringify({
+    t: snap.t,
+    n: snap.n,
+    br: snap.br,
+    day: snap.day,
+    sky: snap.sky,
+    sites: snap.sites,
+    ev: snap.ev,
+    ex: snap.ex,
+    tc: snap.tc,
+    sv: snap.sv,
+    fw: snap.fw,
+    herds: snap.herds,
+  }).slice(1, -1);
   const join = (list, keep) => {
     let out = '[';
     let first = true;
@@ -69,8 +83,10 @@ const num = (v, lo, hi, d = 0) => (Number.isFinite(v) ? Math.max(lo, Math.min(hi
 export function cleanOpts(o) {
   const mastery = Math.max(0, Math.min(5, o?.mastery | 0)),
     shiny = !!o?.shiny,
+    title = achievementPublicTitle(o?.title),
     start = Number.isFinite(o?.start) ? Math.max(0, Math.min(CANDY.maxBonus, Math.floor(o.start))) : 0;
-  return start > 0 ? { mastery, shiny, start } : { mastery, shiny };
+  // BR-ACHIEVEMENTS-S2: the equipped title travels as a canonical display name; empty/unknown titles are omitted.
+  return { mastery, shiny, ...(start > 0 ? { start } : {}), ...(title ? { title } : {}) };
 }
 
 export function intent(m) {
@@ -118,6 +134,7 @@ export function createRoom({ world, mode = 'ffa', max = 30, bots = 20, view = VI
     social: m => m.op === 'team' || ((m.op === 'trade' || m.op === 'duel') && Number.isInteger(m.id) && m.id > 0),
     hosted: m => m.op === 'tournament' || m.op === 'survey',
     respawn: m => typeof m.sp === 'string' && m.sp.length > 0 && m.sp.length <= 40,
+    title: m => typeof m.id === 'string' && (m.id === '' || achievementPublicTitle(m.id) !== ''),
     chat: m => typeof m.s === 'string',
   };
 
@@ -157,6 +174,7 @@ export function createRoom({ world, mode = 'ffa', max = 30, bots = 20, view = VI
     social: (m, p) => world.socialAction(p, m.op, m.id),
     hosted: (m, p) => world.hostedAction(p, m.op),
     respawn: (m, p) => world.respawn(p, m.sp, cleanOpts(m.opts)),
+    title: (m, p) => world.setAchievementTitle(p, m.id),
     chat: (m, p) => {
       const s = m.s.trim().slice(0, 120),
         at = now();

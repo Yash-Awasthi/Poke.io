@@ -574,7 +574,7 @@ test('client and room wiring: KeyE, coop wrappers, schema/action, badges, map li
   const room = src('../server/room.mjs');
   assert.ok(room.includes("coop: m => m.op === 'start'"));
   assert.ok(room.includes('coop: (m, p) => world.startExpedition(p)'));
-  assert.ok(room.includes('ev: snap.ev, ex: snap.ex'));
+  assert.ok(room.replace(/\s+/g, ' ').includes('ev: snap.ev, ex: snap.ex'));
   const rend = src('../public/js/render.js');
   assert.ok(rend.includes('drawExpeditionMarker(g, snap.ex, now, z)'));
   assert.ok(rend.includes('function drawExpeditionMarker('));
