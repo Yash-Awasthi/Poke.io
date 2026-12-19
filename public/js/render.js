@@ -12,7 +12,7 @@ import { researchStops } from '/shared/researchStops.js';
 import { buildRelics, RELIC } from '/shared/story.js';
 import { climateAt as climateForTile, climateTintRgb, climateAmbientFx, seasonPhase } from '/shared/climates.js';
 import { rng } from './art/geom.js';
-import { featureDrawWorld, featureDrawHud } from './features/registry.js';
+import { featureDrawUnderWorld, featureDrawWorld, featureDrawHud, featureEntityTint } from './features/registry.js';
 import {
   makeCenter,
   makeGym,
@@ -529,6 +529,31 @@ class RendererBase {
       this.cam.z += (zt - this.cam.z) * 0.05;
     }
     if (!mp) this.follow = null;
+    // One feature context per frame, shared by underWorld/drawWorld/drawHud and entity hooks.
+    // renderer.featureContext is set by main.js (seed/life/runMode/inGame/spectating/presentation).
+    const fc = this.featureContext && typeof this.featureContext === 'object' ? this.featureContext : {};
+    const fstate = {
+      id: me?.id ?? null,
+      snap,
+      f: snap?.f || {},
+      me,
+      now,
+      W,
+      H,
+      dpr,
+      seed: fc.seed ?? 0,
+      life: fc.life ?? null,
+      runMode: fc.runMode ?? null,
+      inGame: fc.inGame ?? false,
+      spectating: fc.spectating ?? false,
+      menu: fc.menu ?? false,
+      replay: fc.replay ?? false,
+      inDeath: fc.inDeath ?? false,
+      audio: fc.audio ?? null,
+      presentationQueue: fc.presentationQueue ?? null,
+      settings: fc.settings ?? null,
+    };
+    this._fstate = fstate;
     this.shake = shakeAllowed(this.opts) ? this.shake * Math.max(0, 1 - dt * 8) : 0;
     const sx = this.shake > 0.01 ? (Math.random() - 0.5) * this.shake : 0,
       sy = this.shake > 0.01 ? (Math.random() - 0.5) * this.shake : 0;
@@ -657,6 +682,10 @@ class RendererBase {
     // 4b. BR-CATCH duels: dashed arena ring around each live pair, under orbs/entities.
     this.drawDuels(snap, cx, cy, z, now, M, vis);
 
+    // 4c. Client features under entities (camera transform is active, same space as drawWorld).
+    camSet();
+    featureDrawUnderWorld(g, { x: cx, y: cy, z, sx, sy }, fstate);
+
     // 5. Static pickups.
     let orbDrawn = 0;
     if (orbs && typeof orbs.values === 'function') {
@@ -776,7 +805,6 @@ class RendererBase {
     drawParticles(g, this.parts, now, dt, { partsCap: M.partsCap, motion: !!M.motion, particles: this.opts.particles });
 
     // 10b. Client features in world space (camera transform is active).
-    const fstate = { id: me?.id ?? null, snap, f: snap?.f || {}, me, now, W, H, dpr };
     featureDrawWorld(g, { x: cx, y: cy, z, sx, sy }, fstate);
 
     // 11. Screen-space labels with HUD safe-rect clamp.
@@ -1178,6 +1206,7 @@ class RendererBase {
     const plain = this.spriteStyle === 'plain' || this.opts?.spriteStyle === 'plain';
     const motion = !!this.opts.motion;
     const mod = modulationFor({ flash: st.flashOn, roll: !!p.rl, protect: !!p.pt, status: p.s || null, shiny: !!p.sh, boss: !!p.b }, now, { motion });
+    const tint = featureEntityTint(this._fstate, p);
 
     if (img?.complete && img.naturalWidth) {
       const feet = this.world?.tile((p.x / TILE) | 0, ((p.y + p.r * 0.7) / TILE) | 0);
@@ -1214,6 +1243,15 @@ class RendererBase {
         else {
           g.globalAlpha = mod.alpha;
           g.drawImage(img, bx.x, bx.y, bx.w, bx.h, -w / 2, -h, w, h);
+        }
+        // Optional per-entity appearance hook: a function or { draw(g,p,info) } called in sprite space.
+        if (tint) {
+          const drawTint = typeof tint === 'function' ? tint : typeof tint.draw === 'function' ? tint.draw : null;
+          if (drawTint) {
+            try {
+              drawTint.call(tint, g, p, { bx, w, h, z, now, isMe, me, alpha: mod.alpha });
+            } catch {}
+          }
         }
         g.restore();
       } else this.drawFallbackMon(g, p, type, z);
