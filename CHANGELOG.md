@@ -10,6 +10,10 @@ data manifest.
 
 ### Added
 
+- Wave 4 feature modules: emerald-controls, slot-cast, route-graph, trail-signs, orb-beacon, night-scout, move-depth, move-tags. Fixes 0-5a run-nodes typecheck and 0-5b playtest baseline landed. Smoke 60 modules ok; 858/859 tests (0-6a typecheck fix card open).
+
+### Added
+
 - Wave 3 feature modules: team-objectives, spar-circuit, tourney-board, rally-beacon, stop-patrol, stop-circuit, geyser-field, aurora-sky, region-badges, first-trail, daily-modifiers, team-relay, run-nodes, daily-draft, discovery-keep, auto-swap, climate-survey, seasonal-bounty, sound-mix, sound-cut, form-cries, sound-options. Fixes 0-4a typecheck, 0-4b keymap-help tools button, 0-4c playtest gating landed. Smoke 52 modules ok; two residual regressions carded 0-5a/b.
 
 ### Added
