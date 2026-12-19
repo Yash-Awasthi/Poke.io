@@ -1,3 +1,4 @@
+import { questlineDefaults } from '../../shared/questline.js';
 // Trainer profile kept in this browser: Pokédex, unlocked starters, per-line catch mastery, shiny unlocks, lifetime stats.
 const KEY = 'pokeio-profile';
 export const STARTERS = [
@@ -41,6 +42,8 @@ export class Profile {
       saved = JSON.parse(localStorage.getItem(KEY)) || {};
     } catch {}
     this.p = { seen: {}, caught: {}, lines: {}, shiny: {}, best: 0, kos: 0, wins: 0, raids: 0, games: 0, ...saved };
+    // BR-QUESTLINE: region trail ledger; legacy or malformed saved values collapse to a clean object.
+    this.p.questlines = questlineDefaults(this.p.questlines);
     this.dirty = false;
   }
 

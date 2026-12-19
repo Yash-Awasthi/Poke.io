@@ -15,12 +15,13 @@ function pool(data, r) {
 }
 
 // The widest region has around 450 natives, so each row carries the count plus a short sample of names.
-export function regionRows(data, { towns = [], visited = new Set(), badges = () => [], champs = () => 0, here = -1, sample = 4 } = {}) {
+export function regionRows(data, { towns = [], visited = new Set(), badges = () => [], champs = () => 0, here = -1, sample = 4, questlines = null } = {}) {
   let all = CACHE.get(data);
   if (!all) CACHE.set(data, (all = REGIONS.map(r => pool(data, r))));
   return REGIONS.map((r, i) => {
     const mine = towns.filter(t => t.region === i),
-      list = all[i];
+      list = all[i],
+      q = typeof questlines === 'function' ? questlines(i) : null;
     return {
       i,
       name: r.n,
@@ -31,6 +32,7 @@ export function regionRows(data, { towns = [], visited = new Set(), badges = () 
       badges: badges(i).length,
       badgeTotal: r.gyms.length,
       champs: champs(i) || 0,
+      ...(q ? { q } : {}),
       natives: { count: list.length, names: list.slice(0, sample), more: Math.max(0, list.length - sample) },
     };
   });
