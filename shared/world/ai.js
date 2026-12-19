@@ -127,12 +127,21 @@ export function WorldAi(Base) {
       if ([...this.players.values()].filter(q => q.wild).length > this.wildTarget + 20) return;
       const region = this.regionOf(p.x, p.y),
         cid = this.climateAt(x, y),
+        list = Array.isArray(types) ? types : [],
+        ctypes = climateById(cid)?.types || [],
+        typeOk = list.length ? b => this.typed(b, list, region) : null,
+        climateOk = ctypes.length ? b => this.typed(b, ctypes, region) : null,
+        filters = [],
         L = clamp(p.lvl - 2 - ((this.rand() * 4) | 0) + climateLevelShift(cid), 2, 100);
-      const { base, sp } = this.lineAt(
-        0,
-        b => this.inGen(b, region) && this.typed(b, types, region),
-        b => this.typed(b, types, region),
-      );
+      // BR-CLIMATE-S3: ambushers prefer a species matching both the trigger types and the local climate, then type, then climate.
+      if (typeOk && climateOk)
+        filters.push(
+          b => this.inGen(b, region) && typeOk(b) && climateOk(b),
+          b => typeOk(b) && climateOk(b),
+        );
+      if (typeOk) filters.push(b => this.inGen(b, region) && typeOk(b), typeOk);
+      if (climateOk) filters.push(b => this.inGen(b, region) && climateOk(b), climateOk);
+      const { base, sp } = this.lineAt(0, ...filters);
       const w = this.place(this.addPlayer('', base, { wild: true }), base, sp, L, x, y);
       w.aggro = p.id;
       w.aggroT = 6 + climateAggroBonus(cid);
@@ -492,14 +501,19 @@ export function WorldAi(Base) {
         league = L.npc.kind === 'league';
       const lvl = clamp(ch.lvl + 2 + (league ? 3 + L.npc.stage : L.npc.idx >> 1), 5, 100);
       const stage = clamp(this.depthOf(ch.sp) + (league || L.npc.idx >= 5 ? 1 : 0), 0, 2);
-      const picks = [0, 1].map(
-        () =>
-          this.lineAt(
-            stage,
-            b => this.typed(b, [type], L.npc.region) && this.inGen(b, L.npc.region),
-            b => this.typed(b, [type], L.npc.region),
-          ).sp,
-      );
+      // BR-CLIMATE-S3: leaders prefer Pokemon matching both their gym type and the climate around their home town.
+      const cid = this.climateAt(L.home[0], L.home[1]),
+        ctypes = climateById(cid)?.types || [],
+        typeOk = b => this.typed(b, [type], L.npc.region),
+        climateOk = ctypes.length ? b => this.typed(b, ctypes, L.npc.region) : null,
+        pools = [];
+      if (climateOk)
+        pools.push(
+          b => typeOk(b) && climateOk(b) && this.inGen(b, L.npc.region),
+          b => typeOk(b) && climateOk(b),
+        );
+      pools.push(b => typeOk(b) && this.inGen(b, L.npc.region), typeOk);
+      const picks = [0, 1].map(() => this.lineAt(stage, ...pools).sp);
       const team = [...picks, this.d.species[ace] ? ace : picks[0]].map((sp, i) => {
         this.place(L, this.rootOf(sp), sp, lvl + (i === 2 ? 2 : 0), ...L.home);
         return this.pack(L);
