@@ -450,6 +450,12 @@ export class Renderer {
       const hy = Number.isFinite(ev.y) ? ev.y : Number.isFinite(p?.y) ? p.y - (Number.isFinite(p?.r) ? p.r : 0) : NaN;
       if (Number.isFinite(hx) && Number.isFinite(hy))
         emit(hx, hy + 8, 12, [FX_TOKENS.healCore, FX_TOKENS.heal, FX_TOKENS.white], { dir: -Math.PI / 2, spread: 2.2, spd: 80, up: 30, life: 0.7, size: 3, jit: 18, shape: 'plus' });
+    } else if (ev.k === 'play') {
+      // BR-BASES-S2: camp play burst around the active partner and bench.
+      const px = Number.isFinite(ev.x) ? ev.x : Number.isFinite(p?.x) ? p.x : NaN;
+      const py = Number.isFinite(ev.y) ? ev.y : Number.isFinite(p?.y) ? p.y - 12 : NaN;
+      if (Number.isFinite(px) && Number.isFinite(py))
+        emit(px, py, 14, [FX_TOKENS.level, FX_TOKENS.buff, FX_TOKENS.paper], { dir: -Math.PI / 2, spread: 2.4, spd: 110, up: 80, life: 0.7, size: 3, jit: 20, shape: 'star' });
     }
     const life = lifeFor(ev) || (ev.k === 'heal' ? HEAL_FX_LIFE : 0);
     if (life > 0 && ev.x !== undefined) this.pushFx({ ...ev, t0: now, life });
@@ -641,16 +647,21 @@ export class Renderer {
     }
     if (me?.fish && Number.isFinite(me.fish.bx) && Number.isFinite(me.fish.by) && vis(me.fish.bx, me.fish.by, 80)) drawFishBobber(g, me.fish.bx, me.fish.by, !!me.fish.bite, now, z);
 
-    // 3d. BR-BASES: player camps (radius ring, tent and decoration dots) drawn under entities; FX_TOKENS only.
+    // 3d. BR-BASES: player camps (radius ring, tent, decoration glyphs and crafted art) drawn under entities; FX_TOKENS only.
     for (const p of snap.p || []) {
       const b = p.camp;
-      if (!b || !Number.isFinite(b.x) || !Number.isFinite(b.y) || !vis(b.x, b.y, 260)) continue;
-      drawBaseMarker(g, b, now, z);
+      if (!b || !Number.isFinite(b.x) || !Number.isFinite(b.y) || !vis(b.x, b.y, 320)) continue;
+      drawBaseMarker(g, b, now, z, p.campC);
     }
 
     // 3e. BR-COOP: active expedition ring drawn under entities; colors come only from FX_TOKENS.
     if (snap.ex && Number.isFinite(snap.ex.x) && Number.isFinite(snap.ex.y) && vis(snap.ex.x, snap.ex.y, (snap.ex.r || 240) + 60)) {
       drawExpeditionMarker(g, snap.ex, now, z);
+    }
+
+    // 3f. BR-BASES-S2: active camp defense ring drawn under entities; colors come only from FX_TOKENS.
+    if (snap.def && Number.isFinite(snap.def.x) && Number.isFinite(snap.def.y) && vis(snap.def.x, snap.def.y, (snap.def.r || 190) + 60)) {
+      drawDefenseMarker(g, snap.def, now, z);
     }
 
     // 4. Battle-royale ring floor decal (moved before orbs/entities).
@@ -2492,8 +2503,134 @@ function drawFishBobber(g, x, y, bite, now, z = 1) {
   g.restore();
 }
 
-// BR-BASES: camp marker under entities; dashed radius ring, tent glyph and one dot per placed decoration.
-function drawBaseMarker(g, b, now, z = 1) {
+// BR-BASES-S2: one small glyph per placed decoration or crafted art piece; colours come only from FX_TOKENS.
+function drawBaseGlyph(g, id, x, y, s) {
+  if (typeof id !== 'string' || !id) return;
+  g.save();
+  g.translate(x, y);
+  g.lineWidth = 2 / s;
+  g.strokeStyle = FX_TOKENS.ink;
+  if (id === 'lantern') {
+    g.fillStyle = FX_TOKENS.level;
+    g.beginPath();
+    g.arc(0, 0, 5 / s, 0, Math.PI * 2);
+    g.fill();
+    g.stroke();
+    g.beginPath();
+    g.moveTo(0, -8 / s);
+    g.lineTo(0, -5 / s);
+    g.stroke();
+  } else if (id === 'cot') {
+    g.fillStyle = FX_TOKENS.paper;
+    g.fillRect(-7 / s, -2 / s, 14 / s, 5 / s);
+    g.strokeRect(-7 / s, -2 / s, 14 / s, 5 / s);
+  } else if (id === 'berry-pot') {
+    g.fillStyle = FX_TOKENS.ballRed;
+    g.beginPath();
+    g.arc(0, 1 / s, 5 / s, 0, Math.PI);
+    g.closePath();
+    g.fill();
+    g.stroke();
+    g.fillStyle = FX_TOKENS.heal;
+    g.beginPath();
+    g.arc(0, -3 / s, 2.4 / s, 0, Math.PI * 2);
+    g.fill();
+  } else if (id === 'banner') {
+    g.fillStyle = FX_TOKENS.captureRed;
+    g.beginPath();
+    g.moveTo(-4 / s, -7 / s);
+    g.lineTo(7 / s, -4 / s);
+    g.lineTo(-4 / s, 0);
+    g.closePath();
+    g.fill();
+    g.stroke();
+    g.beginPath();
+    g.moveTo(-4 / s, -7 / s);
+    g.lineTo(-4 / s, 8 / s);
+    g.stroke();
+  } else if (id === 'signpost') {
+    g.fillStyle = FX_TOKENS.paper;
+    g.fillRect(-6 / s, -6 / s, 12 / s, 6 / s);
+    g.strokeRect(-6 / s, -6 / s, 12 / s, 6 / s);
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.lineTo(0, 8 / s);
+    g.stroke();
+  } else if (id === 'windchime') {
+    g.strokeStyle = FX_TOKENS.paper;
+    g.beginPath();
+    g.moveTo(-3 / s, -3 / s);
+    g.lineTo(-3 / s, 6 / s);
+    g.moveTo(2 / s, -5 / s);
+    g.lineTo(2 / s, 4 / s);
+    g.stroke();
+    g.fillStyle = FX_TOKENS.shield;
+    g.beginPath();
+    g.arc(-3 / s, 6 / s, 1.8 / s, 0, Math.PI * 2);
+    g.arc(2 / s, 4 / s, 1.8 / s, 0, Math.PI * 2);
+    g.fill();
+  } else if (id === 'herb-garden') {
+    g.fillStyle = FX_TOKENS.heal;
+    g.beginPath();
+    g.ellipse(-4 / s, 0, 4 / s, 2.4 / s, -0.6, 0, Math.PI * 2);
+    g.fill();
+    g.stroke();
+    g.beginPath();
+    g.ellipse(4 / s, 0, 4 / s, 2.4 / s, 0.6, 0, Math.PI * 2);
+    g.fill();
+    g.stroke();
+    g.beginPath();
+    g.moveTo(0, -1 / s);
+    g.lineTo(0, 7 / s);
+    g.stroke();
+  } else if (id === 'training-post') {
+    g.fillStyle = FX_TOKENS.buff;
+    g.beginPath();
+    g.moveTo(0, -7 / s);
+    g.lineTo(6 / s, 0);
+    g.lineTo(0, 7 / s);
+    g.lineTo(-6 / s, 0);
+    g.closePath();
+    g.fill();
+    g.stroke();
+  } else if (id === 'hearth-stone') {
+    g.fillStyle = FX_TOKENS.super;
+    g.beginPath();
+    g.arc(0, 2 / s, 5 / s, 0, Math.PI * 2);
+    g.fill();
+    g.stroke();
+    g.fillStyle = FX_TOKENS.level;
+    g.beginPath();
+    g.moveTo(0, -7 / s);
+    g.lineTo(3 / s, -1 / s);
+    g.lineTo(-3 / s, -1 / s);
+    g.closePath();
+    g.fill();
+  } else if (id === 'watch-bell') {
+    g.fillStyle = FX_TOKENS.level;
+    g.beginPath();
+    g.arc(0, 0, 5 / s, Math.PI, 0);
+    g.lineTo(6 / s, 5 / s);
+    g.lineTo(-6 / s, 5 / s);
+    g.closePath();
+    g.fill();
+    g.stroke();
+    g.fillStyle = FX_TOKENS.ink;
+    g.beginPath();
+    g.arc(0, 6 / s, 1.6 / s, 0, Math.PI * 2);
+    g.fill();
+  } else {
+    g.fillStyle = FX_TOKENS.buff;
+    g.beginPath();
+    g.arc(0, 0, 4 / s, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.restore();
+}
+
+// BR-BASES: camp marker under entities; dashed radius ring, tent glyph, base decoration glyphs (up to four)
+// and crafted art glyphs from the row's campC list (up to four).
+function drawBaseMarker(g, b, now, z = 1, crafts = null) {
   if (!g || !Number.isFinite(b.x) || !Number.isFinite(b.y)) return;
   const s = z || 1,
     r = Number.isFinite(b.r) && b.r > 0 ? b.r : 150;
@@ -2518,13 +2655,55 @@ function drawBaseMarker(g, b, now, z = 1) {
   g.closePath();
   g.fill();
   g.stroke();
-  const n = Array.isArray(b.d) ? Math.min(b.d.length, 4) : 0;
-  for (let i = 0; i < n; i++) {
+  const baseList = Array.isArray(b.d) ? b.d : [];
+  for (let i = 0; i < 4; i++) {
     const a = (Math.PI * 2 * i) / 4 + Math.PI / 4;
-    g.fillStyle = FX_TOKENS.buff;
+    const gx = (Math.cos(a) * 34) / s,
+      gy = (Math.sin(a) * 20) / s;
+    if (i < baseList.length) drawBaseGlyph(g, baseList[i], gx, gy, s);
+    else if (i < 4 && baseList.length === 0) {
+      // No decorations placed yet: keep the four empty dot sockets so an undecorated camp still reads as a camp.
+      g.fillStyle = FX_TOKENS.buff;
+      g.beginPath();
+      g.arc(gx, gy, 2.5 / s, 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+  const craftList = Array.isArray(crafts) ? crafts : [];
+  for (let i = 0; i < 4 && i < craftList.length; i++) {
+    const a = (Math.PI * 2 * i) / 4;
+    drawBaseGlyph(g, craftList[i], (Math.cos(a) * 54) / s, (Math.sin(a) * 32) / s, s);
+  }
+  g.restore();
+}
+
+// BR-BASES-S2: active camp defense marker; dashed danger ring and one pip per wave (cleared waves filled).
+function drawDefenseMarker(g, def, now, z = 1) {
+  if (!g || !def || !Number.isFinite(def.x) || !Number.isFinite(def.y)) return;
+  const s = z || 1,
+    r = Number.isFinite(def.r) && def.r > 0 ? def.r : 190;
+  g.save();
+  g.translate(def.x, def.y);
+  g.globalAlpha = 0.4;
+  g.strokeStyle = FX_TOKENS.danger;
+  g.lineWidth = 3 / s;
+  if (typeof g.setLineDash === 'function') g.setLineDash([12 / s, 8 / s]);
+  g.beginPath();
+  g.ellipse(0, 0, r, r * 0.55, 0, 0, Math.PI * 2);
+  g.stroke();
+  if (typeof g.setLineDash === 'function') g.setLineDash([]);
+  g.globalAlpha = 0.9;
+  const waves = Math.max(1, Math.min(6, Number.isFinite(def.waves) ? def.waves : 3));
+  const cur = Number.isFinite(def.wave) ? def.wave : 0;
+  for (let i = 0; i < waves; i++) {
+    const px = (-(waves - 1) * 12 + i * 24) / s;
+    g.fillStyle = i < cur ? FX_TOKENS.dangerHot : FX_TOKENS.paper;
+    g.strokeStyle = FX_TOKENS.ink;
+    g.lineWidth = 2 / s;
     g.beginPath();
-    g.arc((Math.cos(a) * 34) / s, (Math.sin(a) * 20) / s, 4 / s, 0, Math.PI * 2);
+    g.arc(px, -34 / s, 6 / s, 0, Math.PI * 2);
     g.fill();
+    g.stroke();
   }
   g.restore();
 }

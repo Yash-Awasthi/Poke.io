@@ -70,6 +70,7 @@ export function WorldSnapshot(Base) {
                 ...(p.eggBoost && p.eggBoost.left > 0 ? { egb: 1 } : {}),
               }
             : {}),
+          ...(p.camp && Array.isArray(p.campCraft) && p.campCraft.length ? { campC: p.campCraft.slice() } : {}),
           // BR-HERDS: herd id + alpha flag only for herd members, so herd-free rows keep their exact legacy shape.
           ...(p.herd ? { hd: p.herd, al: p.alpha ? 1 : 0 } : {}),
         });
@@ -117,6 +118,7 @@ export function WorldSnapshot(Base) {
         ev: this.ev ? { k: this.ev.k, r: this.ev.r, ph: this.ev.ph, t: Math.ceil(Math.max(0, this.ev.t)) } : null,
         ...(this.field ? { fw: { k: fk, t: Number.isFinite(this.field.t) ? Math.ceil(Math.max(0, this.field.t)) : 0 } } : {}),
         ...(this.exp ? { ex: this.expeditionSnapshot() } : {}),
+        ...(this.defense ? { def: this.defenseSnapshot() } : {}),
         ...(this.tc ? { tc: this.tcSnapshot() } : {}),
         ...(this.survey ? { sv: this.surveySnapshot() } : {}),
         ...(lb.length ? { lb } : {}),
@@ -270,6 +272,7 @@ export function WorldSnapshot(Base) {
         ...(p.act && typeof p.act === 'object' ? { act: { pts: p.act.pts | 0, medals: p.act.medals && typeof p.act.medals === 'object' ? { ...p.act.medals } : {} } } : {}),
         ...((p.actCd ?? 0) > 0 ? { actCd: Math.round(p.actCd * 10) / 10 } : {}),
         ...(p.camp ? { camp: this.baseMine(p) } : {}),
+        ...(p.camp ? { camp2: this.campS2Mine(p) } : {}),
         ...(this.exp && this.exp.members && this.exp.members.has(p.id) ? { ex: this.expeditionMine(p) } : {}),
         ...(typeof this.eggMine === 'function' ? this.eggMine(p) : {}),
       };

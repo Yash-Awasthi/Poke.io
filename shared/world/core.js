@@ -80,6 +80,9 @@ export function WorldCore(Base = class {}) {
       this.exp = null;
       this.expSeq = 0;
       this.expLog = [];
+      // BR-BASES-S2: active camp defense wave state (null while idle) and its sequence counter.
+      this.defense = null;
+      this.defenseSeq = 0;
       // BR-SOCIAL: active Team Challenge and its cooldown timer.
       this.tc = null;
       this.tcCd = 0;
@@ -339,6 +342,7 @@ export function WorldCore(Base = class {}) {
       this.stepEvents(dt);
       if (this.trainersOn) this.upkeepWanderers();
       if (this.exp) this.stepExpedition(dt);
+      if (this.defense) this.stepDefense(dt);
       this.stepTeamChallenge(dt);
       this.stepHosted(dt);
       const want = Math.min(ORBS, 1000 * Math.max(1, this.anchors().length));

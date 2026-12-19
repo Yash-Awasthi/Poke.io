@@ -1,5 +1,5 @@
 import { tableLine } from '../shared/daily.js';
-import { BASE_DECOR } from '../shared/bases.js';
+import { BASE_CRAFTS, BASE_DECOR } from '../shared/bases.js';
 import { CANDY } from '../shared/candy.js';
 import { eggPouchDefaults, eggPouchEmpty } from '../shared/eggs.js';
 import { achievementPublicTitle } from '../shared/achievements.js';
@@ -27,6 +27,7 @@ export function encodeSnapshot(snap, view = VIEW) {
     sv: snap.sv,
     lb: snap.lb,
     fw: snap.fw,
+    def: snap.def,
     herds: snap.herds,
   }).slice(1, -1);
   const join = (list, keep) => {
@@ -141,7 +142,19 @@ export function createRoom({ world, mode = 'ffa', max = 30, bots = 20, view = VI
     fish: m => m.op === 'start' || m.op === 'reel',
     contest: m => m.op === 'start',
     bracket: m => m.op === 'start',
-    base: m => m.op === 'pitch' || m.op === 'huddle' || (m.op === 'decor' && Number.isInteger(m.k) && m.k >= 0 && m.k < BASE_DECOR.length),
+    base: m =>
+      m.op === 'pitch' ||
+      m.op === 'huddle' ||
+      m.op === 'store' ||
+      m.op === 'take' ||
+      m.op === 'play' ||
+      m.op === 'visit' ||
+      m.op === 'travel' ||
+      m.op === 'defend' ||
+      (m.op === 'decor' && Number.isInteger(m.k) && m.k >= 0 && m.k < BASE_DECOR.length) ||
+      (m.op === 'craft' && Number.isInteger(m.k) && m.k >= 0 && m.k < BASE_CRAFTS.length) ||
+      (m.op === 'deposit' && Number.isInteger(m.k) && m.k >= 0 && m.k < 2) ||
+      (m.op === 'withdraw' && Number.isInteger(m.k) && m.k >= 0 && m.k < 30),
     coop: m => m.op === 'start',
     raid: m => m.op === 'start',
     invite: m => m.op === 'expedition',
@@ -186,7 +199,20 @@ export function createRoom({ world, mode = 'ffa', max = 30, bots = 20, view = VI
     fish: (m, p) => world.fishAction(p, m.op),
     contest: (m, p) => world.startContest(p),
     bracket: (m, p) => world.startBracket(p),
-    base: (m, p) => (m.op === 'pitch' ? world.pitchBase(p) : m.op === 'huddle' ? world.huddleBase(p) : world.decorateBase(p, m.k)),
+    base: (m, p) => {
+      if (m.op === 'pitch') return world.pitchBase(p);
+      if (m.op === 'huddle') return world.huddleBase(p);
+      if (m.op === 'decor') return world.decorateBase(p, m.k);
+      if (m.op === 'craft') return world.craftBase(p, m.k);
+      if (m.op === 'store') return world.storeBaseItem(p);
+      if (m.op === 'take') return world.takeBaseItem(p);
+      if (m.op === 'deposit') return world.depositBasePc(p, m.k);
+      if (m.op === 'withdraw') return world.withdrawBasePc(p, m.k);
+      if (m.op === 'play') return world.playBase(p);
+      if (m.op === 'visit') return world.visitBase(p);
+      if (m.op === 'travel') return world.travelBase(p);
+      return world.startDefense(p);
+    },
     coop: (m, p) => world.startExpedition(p),
     raid: (m, p) => world.startRaidCharter(p),
     invite: (m, p) => world.inviteExpedition(p),
