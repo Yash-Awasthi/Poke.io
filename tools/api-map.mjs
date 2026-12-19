@@ -2,9 +2,24 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isFeatureName, isHelperName, isPartPath } from './feature-files.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const OUT = path.join(ROOT, '.loop', 'api.md');
+const argv = process.argv.slice(2);
+const flagValue = flag => {
+  const i = argv.indexOf(flag);
+  return i >= 0 && i + 1 < argv.length ? argv[i + 1] : null;
+};
+const outArg = flagValue('--out');
+const OUT = outArg ? path.resolve(process.cwd(), outArg) : path.join(ROOT, '.loop', 'api.md');
+const SECTION_NAMES = ['shared', 'client', 'server', 'tools'];
+const sectionArg = flagValue('--sections');
+const sections = new Set(
+  (sectionArg ?? 'shared,client')
+    .split(',')
+    .map(s => s.trim())
+    .filter(s => SECTION_NAMES.includes(s)),
+);
 const GENERATED = new Set(['shared/features/index.js', 'public/js/features/index.js']);
 const MAX_SIG = 150;
 const KEYWORDS = new Set(['if', 'for', 'while', 'do', 'switch', 'catch', 'try', 'else', 'return', 'throw', 'new', 'typeof', 'void', 'delete', 'await', 'yield', 'super', 'this', 'constructor']);
@@ -38,23 +53,34 @@ function mask(src) {
   const out = src.split('');
   let i = 0;
   while (i < src.length) {
-    const c = src[i], n = src[i + 1];
+    const c = src[i],
+      n = src[i + 1];
     if (c === '/' && n === '/') while (i < src.length && src[i] !== '\n') out[i++] = ' ';
     else if (c === '/' && n === '*') {
-      out[i++] = ' '; out[i++] = ' ';
+      out[i++] = ' ';
+      out[i++] = ' ';
       while (i < src.length && !(src[i] === '*' && src[i + 1] === '/')) {
         if (src[i] !== '\n') out[i] = ' ';
         i++;
       }
-      if (i < src.length) { out[i++] = ' '; if (i < src.length) out[i++] = ' '; }
+      if (i < src.length) {
+        out[i++] = ' ';
+        if (i < src.length) out[i++] = ' ';
+      }
     } else if (c === '"' || c === "'" || c === '`') {
       const quote = c;
       i++;
       while (i < src.length && src[i] !== quote) {
         if (src[i] === '\\') {
           out[i] = ' ';
-          if (i + 1 < src.length) { if (src[i + 1] !== '\n') out[i + 1] = ' '; i += 2; } else i++;
-        } else { if (src[i] !== '\n') out[i] = ' '; i++; }
+          if (i + 1 < src.length) {
+            if (src[i + 1] !== '\n') out[i + 1] = ' ';
+            i += 2;
+          } else i++;
+        } else {
+          if (src[i] !== '\n') out[i] = ' ';
+          i++;
+        }
       }
       if (i < src.length) i++;
     } else if (c === '/' && regexCanStart(out, i)) {
@@ -62,8 +88,17 @@ function mask(src) {
       let inClass = false;
       while (i < src.length) {
         const ch = src[i];
-        if (ch === '\\') { out[i] = ' '; if (i + 1 < src.length) { if (src[i + 1] !== '\n') out[i + 1] = ' '; i += 2; } else i++; continue; }
-        if (ch === '[') inClass = true; else if (ch === ']') inClass = false; else if (ch === '/' && !inClass) break;
+        if (ch === '\\') {
+          out[i] = ' ';
+          if (i + 1 < src.length) {
+            if (src[i + 1] !== '\n') out[i + 1] = ' ';
+            i += 2;
+          } else i++;
+          continue;
+        }
+        if (ch === '[') inClass = true;
+        else if (ch === ']') inClass = false;
+        else if (ch === '/' && !inClass) break;
         if (ch !== '\n') out[i] = ' ';
         i++;
       }
@@ -74,7 +109,8 @@ function mask(src) {
 }
 
 function closeOf(masked, open) {
-  const pairs = { '{': '}', '(': ')', '[': ']' }, stack = [];
+  const pairs = { '{': '}', '(': ')', '[': ']' },
+    stack = [];
   for (let i = open; i < masked.length; i++) {
     const ch = masked[i];
     if (pairs[ch]) stack.push(pairs[ch]);
@@ -92,8 +128,10 @@ function nextComma(masked, from, limit) {
   for (let i = from; i < limit; i++) {
     const ch = masked[i];
     if (ch === '{' || ch === '(' || ch === '[') depth++;
-    else if (ch === '}' || ch === ')' || ch === ']') { if (depth === 0) return i; depth--; }
-    else if (ch === ',' && depth === 0) return i + 1;
+    else if (ch === '}' || ch === ')' || ch === ']') {
+      if (depth === 0) return i;
+      depth--;
+    } else if (ch === ',' && depth === 0) return i + 1;
   }
   return limit;
 }
@@ -123,9 +161,15 @@ function objectKeys(raw, masked, open) {
       j = close + 1;
     } else {
       const id = /^[A-Za-z_$][\w$]*/.exec(masked.slice(j, end));
-      if (id) { key = id[0]; j += key.length; }
+      if (id) {
+        key = id[0];
+        j += key.length;
+      }
     }
-    if (key === null) { i = nextComma(masked, j, end); continue; }
+    if (key === null) {
+      i = nextComma(masked, j, end);
+      continue;
+    }
     while (j < end && /\s/.test(masked[j])) j++;
     const next = j >= end ? '' : masked[j];
     if (':(<,}'.includes(next) || next === '') keys.push(key);
@@ -160,7 +204,8 @@ function leadingKeys(body) {
 function walk(dir, acc) {
   if (!fs.existsSync(dir)) return acc;
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const full = path.join(dir, entry.name), r = rel(full);
+    const full = path.join(dir, entry.name),
+      r = rel(full);
     if (entry.isDirectory()) {
       if (entry.name !== 'node_modules' && r !== 'public/js/art') walk(full, acc);
     } else if (entry.isFile() && entry.name.endsWith('.js') && !GENERATED.has(r)) acc.push(full);
@@ -177,11 +222,54 @@ const masks = new Map(rels.map(r => [r, mask(sources.get(r))]));
 const sharedFiles = rels.filter(r => r.startsWith('shared/'));
 const clientFiles = rels.filter(r => r.startsWith('public/js/'));
 
+function hiddenExport(r) {
+  if (GENERATED.has(r) || isPartPath(r)) return true;
+  const slash = r.lastIndexOf('/');
+  const dir = slash >= 0 ? r.slice(0, slash) : '';
+  const base = slash >= 0 ? r.slice(slash + 1) : r;
+  if (isHelperName(base)) return true;
+  if ((dir === 'shared/features' || dir === 'public/js/features') && !isFeatureName(base) && base !== 'registry.js') return true;
+  return false;
+}
+
+const sharedExports = sharedFiles.filter(r => !hiddenExport(r));
+const clientExports = clientFiles.filter(r => !hiddenExport(r));
+
+const exportSources = new Map();
+function exportSource(r) {
+  if (sources.has(r)) return { src: sources.get(r), m: masks.get(r) };
+  if (!exportSources.has(r)) {
+    const file = path.join(ROOT, r);
+    if (!fs.existsSync(file)) return null;
+    const src = fs.readFileSync(file, 'utf8');
+    exportSources.set(r, { src, m: mask(src) });
+  }
+  return exportSources.get(r);
+}
+
+function walkExt(dir, re, recursive, acc) {
+  if (!fs.existsSync(dir)) return acc;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (recursive && entry.name !== 'node_modules') walkExt(full, re, recursive, acc);
+    } else if (entry.isFile() && re.test(entry.name)) acc.push(rel(full));
+  }
+  return acc;
+}
+
+const serverExports = sections.has('server') ? [...(fs.existsSync(path.join(ROOT, 'server.mjs')) ? ['server.mjs'] : []), ...walkExt(path.join(ROOT, 'server'), /\.mjs$/, true, [])].sort() : [];
+const toolsExports = sections.has('tools') ? walkExt(path.join(ROOT, 'tools'), /\.mjs$/, false, []).sort() : [];
+
 function bodies(name) {
-  const out = [], e = esc(name);
+  const out = [],
+    e = esc(name);
   for (const r of rels) {
-    const src = sources.get(r), m = masks.get(r);
-    const push = (a, b) => { if (b > a) out.push({ raw: src.slice(a, b), masked: m.slice(a, b) }); };
+    const src = sources.get(r),
+      m = masks.get(r);
+    const push = (a, b) => {
+      if (b > a) out.push({ raw: src.slice(a, b), masked: m.slice(a, b) });
+    };
     const patterns = [new RegExp(`(?<![.\\w$])${e}\\s*\\(`, 'g'), new RegExp(`(?<![.\\w$])${e}\\s*=\\s*(?:async\\s+)?function\\s*\\*?\\s*\\(`, 'g')];
     for (const re of patterns) {
       let x;
@@ -203,10 +291,14 @@ function bodies(name) {
         const end = closeOf(m, k);
         if (end > k) push(m[k] === '{' ? k + 1 : k, m[k] === '{' ? end : end + 1);
       } else {
-        let i = k, depth = 0;
+        let i = k,
+          depth = 0;
         while (i < m.length && !(depth === 0 && (m[i] === ';' || m[i] === '\n'))) {
           if ('({['.includes(m[i])) depth++;
-          else if (')}]'.includes(m[i])) { if (depth === 0) break; depth--; }
+          else if (')}]'.includes(m[i])) {
+            if (depth === 0) break;
+            depth--;
+          }
           i++;
         }
         push(k, i);
@@ -217,7 +309,8 @@ function bodies(name) {
 }
 
 function exportsOf(src, m) {
-  const out = [], re = /\bexport\b/g;
+  const out = [],
+    re = /\bexport\b/g;
   let x;
   while ((x = re.exec(m))) {
     if (m[x.index - 1] === '.') continue;
@@ -228,7 +321,8 @@ function exportsOf(src, m) {
       i = skipWs(m, i + 7);
       const rest = m.slice(i);
       if ((mm = /^(?:async\s+)?function\s*(\*)?\s*([A-Za-z_$][\w$]*)?\s*\(/.exec(rest))) {
-        const open = i + mm[0].length - 1, close = closeOf(m, open);
+        const open = i + mm[0].length - 1,
+          close = closeOf(m, open);
         const head = `export default ${/^async\b/.test(rest) ? 'async ' : ''}function${mm[1] || ''}${mm[2] ? ' ' + mm[2] : ''}`;
         out.push(clip(`${head}(${close > open ? clean(src.slice(open + 1, close)) : ''})`));
       } else if ((mm = /^class\s+([A-Za-z_$][\w$]*)/.exec(rest))) out.push(clip(`export default class ${mm[1]}`));
@@ -241,7 +335,8 @@ function exportsOf(src, m) {
       continue;
     }
     if ((mm = /^(async\s+)?function\s*(\*)?\s*([A-Za-z_$][\w$]*)\s*\(/.exec(tail))) {
-      const open = i + mm[0].length - 1, close = closeOf(m, open);
+      const open = i + mm[0].length - 1,
+        close = closeOf(m, open);
       const head = `export ${mm[1] ? 'async ' : ''}function${mm[2] || ''} ${mm[3]}`;
       out.push(clip(`${head}(${close > open ? clean(src.slice(open + 1, close)) : ''})`));
     } else if ((mm = /^(class|const|let|var)\s+([A-Za-z_$][\w$]*)/.exec(tail))) out.push(clip(`export ${mm[1]} ${mm[2]}`));
@@ -258,13 +353,15 @@ function exportsOf(src, m) {
 }
 
 function classParts(className) {
-  const fields = new Set(), methods = new Set();
+  const fields = new Set(),
+    methods = new Set();
   for (const r of rels) {
     const m = masks.get(r);
     const re = new RegExp(`\\bclass\\s+${className}\\b[^{]*\\{`, 'g');
     let x;
     while ((x = re.exec(m))) {
-      const open = x.index + x[0].length - 1, end = closeOf(m, open);
+      const open = x.index + x[0].length - 1,
+        end = closeOf(m, open);
       if (end < 0) continue;
       const body = m.slice(open + 1, end);
       const lines = body.split('\n').filter(line => line.trim());
@@ -285,10 +382,12 @@ function classParts(className) {
 const worldParts = classParts('World');
 const world = { fields: new Set(worldParts.fields), methods: new Set(worldParts.methods) };
 for (const r of rels) {
-  const src = sources.get(r), m = masks.get(r);
+  const src = sources.get(r),
+    m = masks.get(r);
   for (const x of m.matchAll(/\bWorld\.prototype\.([A-Za-z_$][\w$]*)\s*=/g)) world.methods.add(x[1]);
   for (const x of m.matchAll(/Object\.assign\s*\(\s*World\.prototype\s*,\s*\{/g)) {
-    const open = x.index + x[0].length - 1, end = closeOf(m, open);
+    const open = x.index + x[0].length - 1,
+      end = closeOf(m, open);
     if (end < 0) continue;
     for (const k of objectKeys(src, m, open)) world.methods.add(k);
     for (const fm of m.slice(open + 1, end).matchAll(/\bthis\.([A-Za-z_$][\w$]*)\s*(?:=(?!=)|[-+*/]=|\+\+|--)/g)) world.fields.add(fm[1]);
@@ -305,7 +404,8 @@ for (const name of ['addPlayer', 'makePlayer', 'createPlayer', 'newPlayer', 'spa
   }
 }
 for (const r of rels) {
-  const src = sources.get(r), m = masks.get(r);
+  const src = sources.get(r),
+    m = masks.get(r);
   for (const x of m.matchAll(/Object\.assign\s*\(\s*p\s*,\s*\{/g)) {
     for (const k of objectKeys(src, m, x.index + x[0].length - 1)) player.fields.add(k);
   }
@@ -324,7 +424,8 @@ for (const b of bodies('snapshot')) {
     for (const k of objectKeys(b.raw, b.masked, x.index + x[0].length - 1)) snap.row.add(k);
   }
   for (const x of b.masked.matchAll(/\.map\s*(?:\(\s*)?(?:function\s*[A-Za-z_$]*\s*\([^)]*\)\s*\{|(?:async\s+)?(?:\([^()]*\)|[A-Za-z_$][\w$]*)\s*=>\s*\{)/g)) {
-    const open = x.index + x[0].length - 1, end = closeOf(b.masked, open);
+    const open = x.index + x[0].length - 1,
+      end = closeOf(b.masked, open);
     if (end < 0) continue;
     const block = { raw: b.raw.slice(open + 1, end), masked: b.masked.slice(open + 1, end) };
     for (const k of returnKeys(block, true)) snap.row.add(k);
@@ -360,7 +461,8 @@ for (const b of bodies('mine')) {
 
 const stateKeys = new Set();
 for (const r of clientFiles) {
-  const src = sources.get(r), m = masks.get(r);
+  const src = sources.get(r),
+    m = masks.get(r);
   for (const x of m.matchAll(/\bstate\s*=\s*\{/g)) for (const k of objectKeys(src, m, x.index + x[0].length - 1)) stateKeys.add(k);
   for (const x of m.matchAll(/\bstate\.([A-Za-z_$][\w$]*)\s*=(?!=)/g)) stateKeys.add(x[1]);
 }
@@ -378,8 +480,10 @@ function wrapList(label, items, width = 110) {
   let current = `- ${label}: `;
   for (const item of list) {
     const piece = (current.endsWith(': ') ? '' : ', ') + item;
-    if (!current.endsWith(': ') && current.length + piece.length > width) { lines.push(current); current = '  ' + item; }
-    else current += piece;
+    if (!current.endsWith(': ') && current.length + piece.length > width) {
+      lines.push(current);
+      current = '  ' + item;
+    } else current += piece;
   }
   lines.push(current);
   return lines;
@@ -392,7 +496,7 @@ function exportBullets(r) {
   return list.length ? list.map(sig => `- \`${sig}\``) : [`- \`${r}\`: no exports`];
 }
 
-const lines = ['# pokeio API map', '', 'Generated by tools/api-map.mjs; edit source, not this file.', '', '## Shared feature registry', ''];
+const lines = ['# pokeio API map', '', 'Generated by the api-map tool; edit source, not this file.', '', '## Shared feature registry', ''];
 lines.push('Default export of `shared/features/<id>.js` (all hooks optional):', '', '```js', '{');
 for (const hook of ['id', 'on', 'init(world)', 'tick(world, dt)', 'playerTick(world, p, dt)', 'input(world, p, msg)', 'snapshot(world, p)', 'onEvent(world, ev)']) lines.push(`  ${hook},`);
 lines.push('}', '```', '');
@@ -401,29 +505,44 @@ lines.push('- `snapshot.js` merges `snapshot(world, p)` results under `snap.f[id
 lines.push('- `input(world, p, msg)` runs when `msg.f === id`; a throwing hook is logged once and switched off for that world.', '');
 lines.push('Registry helper exports (`shared/features/registry.js`):', '', ...exportBullets('shared/features/registry.js'), '');
 lines.push('## Client feature registry', '', 'Client feature module export shape:', '', '```js', '{');
-for (const hook of ['id', 'onSnapshot(state, f)', 'drawWorld(ctx, cam, state)', 'drawHud(ctx, state)', 'keys', 'panel']) lines.push(`  ${hook},`);
+for (const hook of ['id', 'onSnapshot(state, f)', 'onEvent(state, ev)', 'drawWorld(ctx, cam, state)', 'drawHud(ctx, state)', 'keys', 'panel']) lines.push(`  ${hook},`);
 lines.push('}', '```', '');
 lines.push(`- state: ${stateKeys.size ? [...stateKeys].join(', ') : 'client game state object passed to hooks (see public/js/features/registry.js)'}`);
-lines.push('- `main.js` and `render.js` call each hook once when present.', '', 'Registry helper exports (`public/js/features/registry.js`):', '', ...exportBullets('public/js/features/registry.js'), '');
+lines.push(
+  '- `main.js` and `render.js` call each hook once when present.',
+  '',
+  'Registry helper exports (`public/js/features/registry.js`):',
+  '',
+  ...exportBullets('public/js/features/registry.js'),
+  '',
+);
 lines.push('## Shapes', '', 'World (`world`) key fields and methods:', '');
 lines.push(...wrapList('fields', world.fields), ...wrapList('methods', world.methods), '', 'Player entity (`p`) fields:', '');
 lines.push(...wrapList('fields', player.fields), '', 'Snapshot (`snap`) shape:', '');
 lines.push(...wrapList('root keys', snap.root), ...wrapList('player row keys', snap.row), ...wrapList('mine(p) keys', snap.mine), '');
-lines.push('## Exports', '', '### shared/', '');
-for (const r of sharedFiles) {
-  const list = exportsOf(sources.get(r), masks.get(r));
-  lines.push(`- \`${r}\``);
-  if (!list.length) lines.push('  - (no exports)');
-  else for (const sig of list) lines.push(`  - \`${sig}\``);
+function pushExports(list, heading, files) {
+  list.push(`### ${heading}`, '');
+  for (const r of files) {
+    const source = exportSource(r);
+    if (!source) {
+      list.push(`- \`${r}\` (not present)`);
+      continue;
+    }
+    const sigs = exportsOf(source.src, source.m);
+    list.push(`- \`${r}\``);
+    if (!sigs.length) list.push('  - (no exports)');
+    else for (const sig of sigs) list.push(`  - \`${sig}\``);
+  }
+  list.push('');
 }
-lines.push('', '### public/js/', '');
-for (const r of clientFiles) {
-  const list = exportsOf(sources.get(r), masks.get(r));
-  lines.push(`- \`${r}\``);
-  if (!list.length) lines.push('  - (no exports)');
-  else for (const sig of list) lines.push(`  - \`${sig}\``);
-}
+
+lines.push('## Exports', '');
+if (sections.has('shared')) pushExports(lines, 'shared/', sharedExports);
+if (sections.has('client')) pushExports(lines, 'public/js/', clientExports);
+if (sections.has('server')) pushExports(lines, 'server/', serverExports);
+if (sections.has('tools')) pushExports(lines, 'tools/', toolsExports);
+while (lines.length && lines[lines.length - 1] === '') lines.pop();
 
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
 fs.writeFileSync(OUT, lines.join('\n') + '\n');
-console.log(`api-map: ${rels.length} files -> .loop/api.md`);
+console.log(`api-map: ${rels.length} files -> ${OUT}`);
