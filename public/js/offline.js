@@ -39,9 +39,20 @@ export class Offline {
     this.w.startRace(this.me);
   }
   base(op, k) {
-    if (op === 'pitch') this.w.pitchBase(this.me);
-    else if (op === 'huddle') this.w.huddleBase(this.me);
-    else this.w.decorateBase(this.me, k);
+    const w = this.w,
+      me = this.me;
+    if (op === 'pitch') w.pitchBase(me);
+    else if (op === 'huddle') w.huddleBase(me);
+    else if (op === 'decor') w.decorateBase(me, k);
+    else if (op === 'craft') w.craftBase(me, k);
+    else if (op === 'store') w.storeBaseItem(me);
+    else if (op === 'take') w.takeBaseItem(me);
+    else if (op === 'deposit') w.depositBasePc(me, k);
+    else if (op === 'withdraw') w.withdrawBasePc(me, k);
+    else if (op === 'play') w.playBase(me);
+    else if (op === 'visit') w.visitBase(me);
+    else if (op === 'travel') w.travelBase(me);
+    else if (op === 'defend') w.startDefense(me);
   }
   coop() {
     this.w.startExpedition(this.me);

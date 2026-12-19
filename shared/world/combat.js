@@ -1010,6 +1010,8 @@ export function WorldCombat(Base) {
       }
       // BR-COOP: report expedition foes to the active expedition after the normal KO bookkeeping.
       if (p.expedition && typeof this.expeditionFoeDefeated === 'function') this.expeditionFoeDefeated(p, killer);
+      // BR-BASES-S2: report camp defense wave foes to the active defense.
+      if (p.defense && typeof this.defenseFoeDefeated === 'function') this.defenseFoeDefeated(p, killer);
       // BR-SOCIAL: Team Challenge KOs are credited to the killer's team.
       if (this.tc && killer && typeof this.scoreTeamChallenge === 'function') this.scoreTeamChallenge(killer);
     }

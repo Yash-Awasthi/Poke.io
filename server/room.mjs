@@ -1,5 +1,5 @@
 import { tableLine } from '../shared/daily.js';
-import { BASE_DECOR } from '../shared/bases.js';
+import { BASE_CRAFTS, BASE_DECOR } from '../shared/bases.js';
 import { CANDY } from '../shared/candy.js';
 
 // One snapshot, serialised once. Every entity becomes a string a single time; a client's message is then just a
@@ -12,7 +12,7 @@ export function encodeSnapshot(snap, view = VIEW) {
     fx = items(snap.fx);
   // Same keys and the same undefined-dropping as JSON.stringify of an object, so `br: undefined` never leaks as
   // the literal string "undefined".
-  const meta = JSON.stringify({ t: snap.t, n: snap.n, br: snap.br, day: snap.day, sky: snap.sky, sites: snap.sites, ev: snap.ev, ex: snap.ex, tc: snap.tc, sv: snap.sv }).slice(1, -1);
+  const meta = JSON.stringify({ t: snap.t, n: snap.n, br: snap.br, day: snap.day, sky: snap.sky, sites: snap.sites, ev: snap.ev, ex: snap.ex, def: snap.def, tc: snap.tc, sv: snap.sv }).slice(1, -1);
   const join = (list, keep) => {
     let out = '[';
     let first = true;
@@ -111,7 +111,19 @@ export function createRoom({ world, mode = 'ffa', max = 30, bots = 20, view = VI
     reward: m => REWARDS.has(m.kind),
     challenge: m => Number.isInteger(m.id) && m.id > 0 && Number.isInteger(m.badges) && m.badges >= 0 && m.badges <= 8,
     race: m => m.op === 'start',
-    base: m => m.op === 'pitch' || m.op === 'huddle' || (m.op === 'decor' && Number.isInteger(m.k) && m.k >= 0 && m.k < BASE_DECOR.length),
+    base: m =>
+      m.op === 'pitch' ||
+      m.op === 'huddle' ||
+      m.op === 'store' ||
+      m.op === 'take' ||
+      m.op === 'play' ||
+      m.op === 'visit' ||
+      m.op === 'travel' ||
+      m.op === 'defend' ||
+      (m.op === 'decor' && Number.isInteger(m.k) && m.k >= 0 && m.k < BASE_DECOR.length) ||
+      (m.op === 'craft' && Number.isInteger(m.k) && m.k >= 0 && m.k < BASE_CRAFTS.length) ||
+      (m.op === 'deposit' && Number.isInteger(m.k) && m.k >= 0 && m.k < 2) ||
+      (m.op === 'withdraw' && Number.isInteger(m.k) && m.k >= 0 && m.k < 30),
     coop: m => m.op === 'start',
     social: m => m.op === 'team' || ((m.op === 'trade' || m.op === 'duel') && Number.isInteger(m.id) && m.id > 0),
     hosted: m => m.op === 'tournament' || m.op === 'survey',
@@ -148,7 +160,20 @@ export function createRoom({ world, mode = 'ffa', max = 30, bots = 20, view = VI
     reward: (m, p) => world.reward(p, m.kind),
     challenge: (m, p) => world.challenge(p, m.id, m.badges),
     race: (m, p) => world.startRace(p),
-    base: (m, p) => (m.op === 'pitch' ? world.pitchBase(p) : m.op === 'huddle' ? world.huddleBase(p) : world.decorateBase(p, m.k)),
+    base: (m, p) => {
+      if (m.op === 'pitch') return world.pitchBase(p);
+      if (m.op === 'huddle') return world.huddleBase(p);
+      if (m.op === 'decor') return world.decorateBase(p, m.k);
+      if (m.op === 'craft') return world.craftBase(p, m.k);
+      if (m.op === 'store') return world.storeBaseItem(p);
+      if (m.op === 'take') return world.takeBaseItem(p);
+      if (m.op === 'deposit') return world.depositBasePc(p, m.k);
+      if (m.op === 'withdraw') return world.withdrawBasePc(p, m.k);
+      if (m.op === 'play') return world.playBase(p);
+      if (m.op === 'visit') return world.visitBase(p);
+      if (m.op === 'travel') return world.travelBase(p);
+      return world.startDefense(p);
+    },
     coop: (m, p) => world.startExpedition(p),
     social: (m, p) => world.socialAction(p, m.op, m.id),
     hosted: (m, p) => world.hostedAction(p, m.op),

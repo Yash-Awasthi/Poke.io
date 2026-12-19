@@ -197,8 +197,8 @@ export function WorldMovement(Base) {
     step(p, dt) {
       // BR-SOCIAL: trade/friendly-duel cooldowns tick down every step.
       this.stepSocialTimers(p, dt);
-      // BR-BASES: camp timers and the lantern aura tick before the dead early-return.
-      if (p.camp) this.stepBase(p, dt);
+      // BR-BASES: camp timers, shared-camp aura and S2 cooldowns tick before the dead early-return.
+      this.stepBase(p, dt);
       // BR-ACTIVITIES: tick the race timer before the dead early-return, and cancel a race if its runner dies.
       if ((p.raceCd ?? 0) > 0) p.raceCd = Math.max(0, p.raceCd - dt);
       if (p.race) {

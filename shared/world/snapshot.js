@@ -56,6 +56,7 @@ export function WorldSnapshot(Base) {
           relics: Array.isArray(p.relics) ? p.relics.length : 0,
           rs: Array.isArray(p.relics) ? p.relics.slice() : [],
           ...(p.camp ? { camp: this.baseRow(p) } : {}),
+          ...(p.camp && Array.isArray(p.campCraft) && p.campCraft.length ? { campC: p.campCraft.slice() } : {}),
         });
       }
       const pr = this.proj.map(b => ({
@@ -98,6 +99,7 @@ export function WorldSnapshot(Base) {
         sites: (Array.isArray(this.sites) ? this.sites : []).map(s => ({ id: s.id, x: Math.round(s.x), y: Math.round(s.y), t: s.type, n: s.n || s.type || '', r: s.radius })),
         ev: this.ev ? { k: this.ev.k, r: this.ev.r, ph: this.ev.ph, t: Math.ceil(Math.max(0, this.ev.t)) } : null,
         ...(this.exp ? { ex: this.expeditionSnapshot() } : {}),
+        ...(this.defense ? { def: this.defenseSnapshot() } : {}),
         ...(this.tc ? { tc: this.tcSnapshot() } : {}),
         ...(this.survey ? { sv: this.surveySnapshot() } : {}),
       };
@@ -188,6 +190,7 @@ export function WorldSnapshot(Base) {
           : {}),
         ...((p.raceCd ?? 0) > 0 ? { raceCd: Math.round(p.raceCd * 10) / 10 } : {}),
         ...(p.camp ? { camp: this.baseMine(p) } : {}),
+        ...(p.camp ? { camp2: this.campS2Mine(p) } : {}),
         ...(this.exp && this.exp.members && this.exp.members.has(p.id) ? { ex: this.expeditionMine(p) } : {}),
         ...(typeof this.eggMine === 'function' ? this.eggMine(p) : {}),
       };

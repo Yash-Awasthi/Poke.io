@@ -1,4 +1,4 @@
-import { starterList, REGIONS, BIOMES, FLY_COST } from '/shared/sim.js';
+import { starterList, REGIONS, BIOMES, FLY_COST, PARTY_MAX, PC_MAX } from '/shared/sim.js';
 import { cooldown, prep, KIND, NATURES, natureMul, UPGRADE_MAX } from '/shared/rules.js';
 import { ABIL, pickAbility } from '/shared/abilities.js';
 import { HELD } from '/shared/items.js';
@@ -25,7 +25,7 @@ import { prefersReducedMotion, motionMode, nextMotion } from './feedback.js';
 import { THEME, MOTION, TYPE_UI, STATUS_UI, typeUi, statusUi, paintType, clearType } from './tokens.js';
 import { QUESTLINE, QUESTLINE_FEED, questlineClaim, questlineProgress, questlineRecord } from '/shared/questline.js';
 import { RACE } from '/shared/activities.js';
-import { BASE, BASE_DECOR, baseRadius } from '/shared/bases.js';
+import { BASE, BASE_CRAFTS, BASE_DECOR, CAMP, baseCraft, baseRadius } from '/shared/bases.js';
 import { ACHIEVEMENTS, ACHIEVEMENT_FEED, achievementEarn, achievementEquip, achievementDefaults, achievementProgress, achievementStats, achievementTitle } from '/shared/achievements.js';
 import { SOCIAL } from '/shared/social.js';
 import { CLUBS, CLUB_FEED, clubClaim, clubDefaults, clubJoin, clubLeave, clubProgress } from '/shared/clubs.js';
@@ -991,6 +991,12 @@ function onFx(e, players) {
         audio.play('lvl');
       }
     }
+  } else if (e.k === 'play') {
+    // BR-BASES-S2: own camp play session narrates; other players' play bursts stay silent.
+    if (mine) {
+      say(typeof e.s === 'string' && e.s.trim() ? e.s : 'Camp play!');
+      audio.play('lvl');
+    }
   } else if (e.k === 'disc') {
     // BR-EXPLORE: only the local player's own site discovery narrates and plays a cue; other players' discoveries stay silent.
     const own = me?.id != null && (mine || e.id === me.id || e.by === me.id || e.owner === me.id);
@@ -1124,6 +1130,14 @@ function baseAuto() {
   const d = row ? Math.hypot(row.x - me.camp.x, row.y - me.camp.y) : Infinity;
   if (d <= baseRadius(me.camp.decor)) src.base('huddle');
   else src.base('pitch');
+}
+// BR-BASES-S2: send one camp depth action and refresh the world map panel shortly after the server answers.
+function baseAct(op, k) {
+  if (!me || !src) return;
+  src.base(op, k);
+  setTimeout(() => {
+    if ($('#worldMap') && !$('#worldMap').hidden) renderMapPanel();
+  }, 250);
 }
 // BR-QUESTLINE: record the player's current town and any regional site ids in the profile ledger, then auto-claim a
 // completed region trail once (paying one Rare Candy through the normal reward path) when alive and not in BR.
@@ -1901,37 +1915,132 @@ function renderMapPanel() {
     ? `Shared Survey: ${snap.sv.have}/${snap.sv.need} found - ${Math.max(0, Math.ceil(snap.sv.lim - snap.sv.t))}s left`
     : 'Host: H tournament, N survey rally at a hidden site';
   panel.append(el('div', 'dim', hostedLine));
-  // BR-BASES: camp status line and one-place decoration shelf inside the world map panel.
+  // BR-BASES: camp status line, decoration shelf, crafted arts, chest/PC access and S2 actions inside the world map panel.
   if (me) {
+    const deco = Array.isArray(me.camp?.decor) ? me.camp.decor : [];
+    const c2 = me.camp2 || null;
+    const crafts = Array.isArray(c2?.craft) ? c2.craft : [];
+    const store = Array.isArray(c2?.store) ? c2.store : [];
+    const own = ownRow();
+    const near = !!me.camp && !!own && Math.hypot(own.x - me.camp.x, own.y - me.camp.y) <= baseRadius(deco);
     const camp = el('div', 'dim');
     if (!me.camp) camp.textContent = 'Camp: not pitched - press B on open land to pitch';
     else {
-      const own = ownRow();
-      const near = !!own && Math.hypot(own.x - me.camp.x, own.y - me.camp.y) <= baseRadius(me.camp.decor);
-      const deco = Array.isArray(me.camp.decor) ? me.camp.decor : [];
       const hint = near ? 'press B to huddle' : me.camp.moveCd > 0 ? `move cooldown ${Math.ceil(me.camp.moveCd)}s` : 'press B to move camp';
       camp.textContent = `Camp: ${deco.length}/${BASE.maxDecor} decorations${deco.length ? ` (${deco.join(', ')})` : ''} - ${hint}`;
     }
     panel.append(camp);
     if (me.camp) {
-      const own = ownRow();
-      const near = !!own && Math.hypot(own.x - me.camp.x, own.y - me.camp.y) <= baseRadius(me.camp.decor);
+      panel.append(
+        el(
+          'div',
+          'dim',
+          `Camp depth: ${crafts.length}/${CAMP.craftSlots} crafted arts${crafts.length ? ` (${crafts.map(id => baseCraft(id)?.n || id).join(', ')})` : ''} - chest ${store.length}/${CAMP.storeMax} - visits ${c2?.visits ?? 0}, guests ${c2?.guests ?? 0}`,
+        ),
+      );
       const shelf = el('div', 'dim');
       BASE_DECOR.forEach((d, i) => {
-        if ((me.camp.decor || []).includes(d.id)) return;
+        if (deco.includes(d.id)) return;
         const b = el('button', 'btn small', `+ ${d.n}`);
         b.title = d.desc;
-        b.disabled = !near || me.camp.decor.length >= BASE.maxDecor || me.dead;
+        b.disabled = !near || deco.length >= BASE.maxDecor || me.dead;
         b.onclick = ev => {
           ev.stopPropagation();
-          src?.base('decor', i);
-          setTimeout(() => {
-            if ($('#worldMap') && !$('#worldMap').hidden) renderMapPanel();
-          }, 250);
+          baseAct('decor', i);
         };
         shelf.append(b, ' ');
       });
       if (shelf.children.length) panel.append(shelf);
+      // BR-BASES-S2: crafted art shelf (held-item recipes) inside the same map panel.
+      const held = [me.item, ...(Array.isArray(me.party) ? me.party.map(m => m && m.item) : [])].filter(Boolean);
+      const cshelf = el('div', 'dim');
+      BASE_CRAFTS.forEach((d, i) => {
+        if (crafts.includes(d.id)) return;
+        const itemName = HELD[d.need]?.n || d.need;
+        const b = el('button', 'btn small', `Craft ${d.n} (${itemName})`);
+        b.title = d.desc;
+        b.disabled = !near || me.dead || crafts.length >= CAMP.craftSlots || !held.includes(d.need);
+        b.onclick = ev => {
+          ev.stopPropagation();
+          baseAct('craft', i);
+        };
+        cshelf.append(b, ' ');
+      });
+      if (cshelf.children.length) panel.append(cshelf);
+      // BR-BASES-S2: play, travel, defend and visit actions.
+      const acts = el('div', 'dim');
+      const addBtn = (label, title, disabled, op) => {
+        const b = el('button', 'btn small', label);
+        b.title = title;
+        b.disabled = disabled;
+        b.onclick = ev => {
+          ev.stopPropagation();
+          baseAct(op);
+        };
+        acts.append(b, ' ');
+      };
+      addBtn('Play with party (Z)', 'Short camp play session: heals 3% and builds bond for the active and bench partners.', !near || me.dead || (c2?.playCd ?? 0) > 0, 'play');
+      addBtn('Travel to camp (K)', 'Fast-travel to your camp from anywhere on land.', !!me.dead || (c2?.travelCd ?? 0) > 0 || near, 'travel');
+      addBtn('Defend camp (L)', 'Start a seeded three-wave camp defense for EXP and bond.', !near || me.dead || (c2?.defCd ?? 0) > 0 || !!snap.def, 'defend');
+      addBtn('Visit camp', "Visit another trainer's camp from inside its radius.", me.dead || (c2?.visitCd ?? 0) > 0, 'visit');
+      panel.append(acts);
+      // BR-BASES-S2: camp chest for held items and camp PC for party storage.
+      const chest = el('div', 'dim');
+      const storedNames = store.map(id => HELD[id]?.n || id).join(', ');
+      chest.append(`Camp chest: ${store.length}/${CAMP.storeMax}${storedNames ? ` (${storedNames})` : ''} `);
+      const sb = el('button', 'btn small', me.item && HELD[me.item] ? `Store ${HELD[me.item].n}` : 'Store held item');
+      sb.disabled = !near || me.dead || !me.item || !HELD[me.item] || store.length >= CAMP.storeMax;
+      sb.onclick = ev => {
+        ev.stopPropagation();
+        baseAct('store');
+      };
+      chest.append(sb, ' ');
+      const tb = el('button', 'btn small', store.length ? `Take ${HELD[store[store.length - 1]]?.n || store[store.length - 1]}` : 'Take stored item');
+      tb.disabled = !near || me.dead || !store.length;
+      tb.onclick = ev => {
+        ev.stopPropagation();
+        baseAct('take');
+      };
+      chest.append(tb);
+      panel.append(chest);
+      const pcs = Array.isArray(c2?.pcs) ? c2.pcs : [];
+      panel.append(el('div', 'dim', `Camp PC: ${pcCount(me.pc)} stored - party ${(Array.isArray(me.party) ? me.party.length : 0) + 1}/${PARTY_MAX + 1}`));
+      const pcRow = el('div', 'dim');
+      if (near) {
+        (Array.isArray(me.party) ? me.party : []).forEach((m, i) => {
+          const name = data.species[m?.sp]?.n || m?.sp || 'Partner';
+          const b = el('button', 'btn small', `Deposit ${name} Lv${m?.lvl ?? 0}`);
+          b.title = 'Send this bench partner to the camp PC.';
+          b.disabled = !!me.dead || !!m?.fainted || !(m?.hp > 0) || pcs.length >= PC_MAX;
+          b.onclick = ev => {
+            ev.stopPropagation();
+            baseAct('deposit', i);
+          };
+          pcRow.append(b, ' ');
+        });
+        pcs.forEach((row, i) => {
+          const name = data.species[row?.[0]]?.n || row?.[0] || 'Partner';
+          const b = el('button', 'btn small', `Withdraw ${name} Lv${row?.[1] ?? 0}`);
+          b.title = 'Withdraw this Pokemon from the camp PC onto the bench.';
+          b.disabled = !!me.dead || !!row?.[2] || (Array.isArray(me.party) ? me.party.length : 0) >= PARTY_MAX;
+          b.onclick = ev => {
+            ev.stopPropagation();
+            baseAct('withdraw', i);
+          };
+          pcRow.append(b, ' ');
+        });
+      }
+      if (pcRow.children.length) panel.append(pcRow);
+      const status = me.camp2?.def
+        ? `Defense: wave ${me.camp2.def.wave}/${me.camp2.def.waves} - ${me.camp2.def.foes} foes left - ${Math.max(0, Math.ceil(me.camp2.def.lim - me.camp2.def.t))}s`
+        : snap.def
+          ? `Defense at ${snap.def.x},${snap.def.y}: wave ${snap.def.wave}/${snap.def.waves} - ${snap.def.foes} foes`
+          : (c2?.defCd ?? 0) > 0
+            ? `Defense cooldown: ${Math.ceil(c2.defCd)}s`
+            : (c2?.travelCd ?? 0) > 0
+              ? `Camp travel ready in ${Math.ceil(c2.travelCd)}s`
+              : 'Camp depth: craft from held items, store in the chest, use the PC, play (Z), visit, travel (K) or defend (L)';
+      panel.append(el('div', 'dim', status));
     }
   }
   const rows = regionRows(data, {
@@ -2239,6 +2348,9 @@ addEventListener('keydown', e => {
   else if (e.code === 'KeyH' && !e.repeat) src.hosted('tournament');
   else if (e.code === 'KeyN' && !e.repeat) src.hosted('survey');
   else if (e.code === 'KeyB' && !e.repeat) baseAuto();
+  else if (e.code === 'KeyK' && !e.repeat) baseAct('travel');
+  else if (e.code === 'KeyL' && !e.repeat) baseAct('defend');
+  else if (e.code === 'KeyZ' && !e.repeat) baseAct('play');
   else if (e.code === 'KeyJ') {
     if ($('#journey').hidden) openJourney();
     else {
