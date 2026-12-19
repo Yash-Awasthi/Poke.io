@@ -10,6 +10,10 @@ data manifest.
 
 ### Added
 
+- Wave 2 feature modules: photo-safari, activity-exchange, camp-gauntlet, camp-blueprints, milestone-titles, collection-gallery, crew-link, world-goals, arena-grammar, learnset-audit, battle-props, dash-trails, proj-glow, aim-lookahead, ko-zoom-punch, tile-motion, pickup-pulse, juice-pack, juice-burst, start-hub, start-records, keyboard-nav, keymap-help, cvd-palette, cvd-glyphs, safe-area-pass, touch-targets, onboarding-overlay, context-hints; wave-1 fixes for nearSpot spawn NaN, fight-rhythm cap, sustain-aura hots, club-emblems snapshot and playtest gating. Smoke passes with 34 modules. Three residual regressions carded 0-4a..c.
+
+### Added
+
 - Wave 1 feature modules (feature registry, wave 1): type-aptitude, ability-link, fight-rhythm, starter-trial, weather-fronts, terrain-react, chunk-lairs, biome-native, assist-link, sustain-aura, trait-field, bond-gifts, sky-omens, wanderer-codex, field-journal, courier-tales, trade-offers, club-emblems, arena-league and lure-module as shared/features/<id>.js plus matching public/js/features/<id>.js client modules. 20 modules loaded by the generated feature index; smoke passes (20 modules ok). Five regression fix cards opened for spawn NaN, hit cap, sustain hots, club snapshot and playtest baseline.
 
 ### Fixed
