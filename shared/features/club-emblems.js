@@ -368,7 +368,8 @@ function input(world, p, msg) {
 /** Compact, numbers-only view consumed by the client HUD and smoke checks. */
 function snapshot(world, p) {
   const st = S.get(world);
-  const wk = st ? st.week : weekOf(world);
+  if (!st) return undefined;
+  const wk = st.week;
   const c = [];
   for (let ci = 0; ci < WEEKLY.length; ci++) {
     const raw = st && st.counts[ci] ? st.counts[ci] : 0;
@@ -395,6 +396,8 @@ function snapshot(world, p) {
       if (mask !== 0) cl.push([pid, mask]);
     }
   }
+  const earned = st.done.some(Boolean) || st.counts.some((n) => n > 0);
+  if (m.length === 0 && cl.length === 0 && !earned) return undefined;
   return { wk, c, m, cl };
 }
 
