@@ -32,6 +32,7 @@ import { CLUBS, CLUB_FEED, clubClaim, clubDefaults, clubJoin, clubLeave, clubPro
 import { CANDY, CANDY_FEED } from '/shared/candy.js';
 import { RESEARCH, RESEARCH_FEED, RESEARCH_RULE } from '/shared/research.js';
 import { Research } from './research.js';
+import { RESEARCH_STOP, RESEARCH_STOP_FEED, claimResearchStop, researchStops } from '/shared/researchStops.js';
 import { climateById, CLIMATES, CLIMATE_AMBIENT, seasonPhase, seasonName, climateLevelShift } from '/shared/climates.js';
 import { EGG, eggProgress } from '/shared/eggs.js';
 
@@ -682,6 +683,23 @@ function loop(now) {
     tryAchievements(me);
     tryClubs(me);
     research.ensure();
+    // BR-RESSTOPS: visit a town research stop within 60 px for a Rare Candy orb (120 s cooldown per stop).
+    if (runMode !== 'br' && me.mode !== 'br') {
+      const nowSec = performance.now() / 1000;
+      for (const st of ensureStops()) {
+        if (st.region !== me.region || Math.hypot(mine.x - st.x, mine.y - st.y) > RESEARCH_STOP.radius) continue;
+        const res = claimResearchStop(profile.p.stops, st.id, nowSec);
+        if (res.ok) {
+          profile.dirty = true;
+          src.reward(res.reward);
+          const line = RESEARCH_STOP_FEED.claimed(st.n);
+          say(line);
+          feed(line, true);
+          audio.play('lvl');
+        }
+        break;
+      }
+    }
     renderQuests();
     for (const p of snap.p) if (!p.d && Math.hypot(p.x - mine.x, p.y - mine.y) < 900) profile.see(p.sp);
     profile.best(mine.l);
@@ -1780,6 +1798,20 @@ function toggleInfo() {
   if (!box.hidden && p) showInfo(box, p.f, me);
 }
 let visited = new Set();
+let stopList = [];
+let stopSeed = null;
+let stopTownCount = -1;
+function ensureStops() {
+  const seed = renderer.world?.seed,
+    towns = renderer.towns;
+  if (!Number.isFinite(seed) || !Array.isArray(towns)) return stopList;
+  if (stopSeed !== seed || stopTownCount !== towns.length) {
+    stopSeed = seed;
+    stopTownCount = towns.length;
+    stopList = researchStops(seed, towns);
+  }
+  return stopList;
+}
 const flyCost = `Fly costs ${FLY_COST} upgrade point${FLY_COST === 1 ? '' : 's'}`;
 // Click a town you've visited this game to Fly there.
 $('#worldCanvas').onclick = e => {
@@ -1817,6 +1849,8 @@ function renderMapPanel() {
     panel.append(el('div', 'dim', `Season: ${seasonName(t)} (${Math.round(seasonPhase(t) * 100)}% of year) - ${snap?.sky?.[me.region] || 'clear'} sky`));
   }
   if (me) {
+    const hereStops = ensureStops().filter(st => st.region === me.region).length;
+    if (hereStops) panel.append(el('div', 'dim', `Research stops: ${hereStops} in this region - walk within ${RESEARCH_STOP.radius} px for a Rare Candy orb (${RESEARCH_STOP.cooldown}s cooldown)`));
     const inc = me.incubator;
     const eggLine = inc
       ? `Eggs: incubating ${inc.src || 'wild'} ${Math.floor(eggProgress(inc) * 100)}% (${Math.round(inc.walked)}/${inc.need} px)${me.eggs ? ` - ${me.eggs} waiting` : ''} - hatched ${me.hatched ?? 0}`
