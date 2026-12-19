@@ -1,6 +1,7 @@
 import { tableLine } from '../shared/daily.js';
 import { BASE_DECOR } from '../shared/bases.js';
 import { CANDY } from '../shared/candy.js';
+import { eggPouchDefaults, eggPouchEmpty } from '../shared/eggs.js';
 
 // One snapshot, serialised once. Every entity becomes a string a single time; a client's message is then just a
 // filter over references plus a join, so a full room costs one serialisation per entity, not one per client.
@@ -69,8 +70,15 @@ const num = (v, lo, hi, d = 0) => (Number.isFinite(v) ? Math.max(lo, Math.min(hi
 export function cleanOpts(o) {
   const mastery = Math.max(0, Math.min(5, o?.mastery | 0)),
     shiny = !!o?.shiny,
-    start = Number.isFinite(o?.start) ? Math.max(0, Math.min(CANDY.maxBonus, Math.floor(o.start))) : 0;
-  return start > 0 ? { mastery, shiny, start } : { mastery, shiny };
+    start = Number.isFinite(o?.start) ? Math.max(0, Math.min(CANDY.maxBonus, Math.floor(o.start))) : 0,
+    out = start > 0 ? { mastery, shiny, start } : { mastery, shiny };
+  // BR-EGGS-S3: the client may hand over its persisted egg pouch once at join; it is sanitized here and by the
+  // world's restoreEggs, and each egg pool is later filtered to the server's own starter species.
+  if (o?.eggs && typeof o.eggs === 'object' && !Array.isArray(o.eggs)) {
+    const eggs = eggPouchDefaults(o.eggs);
+    if (!eggPouchEmpty(eggs)) out.eggs = eggs;
+  }
+  return out;
 }
 
 export function intent(m) {
@@ -113,7 +121,8 @@ export function createRoom({ world, mode = 'ffa', max = 30, bots = 20, view = VI
     race: m => m.op === 'start',
     base: m => m.op === 'pitch' || m.op === 'huddle' || (m.op === 'decor' && Number.isInteger(m.k) && m.k >= 0 && m.k < BASE_DECOR.length),
     coop: m => m.op === 'start',
-    social: m => m.op === 'team' || ((m.op === 'trade' || m.op === 'duel') && Number.isInteger(m.id) && m.id > 0),
+    social: m => m.op === 'team' || ((m.op === 'trade' || m.op === 'duel') && Number.isInteger(m.id) && m.id > 0) || (m.op === 'egg' && Number.isInteger(m.id) && m.id > 0),
+    egg: m => m.op === 'boost' && typeof m.id === 'string' && m.id.length > 0 && m.id.length <= 24,
     hosted: m => m.op === 'tournament' || m.op === 'survey',
     respawn: m => typeof m.sp === 'string' && m.sp.length > 0 && m.sp.length <= 40,
     chat: m => typeof m.s === 'string',
@@ -151,6 +160,7 @@ export function createRoom({ world, mode = 'ffa', max = 30, bots = 20, view = VI
     base: (m, p) => (m.op === 'pitch' ? world.pitchBase(p) : m.op === 'huddle' ? world.huddleBase(p) : world.decorateBase(p, m.k)),
     coop: (m, p) => world.startExpedition(p),
     social: (m, p) => world.socialAction(p, m.op, m.id),
+    egg: (m, p) => world.useEggBoost(p, m.id),
     hosted: (m, p) => world.hostedAction(p, m.op),
     respawn: (m, p) => world.respawn(p, m.sp, cleanOpts(m.opts)),
     chat: (m, p) => {

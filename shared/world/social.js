@@ -41,6 +41,7 @@ export function WorldSocial(Base) {
     /** Dispatch a social action from a seated player: trade, friendly duel (with target id) or team challenge. */
     socialAction(p, op, id) {
       if (op === 'trade') return this.tradeWith(p, id);
+      if (op === 'egg') return this.giftEgg(p, id);
       if (op === 'duel') return this.friendlyDuelWith(p, id);
       if (op === 'team') return this.startTeamChallenge(p);
       return false;
