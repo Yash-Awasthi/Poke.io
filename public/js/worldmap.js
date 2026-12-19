@@ -1,5 +1,6 @@
 // Per-region progress and native encounters for the world map. Pure: data in, rows out, no DOM.
 import { REGIONS, starterList } from '../../shared/sim.js';
+import { regionClimates } from '../../shared/climates.js';
 
 const CACHE = new WeakMap();
 
@@ -31,6 +32,7 @@ export function regionRows(data, { towns = [], visited = new Set(), badges = () 
       towns: mine.length,
       badges: badges(i).length,
       badgeTotal: r.gyms.length,
+      climates: regionClimates(r.mix).map(c => c.n),
       champs: champs(i) || 0,
       ...(q ? { q } : {}),
       natives: { count: list.length, names: list.slice(0, sample), more: Math.max(0, list.length - sample) },

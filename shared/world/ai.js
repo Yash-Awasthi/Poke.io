@@ -2,6 +2,7 @@
 import { BOT_FEEL, BOT_TIERS, MELEE, sameTeam } from '../rules.js';
 import { TRAITS } from '../personality.js';
 import { BIOMES, BOSS_EVERY, HELD_NAMES, KIND, NEAR, REGIONS, T, TILE, clamp, typeMul } from './util.js';
+import { climateById } from '../climates.js';
 
 const BOT_FOE_RANGE = 480;
 const BOSS_AGGRO_RANGE = 380;
@@ -68,25 +69,41 @@ export function WorldAi(Base) {
       const f = rf && `${this.d.species[sp].base}-${rf}`;
       return f && this.d.pokemon[f] ? f : this.d.species[sp].base;
     }
-    typed(base, types) {
-      return this.d.pokemon[this.d.species[base].base].t.some(t => types.includes(t));
+    // Elemental typing of a species line: base form, plus regional variants when a region is given (no RNG).
+    typed(base, types, region) {
+      const sp = this.d.species[base];
+      if (!sp || !Array.isArray(types)) return false;
+      const mon = this.d.pokemon[sp.base];
+      if (mon?.t?.some(t => types.includes(t))) return true;
+      if (region != null) {
+        const forms = REGIONS[region]?.forms || [];
+        return forms.some(f => this.d.pokemon[`${sp.base}-${f}`]?.t?.some(t => types.includes(t)));
+      }
+      return false;
+    }
+    // Whether a species line has any regional form in a region; pure lookup, never draws RNG.
+    hasRegional(base, region) {
+      const sp = this.d.species[base];
+      if (!sp || region == null) return false;
+      const forms = REGIONS[region]?.forms || [];
+      return forms.some(f => !!this.d.pokemon[`${sp.base}-${f}`]);
     }
     spawnTiered(p, lvlShift = 0) {
       const { lvl, stage } = this.tier(),
         L = clamp(lvl + lvlShift, 3, 100);
       const [x, y] = this.spotNearAnchor(p.wild ? null : p, p.wild ? 900 : 1600, p.wild ? NEAR : 4200),
         here = this.regionOf(x, y),
-        types = BIOMES[this.biomeAt(x, y)].types;
-      // Wilds are natives: their region's generation, matching the local biome's types when possible.
+        types = BIOMES[this.biomeAt(x, y)]?.types || [],
+        ctypes = climateById(this.climateAt(x, y))?.types || [];
+      // BR-CLIMATE spawn ladder for wilds: region gen + biome + climate -> biome -> climate -> region gen -> any.
+      const biomeOk = b => !types.length || this.typed(b, types, here),
+        climateOk = b => !ctypes.length || this.typed(b, ctypes, here),
+        nativeOk = b => this.inGen(b, here) || this.hasRegional(b, here);
       const night = p.wild && this.isNight() && this.rand() < 0.4;
       const filters = night
-        ? [b => this.typed(b, ['ghost', 'dark']) && this.inGen(b, here), b => this.typed(b, ['ghost', 'dark'])]
+        ? [b => this.typed(b, ['ghost', 'dark'], here) && this.inGen(b, here), b => this.typed(b, ['ghost', 'dark'], here)]
         : p.wild
-          ? [
-              b => (this.inGen(b, here) || this.regionalSuffix(b, here)) && (!types.length || this.typed(b, types)),
-              b => this.inGen(b, here) || this.regionalSuffix(b, here),
-              ...(types.length ? [b => this.typed(b, types)] : []),
-            ]
+          ? [b => this.inGen(b, here) && biomeOk(b) && climateOk(b), ...(types.length ? [b => biomeOk(b)] : []), ...(ctypes.length ? [b => climateOk(b)] : []), b => nativeOk(b)]
           : [];
       const { base, sp } = this.lineAt(stage, ...filters);
       this.place(p, base, sp, L, x, y);
@@ -109,8 +126,8 @@ export function WorldAi(Base) {
         L = clamp(p.lvl - 2 - ((this.rand() * 4) | 0), 2, 100);
       const { base, sp } = this.lineAt(
         0,
-        b => this.inGen(b, region) && this.typed(b, types),
-        b => this.typed(b, types),
+        b => this.inGen(b, region) && this.typed(b, types, region),
+        b => this.typed(b, types, region),
       );
       const w = this.place(this.addPlayer('', base, { wild: true }), base, sp, L, x, y);
       w.aggro = p.id;
@@ -473,8 +490,8 @@ export function WorldAi(Base) {
         () =>
           this.lineAt(
             stage,
-            b => this.typed(b, [type]) && this.inGen(b, L.npc.region),
-            b => this.typed(b, [type]),
+            b => this.typed(b, [type], L.npc.region) && this.inGen(b, L.npc.region),
+            b => this.typed(b, [type], L.npc.region),
           ).sp,
       );
       const team = [...picks, this.d.species[ace] ? ace : picks[0]].map((sp, i) => {

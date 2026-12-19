@@ -1,0 +1,171 @@
+// Climate layer (BR-CLIMATE, user_requirement.md item 9).
+// Pure data + pure per-tile lookup: no imports, no DOM, no clocks, no shared RNG, no stored grids, no mutation.
+// Every tile belongs to a biome (see biomes.js); climateAt() adds a smooth, seed-deterministic temperature,
+// humidity and altitude field on top of the biome's baseline and classifies the tile to one of ten climates.
+// Climates carry the Pokémon types native to that environment, a representative sky and a small type boost.
+import { B } from './biomes.js';
+
+/**
+ * @typedef {{ id: string, n: string, temp: number, hum: number, alt: number, types: readonly string[], sky: string }} Climate
+ */
+
+/** @type {readonly Climate[]} */
+export const CLIMATES = Object.freeze(
+  [
+    { id: 'alpine', n: 'Alpine', temp: -6, hum: 0.4, alt: 2200, types: ['ice', 'flying', 'rock'], sky: 'snow' },
+    { id: 'highland', n: 'Highland', temp: 9, hum: 0.45, alt: 1100, types: ['rock', 'fighting', 'ground'], sky: 'clear' },
+    { id: 'temperate', n: 'Temperate', temp: 16, hum: 0.55, alt: 250, types: ['normal', 'grass', 'bug'], sky: 'clear' },
+    { id: 'woodland', n: 'Woodland', temp: 18, hum: 0.75, alt: 350, types: ['grass', 'bug', 'fairy'], sky: 'rain' },
+    { id: 'wetland', n: 'Wetland', temp: 22, hum: 0.9, alt: 20, types: ['water', 'poison', 'ground'], sky: 'rain' },
+    { id: 'tropical', n: 'Tropical', temp: 28, hum: 0.82, alt: 10, types: ['water', 'fire', 'dragon'], sky: 'rain' },
+    { id: 'arid', n: 'Arid', temp: 35, hum: 0.14, alt: 500, types: ['ground', 'fire', 'rock'], sky: 'sand' },
+    { id: 'volcanic', n: 'Volcanic', temp: 43, hum: 0.18, alt: 1400, types: ['fire', 'rock', 'dragon'], sky: 'sun' },
+    { id: 'cavern', n: 'Cavern', temp: 12, hum: 0.7, alt: 40, types: ['rock', 'dark', 'poison'], sky: 'fog' },
+    { id: 'mist', n: 'Mistlands', temp: 10, hum: 0.86, alt: 420, types: ['ghost', 'psychic', 'dark'], sky: 'fog' },
+  ].map(c => Object.freeze({ ...c, types: Object.freeze(c.types) })),
+);
+
+/** @type {Readonly<Record<string, Climate>>} */
+export const CLIMATE_BY_ID = Object.freeze(Object.fromEntries(CLIMATES.map(c => [c.id, c])));
+
+// Biome id (biomes.js B) -> baseline climate. Route/City share Temperate; Islands/Beach share Tropical.
+const BY_BIOME = [
+  'temperate', // ROUTE
+  'woodland', // FOREST
+  'volcanic', // VOLCANO
+  'alpine', // SNOW
+  'wetland', // SWAMP
+  'cavern', // CAVE
+  'arid', // DESERT
+  'tropical', // SEA
+  'highland', // HILLS
+  'temperate', // CITY
+  'mist', // HAUNTED
+  'tropical', // BEACH
+];
+
+/** Baseline climate for a biome id (unknown/out-of-range falls back to Temperate). @param {unknown} biome */
+export function climateForBiome(biome) {
+  const i = typeof biome === 'number' && Number.isInteger(biome) && biome >= 0 && biome < BY_BIOME.length ? biome : -1;
+  return CLIMATE_BY_ID[i >= 0 ? BY_BIOME[i] : 'temperate'];
+}
+
+/** @type {readonly Climate[]} Index-aligned with biomes.js B. */
+export const CLIMATE_BY_BIOME = Object.freeze(BY_BIOME.map(id => CLIMATE_BY_ID[id]));
+
+/** Look up a climate by id; null for unknown or prototype names. @param {unknown} id */
+export function climateById(id) {
+  return typeof id === 'string' && Object.hasOwn(CLIMATE_BY_ID, id) ? CLIMATE_BY_ID[id] : null;
+}
+
+// Small per-climate type boost (12%, less than a native biome's 30% or a matching sky's 30%).
+export const CLIMATE_BOOST_MUL = 1.12;
+/** @type {Readonly<Record<string, Readonly<Record<string, number>>>>} */
+export const CLIMATE_BOOST = Object.freeze(Object.fromEntries(CLIMATES.map(c => [c.id, Object.freeze(Object.fromEntries(c.types.map(t => [t, CLIMATE_BOOST_MUL])))])));
+
+export const CLIMATE_RULE = 'Every area has a climate (temperature, humidity and altitude) that shapes which Pokémon appear and gives its native types a small boost.';
+
+const clamp01 = v => (v < 0 ? 0 : v > 1 ? 1 : v);
+const clampN = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+
+// 32-bit integer avalanche over integer parts; pure and platform-stable.
+function mix32(seed, x, y, salt) {
+  let h = (seed | 0) ^ 0x9e3779b9;
+  h = Math.imul(h ^ (salt | 0), 0x85ebca6b);
+  h = Math.imul(h ^ Math.imul(x | 0, 0xc2b2ae35), 0x27d4eb2f);
+  h = Math.imul(h ^ Math.imul(y | 0, 0x165667b1), 0x9e3779b1);
+  h ^= h >>> 15;
+  h = Math.imul(h, 0x85ebca6b);
+  h ^= h >>> 13;
+  h = Math.imul(h, 0xc2b2ae35);
+  h ^= h >>> 16;
+  return h >>> 0;
+}
+
+function lattice(seed, ix, iy, salt) {
+  return mix32(seed, ix, iy, salt) / 4294967296;
+}
+
+// Bilinear smooth value noise in [0, 1] from integer lattice hashes; non-finite coordinates return 0.5.
+function valueNoise(seed, x, y, salt) {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return 0.5;
+  const ix = Math.floor(x),
+    iy = Math.floor(y),
+    fx = x - ix,
+    fy = y - iy,
+    sx = fx * fx * (3 - 2 * fx),
+    sy = fy * fy * (3 - 2 * fy),
+    a = lattice(seed, ix, iy, salt),
+    b = lattice(seed, ix + 1, iy, salt),
+    c = lattice(seed, ix, iy + 1, salt),
+    d = lattice(seed, ix + 1, iy + 1, salt);
+  return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+}
+
+/** Continuous climate fields for a tile (pure, no RNG). @param {number} seed @param {number} tx @param {number} ty @param {unknown} biome */
+export function climateFieldsAt(seed, tx, ty, biome) {
+  const base = climateForBiome(biome);
+  const s = Number.isFinite(seed) ? seed | 0 : 0;
+  const t = Number.isFinite(tx) ? tx : 0,
+    u = Number.isFinite(ty) ? ty : 0;
+  const dt = valueNoise(s, t / 80, u / 80, 101) - 0.5;
+  const dh = valueNoise(s, t / 55, u / 55, 211) - 0.5;
+  const da = valueNoise(s, t / 130, u / 130, 307) - 0.5;
+  const alt = clampN(base.alt + da * 900, 0, 3200);
+  const temp = base.temp + dt * 10 - (alt - base.alt) * 0.004;
+  const hum = clamp01(base.hum + dh * 0.3);
+  return { temp, hum, alt };
+}
+
+/**
+ * Pure per-tile climate: smooth noise fields on top of the biome baseline, classified to the nearest of CLIMATES
+ * with a small hysteresis bias toward the biome's baseline climate so a biome keeps its own climate most of the time.
+ * @param {number} seed @param {number} tx @param {number} ty @param {unknown} biome
+ * @returns {Climate}
+ */
+export function climateAt(seed, tx, ty, biome) {
+  const base = climateForBiome(biome);
+  const { temp, hum, alt } = climateFieldsAt(seed, tx, ty, biome);
+  let best = base,
+    bestD = Infinity;
+  for (const c of CLIMATES) {
+    const d = ((temp - c.temp) / 16) ** 2 + ((hum - c.hum) / 0.28) ** 2 + ((alt - c.alt) / 1100) ** 2 - (c === base ? 0.06 : 0);
+    if (d < bestD) {
+      bestD = d;
+      best = c;
+    }
+  }
+  return best;
+}
+
+/** Climate histogram for a region biome mix: Map climate id -> biome count, in first-seen mix order. @param {readonly number[]} mix */
+export function regionClimateCounts(mix) {
+  const counts = new Map();
+  if (!Array.isArray(mix)) return counts;
+  for (const b of mix) {
+    const c = climateForBiome(b);
+    counts.set(c.id, (counts.get(c.id) || 0) + 1);
+  }
+  return counts;
+}
+
+/** Distinct climates represented in a region biome mix, most common first then climate order. @param {readonly number[]} mix */
+export function regionClimates(mix) {
+  const counts = regionClimateCounts(mix);
+  const order = new Map(CLIMATES.map((c, i) => [c.id, i]));
+  return [...counts.keys()].map(id => CLIMATE_BY_ID[id]).sort((a, b) => counts.get(b.id) - counts.get(a.id) || order.get(a.id) - order.get(b.id));
+}
+
+/**
+ * Sky roll pool for a region: the base SKIES plus one entry per biome in the mix using that biome climate's sky
+ * (a cheap climate histogram). Callers pick exactly once from the pool with this.pick(pool).
+ * @param {readonly number[]} mix @param {readonly string[]} skies
+ */
+export function regionSkyPool(mix, skies) {
+  const pool = Array.isArray(skies) ? skies.slice() : [];
+  if (Array.isArray(mix)) for (const b of mix) pool.push(climateForBiome(b).sky);
+  return pool;
+}
+
+// Exported biome ids for callers that build their own tables (avoids importing biomes.js twice).
+export const CLIMATE_BIOME_COUNT = B.BEACH + 1;

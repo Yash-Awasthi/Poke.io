@@ -30,6 +30,7 @@ import { signatureMoveId } from '../signatures.js';
 import { ENV, terrainReaction } from '../terrainCombat.js';
 import { TRAITS } from '../personality.js';
 import { BOND, clampBond } from '../friendship.js';
+import { CLIMATE_BOOST } from '../climates.js';
 
 // BR-PERSONALITY: readonly string view of TRAITS so includes() takes a plain string under checkJs.
 const TRAIT_LIST = /** @type {readonly string[]} */ (TRAITS);
@@ -648,6 +649,7 @@ export function WorldCombat(Base) {
       let k = (A.power || 1) * (I.power || 1) * (a.wx?.t === type ? 1.5 : 1);
       if (BIOMES[this.biomeAt(a.x, a.y)].types.includes(type)) k *= 1.3;
       k *= SKY_BOOST[this.skyAt(a.x, a.y)]?.[type] || 1;
+      k *= CLIMATE_BOOST[this.climateAt(a.x, a.y)]?.[type] || 1;
       if ((type === 'ghost' || type === 'dark') && this.isNight()) k *= 1.2;
       // BR-WORLDEVENTS: meteor shower boosts rock/dragon attackers inside the event region (exactly 1 while idle).
       k *= this.eventBoost(a, type);
