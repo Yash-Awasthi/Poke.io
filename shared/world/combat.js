@@ -33,6 +33,7 @@ import { ENV, terrainReaction } from '../terrainCombat.js';
 import { TRAITS } from '../personality.js';
 import { BOND, clampBond } from '../friendship.js';
 import { CLIMATE_BOOST } from '../climates.js';
+import { hitCap } from '../features/fight-rhythm.js';
 
 // BR-PERSONALITY: readonly string view of TRAITS so includes() takes a plain string under checkJs.
 const TRAIT_LIST = /** @type {readonly string[]} */ (TRAITS);
@@ -821,6 +822,8 @@ export function WorldCombat(Base) {
                   (clampBond(a.bd ?? 0) >= BOND.bonded ? BOND.critBonus : 0),
               )
             ];
+        const prevN = a.chain && a.chain.id === q.id && this.time - a.chain.t < 1.5 ? a.chain.n : 0;
+        const cap = o.cap || hitCap(prevN, crit ? 1 : 0, this.staleN > 0);
         // Partner shots use the partner's own types for STAB and ignore the owner's Protean/Adaptability.
         const stabTypes = o.stabTypes || a.types,
           stab = stabTypes.includes(type) || (!o.stabTypes && a.A.protean) ? (!o.stabTypes && a.A.adaptability ? 2 : 1.5) : 1;
@@ -835,7 +838,7 @@ export function WorldCombat(Base) {
           this.combo(a, q, type) *
           (conduct ? ENV.conduct.bonus : 1);
         // Per-hit cap keeps big level gaps from one-shotting: every fight lasts at least three hits.
-        let dmg = eff === 0 ? 0 : Math.min(calcDamage(a.lvl, o.pw || m.p || 50, atk, def, mul), Math.ceil(q.mh * (o.cap || 0.35)));
+        let dmg = eff === 0 ? 0 : Math.min(calcDamage(a.lvl, o.pw || m.p || 50, atk, def, mul), Math.ceil(q.mh * cap));
         if (dmg >= q.hp && q.hp >= q.mh) {
           if (qA.sturdy) {
             dmg = q.hp - 1;
