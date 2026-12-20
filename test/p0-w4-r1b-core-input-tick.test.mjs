@@ -94,15 +94,37 @@ test('outer mixins omit constructors and preserve the Base chain', () => {
 });
 
 test('moved tick/recycle methods are source-identical and setInput covers the legacy contract', () => {
-  // F1 round 2 adds busEmitFx inside the event range loop; normalize the declared seam for parity.
+  // F1 round 2 adds busEmitFx inside the event range loop; P2-H adds the impact-stop scaled clock seam.
+  // Normalize both declared seams for parity with the legacy core.js reference.
   const normTick = src =>
-    src.replace(
-      `      for (let i = fx0; i < this.fx.length; i++) {
+    src
+      .replace(
+        `      for (let i = fx0; i < this.fx.length; i++) {
         featureOnEvent(this, this.fx[i]);
         busEmitFx(this, this.fx[i]);
       }`,
-      '      for (let i = fx0; i < this.fx.length; i++) featureOnEvent(this, this.fx[i]);'
-    );
+        '      for (let i = fx0; i < this.fx.length; i++) featureOnEvent(this, this.fx[i]);'
+      )
+      .replace(
+        `      impactStopAdvance(this, dt);
+      const scale = impactStopScale(this);
+      const sdt = scale === 1 ? dt : Number.isFinite(dt) && dt > 0 ? dt * scale : 0;
+`,
+        ''
+      )
+      .replace(/\bsdt\b/g, 'dt')
+      .replace(
+        `      if (dt > 0) {
+        const want = Math.min(ORBS, 1000 * Math.max(1, this.anchors().length));
+        for (let i = 0; i < 40 && this.ambient < want; i++) this.spawnOrb();
+        this.recycle();
+        this.upkeepWild(dt);
+      }`,
+        `      const want = Math.min(ORBS, 1000 * Math.max(1, this.anchors().length));
+      for (let i = 0; i < 40 && this.ambient < want; i++) this.spawnOrb();
+      this.recycle();
+      this.upkeepWild(dt);`
+      );
   assert.equal(normTick(tickProto.tick.toString()), normTick(LegacyWorldCore.prototype.tick.toString()));
   assert.equal(tickProto.recycle.toString(), LegacyWorldCore.prototype.recycle.toString());
   // F5 adds epoch/sequence guards to setInput; legacy-shaped inputs still stay byte-compatible on the entity.
@@ -173,14 +195,16 @@ test('setInput clamps, normalizes and defaults on representative edges', () => {
 const TICK_ORDER = [
   ['fx0 capture', /const fx0 = this\.fx\.length;/],
   ['featureInit', /featureInit\(this\);/],
-  ['stepField', /this\.stepField\(dt\);/],
+  ['impactStopAdvance', /impactStopAdvance\(this, dt\);/],
+  ['impactStopScale', /const sdt = scale === 1 \? dt : /],
+  ['stepField', /this\.stepField\(sdt\);/],
   ['player loop', /for \(const p of this\.players\.values\(\)\)/],
-  ['featurePlayerTick', /featurePlayerTick\(this, p, dt\);/],
-  ['stepHosted', /this\.stepHosted\(dt\);/],
-  ['featureTick', /featureTick\(this, dt\);/],
+  ['featurePlayerTick', /featurePlayerTick\(this, p, sdt\);/],
+  ['stepHosted', /this\.stepHosted\(sdt\);/],
+  ['featureTick', /featureTick\(this, sdt\);/],
   ['ambient spawn cap', /for \(let i = 0; i < 40 && this\.ambient < want; i\+\+\) this\.spawnOrb\(\);/],
   ['recycle', /this\.recycle\(\);/],
-  ['upkeepWild', /this\.upkeepWild\(dt\);/],
+  ['upkeepWild', /this\.upkeepWild\(sdt\);/],
   ['featureOnEvent range + busEmitFx', /for \(let i = fx0; i < this\.fx\.length; i\+\+\) \{\s*featureOnEvent\(this, this\.fx\[i\]\);\s*busEmitFx\(this, this\.fx\[i\]\);\s*\}/],
 ];
 
