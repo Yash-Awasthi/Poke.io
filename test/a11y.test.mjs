@@ -1266,7 +1266,7 @@ test('focus ring colours cover every type, status and surface at >= 3.05', async
 /* D. Raw colour literals                                              */
 /* ================================================================== */
 
-test('app.css, index.html and main.js carry no raw colour literals and render.js stays within its 308 baseline', () => {
+test('app.css, index.html and main.js carry no raw colour literals and render.js stays within its 23 post-split baseline', () => {
   const parsed = parseCss(readCss());
   const roots = parsed.nodes.filter(n => n.type === 'rule' && n.selector === ':root');
   assert.equal(roots.length, 1, 'app.css must contain exactly one plain :root block before scanning raw colours');
@@ -1293,7 +1293,12 @@ test('app.css, index.html and main.js carry no raw colour literals and render.js
 
   const render = readRender();
   const renderCount = (render.match(/#[0-9a-fA-F]{3,8}\b/g) || []).length;
-  assert.ok(renderCount <= 308, `render.js colour literals must not increase over baseline 308; found ${renderCount}`);
+  assert.ok(renderCount <= 23, `render.js colour literals must not increase over post-split baseline 23; found ${renderCount}`);
+  for (const chunk of ['render-world-art.js', 'render-world-art-markers.js', 'render-world-art-bases.js', 'render-terrain.js']) {
+    const src = fs.readFileSync(path.join(ROOT, 'public/js', chunk), 'utf8');
+    const chunkCount = (src.match(/#[0-9a-fA-F]{3,8}\b/g) || []).length;
+    assert.equal(chunkCount, 0, `public/js/${chunk} must carry no raw hex colour literals; found ${chunkCount}`);
+  }
 });
 
 /* ================================================================== */
