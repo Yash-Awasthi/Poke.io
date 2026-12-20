@@ -4,6 +4,7 @@ import { STALEMATE, sameTeam } from '../rules.js';
 import { FIELD_WEATHER, weatherKind } from '../fieldWeather.js';
 import { ENV } from '../terrainCombat.js';
 import { HEAL_ONE, HEAL_ALL } from './combat-util.js';
+import { busEmit } from '../event-bus.js';
 
 /** @param {new (...args: any[]) => any} Base */
 export function WorldCombatCast(Base) {
@@ -66,7 +67,10 @@ export function WorldCombatCast(Base) {
           }
           targets = [best];
         } else targets = [p];
-        for (const t of targets) this.applyHot(t, name, m.hl, p);
+        const res = busEmit(this, 'heal', { id: p.id, v: m.hl, by: p.id, kind: 'move', move: name });
+        const rv = res.payload?.v;
+        const hl = Number.isFinite(rv) && rv > 0 ? rv : m.hl;
+        if (!res.vetoed) for (const t of targets) this.applyHot(t, name, hl, p);
         f.s = 'Healing over time';
       } else if (kind === 'shield') {
         p.shield = 1.2;
@@ -393,8 +397,16 @@ export function WorldCombatCast(Base) {
       this.field = null;
       this.initZone();
       const ts = this.trainers();
-      for (const p of ts) if (!p.bot) this.reset(p, p.pref);
-      for (const p of ts) if (p.bot) this.spawnTiered(p);
+      for (const p of ts) {
+        if (p.bot) continue;
+        if (busEmit(this, 'spawn', { id: p.id, round: this.round, bot: !!p.bot }).vetoed) continue;
+        this.reset(p, p.pref);
+      }
+      for (const p of ts) {
+        if (!p.bot) continue;
+        if (busEmit(this, 'spawn', { id: p.id, round: this.round, bot: !!p.bot }).vetoed) continue;
+        this.spawnTiered(p);
+      }
       this.fx.push({ k: 'feed', s: `Round ${this.round} begins!` });
     }
   };
