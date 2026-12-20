@@ -11,6 +11,28 @@ const execFileAsync = promisify(execFile);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SKIP = new Set(['node_modules', '.git', '.cache', 'data', 'sprites', 'items', 'cries', 'fixtures']);
 
+const args = process.argv.slice(2);
+let dataFileArg = null;
+for (let i = 0; i < args.length; i++) {
+  const arg = args[i];
+  if (arg === '--data-file') {
+    const next = args[i + 1];
+    if (next === undefined || next.startsWith('--')) {
+      console.error('data-contract: error: --data-file requires a path');
+      process.exit(1);
+    }
+    dataFileArg = next;
+    i++;
+  } else if (arg.startsWith('--data-file=')) {
+    dataFileArg = arg.slice('--data-file='.length);
+    if (!dataFileArg) {
+      console.error('data-contract: error: --data-file requires a path');
+      process.exit(1);
+    }
+  }
+}
+const dataCheck = args.includes('--data') || process.env.CHECK_DATA === '1';
+
 const walk = dir =>
   fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => {
     if (SKIP.has(e.name)) return [];
@@ -48,3 +70,27 @@ if (failures.length) {
   process.exit(1);
 }
 console.log(`syntax: ${unique.length} files parse`);
+
+if (dataCheck) {
+  let formatProblem, defaultDataPath, loadDataFile, runDataContract;
+  try {
+    ({ formatProblem } = await import('../shared/data-schema.js'));
+    ({ defaultDataPath, loadDataFile, runDataContract } = await import('./data-contract.mjs'));
+  } catch (e) {
+    console.error('data-contract: error: ' + String(e && e.message ? e.message : e).split('\n')[0]);
+    process.exit(1);
+  }
+  const target = dataFileArg ? path.resolve(process.cwd(), dataFileArg) : defaultDataPath(ROOT);
+  const loaded = loadDataFile(target);
+  if (!loaded.ok) {
+    console.error('data-contract: ' + String(loaded.error).replace(/\s+/g, ' ').trim());
+    process.exit(1);
+  }
+  const report = runDataContract(loaded.data);
+  if (!report.ok) {
+    for (const problem of report.problems) console.log(formatProblem(problem));
+    console.log(report.line);
+    process.exit(1);
+  }
+  console.log(report.line);
+}
