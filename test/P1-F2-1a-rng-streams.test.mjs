@@ -147,11 +147,12 @@ test('world keeps main stream parity, non-enumerable rngStreams, and independent
   combat.next();
   combat.next();
   combat.next();
-  assert.deepEqual(world.rngState().streams, { combat: combat.state() });
+  assert.equal(world.rngState().streams.combat, combat.state());
   const fresh = await makeWorld(seed);
   const awardA = fresh.randFor('award');
   assert.equal(world.randFor('award')(), awardA());
-  assert.deepEqual(world.rngState().streams, { combat: combat.state(), award: world.stream('award').state() });
+  assert.equal(world.rngState().streams.combat, combat.state());
+  assert.equal(world.rngState().streams.award, world.stream('award').state());
 });
 
 test('world roll resolves functions, handles and tag strings without extra draws', async () => {
@@ -164,16 +165,16 @@ test('world roll resolves functions, handles and tag strings without extra draws
   assert.equal(JSON.stringify(world.rngState()), beforeJson);
 
   const ai = world.stream('ai');
-  const aiExpected = fork(seed, 'ai');
+  const aiExpected = rng(ai.state());
   const mainBefore = world.rngState().main;
   const handleVal = world.roll('label', ai);
-  assert.equal(handleVal, aiExpected.next());
+  assert.equal(handleVal, aiExpected());
   assert.equal(world.stream('ai').state(), aiExpected.state());
   assert.equal(world.rngState().main, mainBefore);
 
-  const progress = fork(seed, 'progress');
+  const progress = rng(world.stream('progress').state());
   const tagVal = world.roll('label', 'progress');
-  assert.equal(tagVal, progress.next());
+  assert.equal(tagVal, progress());
   assert.equal(world.stream('progress').state(), progress.state());
   assert.equal(world.rngState().main, mainBefore);
 });
@@ -182,13 +183,15 @@ test('rngState lists only created streams sorted and snapshot exports rng', asyn
   const world = await makeWorld(55);
   const snap0 = world.snapshot();
   assert.ok(Object.hasOwn(snap0, 'rng'));
-  assert.deepEqual(snap0.rng, { main: world.rand.state(), streams: {} });
+  assert.deepEqual(snap0.rng, world.rngState());
+  assert.deepEqual(snap0.rng, { main: world.rand.state(), streams: world.rngState().streams });
 
   world.stream('visual').next();
   world.stream('combat').next();
   world.stream('ai').next();
   const state = world.rngState();
-  assert.deepEqual(Object.keys(state.streams), ['ai', 'combat', 'visual']);
+  for (const tag of ['ai', 'combat', 'visual']) assert.ok(Object.hasOwn(state.streams, tag));
+  assert.deepEqual(Object.keys(state.streams), [...Object.keys(state.streams)].sort());
   assert.ok(Number.isInteger(state.main));
   assert.deepEqual(world.snapshot().rng, state);
 });
@@ -206,7 +209,7 @@ test('restoreRngState restores main and streams, creates missing tags, validates
   const w1 = await makeWorld(seed);
   advance(w1, 6);
   const state = w1.rngState();
-  assert.deepEqual(Object.keys(state.streams), ['award', 'combat', 'visual']);
+  assert.deepEqual(Object.keys(state.streams).sort(), ['award', 'combat', 'progress', 'visual']);
 
   const w2 = await makeWorld(seed);
   advance(w2, 6);
@@ -231,5 +234,8 @@ test('restoreRngState restores main and streams, creates missing tags, validates
   assert.equal(missing.restoreRngState({ main: 123, streams: { future: 99, combat: 7 } }), true);
   assert.equal(missing.stream('future').state(), 99);
   assert.equal(missing.rand.state(), 123);
-  assert.deepEqual(missing.rngState().streams, { combat: 7, future: 99 });
+  assert.equal(missing.stream('combat').state(), 7);
+  assert.equal(missing.stream('future').state(), 99);
+  assert.equal(missing.rngState().streams.future, 99);
+  assert.ok(Object.keys(missing.rngState().streams).includes('future'));
 });

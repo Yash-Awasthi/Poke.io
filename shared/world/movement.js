@@ -100,7 +100,7 @@ export function WorldMovement(Base) {
           }
         }
         if (!(eff >= ASSIST.supplement || slot < 0 || (p.cd?.[slot] ?? 0) > 0.2)) continue;
-        if (this.rand() >= ASSIST.chance) continue;
+        if (this.roll('assist', 'world', 'movement') >= ASSIST.chance) continue;
         const lr = clamp((m.lvl || p.lvl) / Math.max(1, p.lvl), 0.5, 1.5),
           pw = Math.max(10, (mv.p || 50) * ASSIST.power * lr),
           ang = Math.atan2(foe.y - fy, foe.x - fx),
@@ -330,7 +330,7 @@ export function WorldMovement(Base) {
       }
       if (this.tile(p.x, p.y) === T.LAVA && !this.lavaSafe(p)) {
         this.damage(p, p.mh * 0.06 * dt, 0);
-        if (this.rand() < dt * 0.3) this.applyStatus(p, 'burn', null);
+        if (this.roll('status', 'world', 'movement') < dt * 0.3) this.applyStatus(p, 'burn', null);
         if ((p.lavaT -= dt) <= 0) {
           p.lavaT = 1;
           this.fx.push({ k: 'txt', id: p.id, s: 'Hot!' });

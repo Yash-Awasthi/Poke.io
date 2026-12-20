@@ -23,8 +23,8 @@ export function WorldCombatReward(Base) {
       const total = p.exp * frac * (p.shiny ? 2 : 1) * (1 + 0.15 * Math.min(p.streak, 10));
       const n = clamp(Math.round(Math.sqrt(total) / 6), 4, 40);
       for (let i = 0; i < n; i++) {
-        const a = this.rand() * Math.PI * 2,
-          d = this.rand() * (p.r * 2 + 30);
+        const a = this.roll('drop', 'award', 'combat-reward') * Math.PI * 2,
+          d = this.roll('award', 'award', 'combat-reward') * (p.r * 2 + 30);
         this.spawnOrb('x', p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, total / n);
       }
     }

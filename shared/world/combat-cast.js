@@ -19,7 +19,7 @@ export function WorldCombatCast(Base) {
       p.cd[slot] = cd;
       p.prot = 0;
       p.faceT = 0.35;
-      if (p.status === 'paralysis' && this.rand() < 0.25) return this.fx.push({ k: 'txt', id: p.id, s: 'Paralyzed!' });
+      if (p.status === 'paralysis' && this.roll('status', 'combat', 'combat-cast') < 0.25) return this.fx.push({ k: 'txt', id: p.id, s: 'Paralyzed!' });
       const kind = m.k;
       if (!p.bot) this.assist(p, kind);
       p.face = p.aim;
@@ -139,7 +139,7 @@ export function WorldCombatCast(Base) {
         Object.assign(f, { x: Math.round(x), y: Math.round(y), r: 90 });
       } else if (kind === 'multi') {
         const [lo, hi] = m.mh,
-          n = Math.min(5, p.A.skillLink ? hi : lo + ((this.rand() * (hi - lo + 1)) | 0));
+          n = Math.min(5, p.A.skillLink ? hi : lo + ((this.roll('multi-hit', 'combat', 'combat-cast') * (hi - lo + 1)) | 0));
         for (let i = 0; i < n; i++) this.shoot(p, name, type, p.aim + (i - (n - 1) / 2) * 0.13, 0.75, 0.15);
       } else {
         this.shoot(p, name, type, p.aim, 1, 0.35);
@@ -338,15 +338,15 @@ export function WorldCombatCast(Base) {
     }
     // Battle Royale: the safe circle waits, then shrinks toward a random smaller circle inside it; outside hurts more each phase.
     initZone() {
-      const [x, y] = this.world.regionCenter((this.rand() * REGIONS.length) | 0);
+      const [x, y] = this.world.regionCenter((this.roll('spawn', 'combat', 'combat-cast') * REGIONS.length) | 0);
       this.zone = { x, y, r: 4200, ph: 0, wait: 40, shrink: 0 };
       this.nextZone();
     }
     nextZone() {
       const z = this.zone,
         tr = Math.max(160, z.r * 0.6),
-        a = this.rand() * Math.PI * 2,
-        d = this.rand() * (z.r - tr);
+        a = this.roll('zone', 'combat', 'combat-cast') * Math.PI * 2,
+        d = this.roll('zone', 'combat', 'combat-cast') * (z.r - tr);
       z.tx = clamp(z.x + Math.cos(a) * d, tr, WORLD - tr);
       z.ty = clamp(z.y + Math.sin(a) * d, tr, WORLD - tr);
       z.tr = tr;
