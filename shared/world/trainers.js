@@ -458,7 +458,7 @@ export function WorldTrainers(Base) {
       const pad = TIER_PAD[n.tier] ?? 1;
       const lvl = clamp((ch.lvl || 5) + pad, 5, 100);
       const stage = clamp((this.depthOf ? this.depthOf(ch.sp) : 0) + (n.tier === 'hard' ? 1 : 0), 0, 2);
-      const team = [];
+      let team = [];
       for (let i = 0; i < WANDER.partySize; i++) {
         const pick = this.wandererPick(t, stage, i);
         const sp = pick ? pick.sp : this.starters[0];
@@ -467,6 +467,11 @@ export function WorldTrainers(Base) {
         team.push(this.pack(t));
       }
       if (!team.length) return false;
+      const st = typeof this.featurePass === 'function' ? this.featurePass('trainer-stables', 'team', { t, ch, team: team.map(m => ({ ...m })), tier: t.tier }) : undefined;
+      if (st && Array.isArray(st.team) && st.team.length === team.length) {
+        team = st.team;
+        if (typeof st.tier === 'string') t.tier = st.tier;
+      }
       this.load(t, team[0]);
       Object.assign(t, {
         party: team.slice(1),

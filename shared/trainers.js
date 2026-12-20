@@ -99,3 +99,59 @@ export function wandererRoute(seed, region, slot, townIds) {
 export function wandererDwell(seed, region, slot, wp) {
   return WANDER.dwellMin + (hash32(seed, 'wdwell', region | 0, slot | 0, wp | 0) / 4294967296) * WANDER.dwellSpan;
 }
+
+// Persistent wanderer stables: rivals remember human wins and grow their roster. Pure helpers only.
+export const STABLE = Object.freeze({ growEvery: 2, levelStep: 1, maxTier: 3, maxWins: 99, size: 3 });
+
+const STABLE_LEVEL_ADD = 6;
+const STABLE_LEVEL_CAP = 60;
+
+export function stableKey(region, idx) {
+  const r = Number.isFinite(Number(region)) ? Math.trunc(Number(region)) : 0;
+  const i = Number.isFinite(Number(idx)) ? Math.trunc(Number(idx)) : 0;
+  return `${r}:${i}`;
+}
+
+export function stableBase() {
+  return Object.freeze({ wins: 0, tier: 0, roster: 1 });
+}
+
+export function stableStep(row) {
+  const cur = row && typeof row === 'object' ? row : {};
+  const wins0 = Number.isFinite(Number(cur.wins)) ? Math.max(0, Math.min(STABLE.maxWins, Math.trunc(Number(cur.wins)))) : 0;
+  const tier0 = Number.isFinite(Number(cur.tier)) ? Math.max(0, Math.min(STABLE.maxTier, Math.trunc(Number(cur.tier)))) : 0;
+  const roster0 = Number.isFinite(Number(cur.roster)) ? Math.max(1, Math.min(STABLE.size, Math.trunc(Number(cur.roster)))) : 1;
+  const wins = Math.min(STABLE.maxWins, wins0 + 1);
+  const up = wins % STABLE.growEvery === 0 ? 1 : 0;
+  return {
+    wins,
+    tier: Math.min(STABLE.maxTier, tier0 + up),
+    roster: Math.min(STABLE.size, roster0 + up),
+  };
+}
+
+// Grown copies of the base party: bounded level gain and one deterministic evolution once wins >= growEvery.
+export function stableRoster(row, baseParty, species, hash) {
+  const src = Array.isArray(baseParty) ? baseParty : [];
+  const fn = typeof hash === 'function' ? hash : hash32;
+  const table = species && typeof species === 'object' ? species : null;
+  const rawWins = row && typeof row === 'object' ? Number(row.wins) : 0;
+  const wins = Number.isFinite(rawWins) ? Math.max(0, Math.min(STABLE.maxWins, Math.trunc(rawWins))) : 0;
+  const add = Math.min(STABLE_LEVEL_ADD, Math.max(0, wins));
+  return src.map((mon, i) => {
+    if (!mon || typeof mon !== 'object') return mon;
+    const out = { ...mon };
+    const lvl0 = Number.isFinite(Number(mon.lvl)) ? Math.max(1, Math.trunc(Number(mon.lvl))) : 1;
+    const lvl = Math.min(STABLE_LEVEL_CAP, lvl0 + add);
+    out.lvl = lvl;
+    if (!table || typeof mon.sp !== 'string') return out;
+    const spRow = Object.hasOwn(table, mon.sp) ? table[mon.sp] : null;
+    const evo = spRow && Array.isArray(spRow.evo) ? spRow.evo : null;
+    if (!evo || wins < STABLE.growEvery) return out;
+    const ok = evo.filter(e => e && typeof e.to === 'string' && Object.hasOwn(table, e.to) && (e.lvl ?? 0) <= lvl);
+    if (!ok.length) return out;
+    const h = fn(mon.sp, i, wins, 'stable') >>> 0;
+    out.sp = ok[h % ok.length].to;
+    return out;
+  });
+}
