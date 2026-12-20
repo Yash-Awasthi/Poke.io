@@ -25,7 +25,8 @@ plus the egg-gacha client card test), smoke 150 shared modules / 161 client modu
 (round-trip snapshot 62 fragments / 3747 B, budget <= 16 KB), `shared/sim.js` composes 33 world
 mixin chunks, and the client renders through the Z3 seam
 (`featureOnEvent`, `featureDrawUnderWorld`, `featureEntityTint`, state fields). Final full-suite, check
-and typecheck counts are recorded in `.loop/notes/final-gate.md`.
+and typecheck counts are recorded in `.loop/notes/final-gate.md`: final `npm test` 2516 tests,
+2516 pass, 0 fail, 0 skipped (290 test files).
 
 ## Per-repo adopted ideas
 
