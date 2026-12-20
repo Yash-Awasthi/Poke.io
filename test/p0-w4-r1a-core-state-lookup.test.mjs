@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import { WorldCore } from '../shared/world/core.js';
@@ -137,7 +137,8 @@ test('behavior parity: state, RNG draws, lookups, orbs and players match legacy 
   }
   const Legacy = WorldCore(Stubs);
   const Split = WorldCorePlayers(WorldCoreLookup(WorldCoreState(Stubs)));
-  const data = JSON.parse(read('data/game.json'));
+  const dataFile = existsSync(new URL('../data/game.json', import.meta.url)) ? new URL('../data/game.json', import.meta.url) : new URL('./fixtures/game.fixture.json', import.meta.url);
+  const data = JSON.parse(readFileSync(dataFile, 'utf8'));
   const opts = { seed: 424242, quiet: true, mapFeatures: false };
   const legacy = new Legacy(data, opts);
   const split = new Split(data, opts);

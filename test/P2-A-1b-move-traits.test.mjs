@@ -9,6 +9,13 @@ import client, { onSnapshot, drawHud, panel, chipText } from '../public/js/featu
 const FULL = new URL('../data/game.json', import.meta.url);
 const SOURCE = fs.existsSync(FULL) ? FULL : new URL('./fixtures/game.fixture.json', import.meta.url);
 const data = JSON.parse(fs.readFileSync(SOURCE));
+// The committed fixture omits two status moves used by the trait cases; fill them with their data rows so the
+// suite exercises the same behaviour with or without fetched full data.
+for (const row of [
+  { id: 'aromatherapy', n: 'Aromatherapy', t: 'grass', p: null, pp: 5, c: 'status', tg: 'user-and-allies', ail: 'none', ac: 0, dr: 0, hl: 0, cr: 0, fl: 0, sc: [], sp: 0, mh: [1, 1] },
+  { id: 'taunt', n: 'Taunt', t: 'dark', p: null, pp: 20, c: 'status', tg: 'selected-pokemon', ail: 'none', ac: 0, dr: 0, hl: 0, cr: 0, fl: 0, sc: [], sp: 0, mh: [1, 1] },
+])
+  if (!data.moves[row.id]) data.moves[row.id] = row;
 
 const dead = o => ({ c: 'status', hl: 0, ail: 'none', sc: [], p: null, ...o });
 

@@ -3,10 +3,38 @@
   "id": "award-loot",
   "seed": 9001,
   "mode": "ffa",
-  "players": [{ "name": "Misty", "sp": "squirtle" }],
-  "inputs": [
-    { "t": 0, "n": "Misty", "ix": 0, "iy": 1, "aim": 0, "use": 3, "dodge": false, "throw": true },
-    { "t": 15, "n": "Misty", "ix": 1, "iy": 0, "aim": 0.78, "use": 0, "dodge": false, "throw": false, "q": 1 }
+  "players": [
+    {
+      "name": "Misty",
+      "sp": "squirtle"
+    }
   ],
-  "expect": { "ticks": 25, "digest": "168d135add5e80e2" }
+  "inputs": [
+    {
+      "t": 0,
+      "n": "Misty",
+      "ix": 0,
+      "iy": 1,
+      "aim": 0,
+      "use": 3,
+      "dodge": false,
+      "throw": true
+    },
+    {
+      "t": 15,
+      "n": "Misty",
+      "ix": 1,
+      "iy": 0,
+      "aim": 0.78,
+      "use": 0,
+      "dodge": false,
+      "throw": false,
+      "q": 1
+    }
+  ],
+  "expect": {
+    "ticks": 25,
+    "digest": "168d135add5e80e2",
+    "fixtureDigest": "cd40d73d11f687b9"
+  }
 }

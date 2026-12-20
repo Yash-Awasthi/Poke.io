@@ -71,7 +71,9 @@ export function runCase(gameData, fixture) {
     world.addPlayer(pl.name, pl.sp, pl.opts ? { opts: pl.opts } : undefined);
   }
   const { actualDigest, remaining, ticks } = driveFixture(world, f);
-  const expected = f.expect?.digest ?? null;
+  // The full dataset and the compact committed fixture seed different world layouts; each dataset pins its digest.
+  const fixtureDataset = Object.keys(gameData?.pokemon ?? {}).length < 200;
+  const expected = (fixtureDataset && f.expect?.fixtureDigest) || f.expect?.digest || null;
   let ok = true;
   let error = null;
   if (Array.isArray(f.rolls) && remaining !== 0) {

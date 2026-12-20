@@ -149,7 +149,7 @@ test('corpus fixtures discover, decode, and reproduce the same canonical digest'
 test('a wrong expected digest fails and formatFailure prints the replay command', () => {
   const data = loadGameData();
   const fixture = discoverCorpus(CORPUS_DIR).find(e => e.id === 'crit-miss').fixture;
-  const wrong = { ...fixture, expect: { ...fixture.expect, digest: '0000000000000000' } };
+  const wrong = { ...fixture, expect: { ...fixture.expect, digest: '0000000000000000', fixtureDigest: '0000000000000000' } };
   const res = runCase(data, wrong);
   assert.equal(res.ok, false);
   assert.match(res.error, /digest mismatch/);

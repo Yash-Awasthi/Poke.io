@@ -263,7 +263,8 @@ function waitReady(child, timeoutMs = 20000) {
 }
 
 test('GET /api/daily-contract serves a validated contract and falls back safely', { timeout: 40000 }, async () => {
-  const env = { ...process.env, PORT: '0', SHUTDOWN_ON_STDIN: '1', QUIET: '1', BOTS: '0', TRAINERS: '0' };
+  const fixtureData = join(ROOT, 'test', 'fixtures', 'game.fixture.json');
+  const env = { ...process.env, PORT: '0', SHUTDOWN_ON_STDIN: '1', QUIET: '1', BOTS: '0', TRAINERS: '0', ...(existsSync(join(ROOT, 'data', 'game.json')) ? {} : { DATA: fixtureData }) };
   delete env.DAILY;
   const child = spawn(process.execPath, ['server.mjs'], { cwd: ROOT, env, stdio: ['pipe', 'pipe', 'pipe'] });
   let port;
