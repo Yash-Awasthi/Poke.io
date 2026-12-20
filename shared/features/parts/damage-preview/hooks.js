@@ -1,7 +1,7 @@
 // Damage preview hooks: init/tick/input/snapshot plus the single D cooldown WeakMap and cooldown helpers.
 
 import { SCAN_CD, MAX_PLAYERS, MSG, finite, sendText, isHuman, alive, actor, nearestTarget } from './model.js';
-import { busy, fmtCool, slotRows, scanLine, snapshotRow, livingHumans } from './intel.js';
+import { busy, fmtCool, slotRows, scanLine, snapshotRow, livingHumans, oddsSlotRows, oddsScanLine } from './intel.js';
 
 // WeakMap<world, Map<playerId, lastScanTime>>; scan cooldowns only.
 const D = new WeakMap();
@@ -25,6 +25,47 @@ function cooling(world, me, now) {
   }
   cd.set(me.id, now);
   return false;
+}
+
+function exactRowOk(row) {
+  if (!Array.isArray(row) || row.length < 11) return false;
+  return (
+    Number.isFinite(row[0]) &&
+    Number.isFinite(row[4]) &&
+    Number.isFinite(row[5]) &&
+    Number.isFinite(row[6]) &&
+    Number.isFinite(row[7]) &&
+    Number.isFinite(row[8]) &&
+    Number.isFinite(row[9]) &&
+    Number.isFinite(row[10])
+  );
+}
+
+function exactScanText(world, me, q) {
+  try {
+    const rows = oddsSlotRows(world, me, q);
+    if (!Array.isArray(rows)) return '';
+    let best = null;
+    let bestSlot = Infinity;
+    let bestMin = -Infinity;
+    let bestMax = -Infinity;
+    for (const row of rows) {
+      if (!exactRowOk(row)) continue;
+      const slot = row[0];
+      const min = row[8];
+      const max = row[9];
+      if (!best || max > bestMax || (max === bestMax && (min > bestMin || (min === bestMin && slot < bestSlot)))) {
+        best = row;
+        bestSlot = slot;
+        bestMin = min;
+        bestMax = max;
+      }
+    }
+    if (!best) return '';
+    return oddsScanLine(q, best);
+  } catch (err) {
+    return '';
+  }
 }
 
 export function init(world) {
@@ -62,6 +103,13 @@ export function input(world, p, msg) {
   if (!q) {
     sendText(world, me, MSG.none());
     return;
+  }
+  if (msg.exact === true) {
+    const exact = exactScanText(world, me, q);
+    if (exact) {
+      sendText(world, me, exact);
+      return;
+    }
   }
   const rows = slotRows(world, me, q);
   sendText(world, me, scanLine(q, rows));

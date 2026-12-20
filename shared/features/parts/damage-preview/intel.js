@@ -10,6 +10,8 @@ import {
   MV_ROW_MAX,
   TYPE_ROW_MAX,
   STATUS_KIND,
+  PHYSICAL_KIND,
+  SPECIAL_KIND,
   isHuman,
   alive,
   nearestTarget,
@@ -19,7 +21,9 @@ import {
   powerOf,
   effectiveness,
   bandOf,
+  pctInt,
 } from './model.js';
+import { oddsFor } from '../../odds-card.js';
 
 function slotRow(world, p, index, defTypes) {
   const list = p && Array.isArray(p.moves) ? p.moves : null;
@@ -130,4 +134,75 @@ export function snapshotRow(world, p) {
     q: targetRow(q),
     m: rows.map(compactRow),
   };
+}
+
+function kindInt(kind) {
+  if (Number.isFinite(kind)) {
+    const k = Math.round(kind);
+    if (k === STATUS_KIND) return STATUS_KIND;
+    if (k === PHYSICAL_KIND) return PHYSICAL_KIND;
+    return SPECIAL_KIND;
+  }
+  if (kind === 'status') return STATUS_KIND;
+  if (kind === 'physical') return PHYSICAL_KIND;
+  return SPECIAL_KIND;
+}
+
+export function oddsSlotRows(world, p, q) {
+  const rows = [];
+  try {
+    if (!world || !world.players || !p || !q || q.id == null || p.id == null) return rows;
+    for (let i = 0; i < SLOTS; i++) {
+      let r = null;
+      try {
+        r = oddsFor(world, p.id, q.id, i);
+      } catch (err) {
+        r = null;
+      }
+      if (!r) continue;
+      rows.push([
+        r.slot,
+        String(r.mv).slice(0, MV_MAX),
+        String(r.ty).slice(0, TYPE_MAX),
+        kindInt(r.kind),
+        r.pw,
+        pctInt(r.eff * 100),
+        pctInt(r.hit),
+        pctInt(r.crit),
+        Math.max(0, Math.round(r.min)),
+        Math.max(0, Math.round(r.max)),
+        pctInt(r.ko),
+      ]);
+      if (rows.length >= SLOTS) break;
+    }
+  } catch (err) {
+    return rows;
+  }
+  return rows;
+}
+
+export function oddsScanLine(q, row) {
+  try {
+    if (!row || typeof row !== 'object' || typeof row.length !== 'number' || row.length < 11) return '';
+    for (let i = 6; i <= 10; i++) {
+      if (typeof row[i] !== 'number' || !Number.isFinite(row[i])) return '';
+    }
+    const lvl = Math.max(1, Math.min(100, (q && q.lvl) | 0));
+    let name = '';
+    if (q && typeof q.name === 'string') name = q.name.trim();
+    name = name.replace(/[\r\n]+/g, ' ');
+    const label = name && !/^Lv\d+ target$/.test(name) ? `${name} Lv${lvl}` : name || `Lv${lvl} target`;
+    const mv = String(row[1] == null ? '' : row[1])
+      .replace(/[\r\n]+/g, ' ')
+      .slice(0, MV_MAX);
+    const hit = pctInt(row[6]);
+    const crit = pctInt(row[7]);
+    const min = Math.max(0, Math.round(row[8]));
+    const max = Math.max(0, Math.round(row[9]));
+    const ko = pctInt(row[10]);
+    const text = `Scout exact: ${label} - ${mv} hit ${hit}% crit ${crit}% dmg ${min}-${max} KO ${ko}%.`;
+    return text.slice(0, 160);
+  } catch (err) {
+    return '';
+  }
 }

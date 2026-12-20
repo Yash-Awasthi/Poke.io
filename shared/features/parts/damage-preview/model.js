@@ -180,3 +180,31 @@ export function bandOf(eff) {
   if (eff === 0) return -2;
   return -1;
 }
+
+export const ODDS_LABEL_MAX = 12;
+
+export function pctInt(v) {
+  return Math.max(0, Math.min(100, Math.round(Number.isFinite(v) ? v : 0)));
+}
+
+export function oddsTag(row) {
+  try {
+    if (!row || typeof row !== 'object') return '';
+    let ko = 0;
+    let crit = 0;
+    if (Array.isArray(row) || typeof row.length === 'number') {
+      ko = Number(row[10]);
+      crit = Number(row[7]);
+    } else {
+      ko = Number(row.ko);
+      crit = Number(row.crit);
+    }
+    if (!Number.isFinite(ko)) ko = 0;
+    if (!Number.isFinite(crit)) crit = 0;
+    if (ko >= 50) return 'KO';
+    if (crit >= 25) return 'CR';
+    return '';
+  } catch (err) {
+    return '';
+  }
+}
