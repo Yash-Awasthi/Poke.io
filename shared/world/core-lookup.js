@@ -67,6 +67,7 @@ export function WorldCoreLookup(Base) {
     }
     solid(p, x, y) {
       if (typeof this.featurePass === 'function' && this.featurePass('arena-props', 'blocked', { p, x, y }) === true) return true;
+      if (typeof this.featurePass === 'function' && this.featurePass('field-permits', 'cross', { p, x, y, t: this.tile(x, y) }) === true) return false;
       const t = this.tile(x, y);
       return SOLID.has(t) || (t === T.WATER && !p?.swim) || (t === T.LAVA && (!p || (p.bot && !this.lavaSafe(p))));
     }

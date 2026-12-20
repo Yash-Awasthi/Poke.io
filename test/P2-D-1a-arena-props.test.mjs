@@ -282,12 +282,17 @@ test('solid seam calls featurePass first and no-pass status/moveBy stay exact', 
   const noop = runMoveBy(() => undefined);
   assert.equal(base.pl.x, noop.pl.x);
   assert.equal(base.pl.y, noop.pl.y);
-  assert.equal(noop.calls.length, 1);
+  assert.equal(noop.calls.length, 2);
   assert.equal(noop.calls[0][0], 'arena-props');
   assert.equal(noop.calls[0][1], 'moved');
   assert.equal(noop.calls[0][2].p, noop.calls[0][2].p);
   assert.equal(noop.calls[0][2].x, noop.pl.x);
   assert.equal(noop.calls[0][2].y, noop.pl.y);
+  assert.equal(noop.calls[1][0], 'field-permits');
+  assert.equal(noop.calls[1][1], 'moved');
+  assert.equal(noop.calls[1][2].p, noop.calls[1][2].p);
+  assert.equal(noop.calls[1][2].x, noop.pl.x);
+  assert.equal(noop.calls[1][2].y, noop.pl.y);
 
   if (!data) return;
   const mk = handler => {
