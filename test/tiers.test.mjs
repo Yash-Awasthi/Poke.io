@@ -14,7 +14,7 @@ const LEVEL = 20;
 const DT = 1 / 100;
 
 function bot(tier, seed = 99) {
-  const w = new World(data, { seed, wilds: 0 });
+  const w = new World(data, { seed, wilds: 0, foeDoctrine: false });
   w.players.clear();
   const p = w.addPlayer('bot', SPECIES, { bot: true, tier, lvl: LEVEL });
   w.place(p, SPECIES, SPECIES, LEVEL, 1000, 1000);

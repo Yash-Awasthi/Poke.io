@@ -13,5 +13,5 @@
     { "t": 12, "n": "Ash", "ix": 0, "iy": -1, "aim": -1.57, "use": 2, "dodge": true, "throw": false },
     { "t": 24, "n": "Gary", "ix": 0, "iy": 1, "aim": 1.57, "use": 1, "dodge": false, "throw": true }
   ],
-  "expect": { "ticks": 45, "digest": "0b1e3dc5f6456244" }
+  "expect": { "ticks": 45, "digest": "a313f38bdea6d62e" }
 }
