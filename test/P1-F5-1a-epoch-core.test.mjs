@@ -130,6 +130,7 @@ test('respawn bumps the epoch so a delayed packet from the old body is rejected'
   ws.fire('message', input({ ix: 1, q: 1, n: 1, e: 0 }));
   assert.equal(me.ix, 1);
   me.dead = true;
+  me.deadT = 2;
   ws.fire('message', JSON.stringify({ t: 'respawn', sp: 'charmander' }));
   const cur = room.clients.get(ws);
   assert.equal(inputEpoch(cur), 1);

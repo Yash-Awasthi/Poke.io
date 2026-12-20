@@ -1,8 +1,33 @@
 import { World, randomSeed } from '/shared/sim.js';
 import { featureInput } from '/shared/features/registry.js';
+import { bumpEpoch, inputEpoch } from '/shared/world/core-input.js';
 
 const STEP = 1 / 60;
 const BACKLOG = 96; // FX_CAPS.backlog: keep at most 96 unrendered fx events, dropping oldest
+const MAX_ERRORS = 8;
+const MAX_ACTION = 40;
+
+export const ERR_TEXT = {
+  'stale-epoch': 'Respawned: stale input dropped.',
+  'duplicate-q': 'Input already applied.',
+  'bad-input': 'Invalid input ignored.',
+  illegal: 'Action not legal.',
+};
+
+function validInput(i) {
+  if (!i || typeof i !== 'object' || Array.isArray(i)) return false;
+  if (!Number.isFinite(i.ix) || !Number.isFinite(i.iy) || !Number.isFinite(i.aim)) return false;
+  if (i.ad !== undefined && !Number.isFinite(i.ad)) return false;
+  if (!Number.isInteger(i.use) || i.use < -1 || i.use > 3) return false;
+  return true;
+}
+
+function validSpawn(sp) {
+  if (sp === null || sp === undefined) return false;
+  if (typeof sp === 'number') return Number.isFinite(sp);
+  if (typeof sp === 'string') return sp.length > 0 && sp.length <= MAX_ACTION;
+  return typeof sp === 'object';
+}
 
 export class Offline {
   constructor(data, name, sp, mode = 'ffa', opts = {}) {
@@ -14,15 +39,56 @@ export class Offline {
     this.orbs = this.w.orbs;
     this.acc = 0;
     this.lan = false;
+    this.q = 0;
+    this.epoch = 0;
+    this.errors = [];
+    this.lastErr = null;
+  }
+  pushErr(c, extra) {
+    const err = { c, q: this.q, e: this.epoch, s: ERR_TEXT[c] || ERR_TEXT.illegal, ...extra };
+    this.errors.push(err);
+    if (this.errors.length > MAX_ERRORS) this.errors.splice(0, this.errors.length - MAX_ERRORS);
+    this.lastErr = err;
+    return err;
+  }
+  takeErrors() {
+    return this.errors.splice(0);
+  }
+  clearErrors() {
+    this.errors.length = 0;
+    this.lastErr = null;
   }
   input(i) {
-    this.w.setInput(this.me, i);
+    if (!this.me) {
+      this.pushErr('bad-input');
+      return false;
+    }
+    if (!validInput(i)) {
+      this.pushErr('bad-input');
+      return false;
+    }
+    this.q += 1;
+    const ok = this.w.setInput(this.me, { ...i, q: this.q, n: 0, e: this.epoch });
+    if (ok === false) {
+      const c = this.epoch !== inputEpoch(this.me) ? 'stale-epoch' : 'duplicate-q';
+      this.pushErr(c);
+      return false;
+    }
+    return true;
   }
   learn(slot) {
     this.w.learnMove(this.me, slot);
   }
   respawn(sp, opts) {
+    if (!this.me) return false;
+    if (!validSpawn(sp)) {
+      this.pushErr('bad-input');
+      return false;
+    }
     this.w.respawn(this.me, sp, opts);
+    bumpEpoch(this.me);
+    this.epoch = inputEpoch(this.me);
+    return true;
   }
   swap(i) {
     this.w.swapTo(this.me, i);
@@ -95,7 +161,16 @@ export class Offline {
   }
   chat() {}
   feat(msg) {
-    featureInput(this.w, this.me, msg);
+    if (!msg || typeof msg !== 'object' || typeof msg.f !== 'string' || msg.f.length === 0 || msg.f.length > MAX_ACTION) {
+      this.pushErr('bad-input');
+      return false;
+    }
+    const ok = featureInput(this.w, this.me, msg);
+    if (ok === false) {
+      this.pushErr('unknown-action');
+      return false;
+    }
+    return ok;
   }
   frame(dt) {
     const fx = [];
