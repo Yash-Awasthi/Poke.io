@@ -1,0 +1,80 @@
+// Damage preview hooks: init/tick/input/snapshot plus the single D cooldown WeakMap and cooldown helpers.
+
+import { SCAN_CD, MAX_PLAYERS, MSG, finite, sendText, isHuman, alive, actor, nearestTarget } from './model.js';
+import { busy, fmtCool, slotRows, scanLine, snapshotRow, livingHumans } from './intel.js';
+
+// WeakMap<world, Map<playerId, lastScanTime>>; scan cooldowns only.
+const D = new WeakMap();
+
+function cooldownMap(world, create) {
+  let cd = D.get(world);
+  if (!cd && create) {
+    cd = new Map();
+    D.set(world, cd);
+  }
+  return cd || null;
+}
+
+function cooling(world, me, now) {
+  const cd = cooldownMap(world, true);
+  const last = cd.get(me.id);
+  if (last != null && now - last < SCAN_CD) {
+    const left = SCAN_CD - (now - last);
+    sendText(world, me, MSG.cool(fmtCool(left)));
+    return true;
+  }
+  cd.set(me.id, now);
+  return false;
+}
+
+export function init(world) {
+  if (!world) return;
+  if (typeof world !== 'object' && typeof world !== 'function') return;
+  D.delete(world);
+}
+
+export function tick(world, dt) {
+  if (!world) return;
+  const cd = cooldownMap(world, false);
+  if (!cd) return;
+  const players = world.players;
+  if (!players || typeof players.has !== 'function') {
+    cd.clear();
+    return;
+  }
+  for (const id of cd.keys()) {
+    if (!players.has(id)) cd.delete(id);
+  }
+}
+
+export function input(world, p, msg) {
+  if (!msg || msg.op !== 'scan') return;
+  const me = actor(world, p);
+  if (!isHuman(me) || !alive(me) || me.id == null) return;
+  if (!world || !world.fx || typeof world.fx.push !== 'function') return;
+  if (busy(world, me)) {
+    sendText(world, me, MSG.busy());
+    return;
+  }
+  const now = finite(world.time, 0);
+  if (cooling(world, me, now)) return;
+  const q = nearestTarget(world, me);
+  if (!q) {
+    sendText(world, me, MSG.none());
+    return;
+  }
+  const rows = slotRows(world, me, q);
+  sendText(world, me, scanLine(q, rows));
+}
+
+export function snapshot(world) {
+  const P = [];
+  const humans = livingHumans(world);
+  for (const p of humans) {
+    if (P.length >= MAX_PLAYERS) break;
+    const row = snapshotRow(world, p);
+    if (!row) continue;
+    P.push(row);
+  }
+  return { P };
+}
