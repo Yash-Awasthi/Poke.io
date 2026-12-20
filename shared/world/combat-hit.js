@@ -5,6 +5,7 @@ import { weatherBlocks } from '../fieldWeather.js';
 import { ENV } from '../terrainCombat.js';
 import { BOND, clampBond } from '../friendship.js';
 import { hitCap } from './combat-util.js';
+import { busEmit } from '../event-bus.js';
 
 /** @param {new (...args: any[]) => any} Base */
 export function WorldCombatHit(Base) {
@@ -90,6 +91,9 @@ export function WorldCombatHit(Base) {
             this.fx.push({ k: 'txt', id: q.id, s: 'Focus Sash!' });
           }
         }
+        const res = busEmit(this, 'dmg', { a: a.id, q: q.id, v: dmg, e: eff, c: crit ? 1 : 0 });
+        if (res.vetoed) return;
+        if (typeof res.payload?.v === 'number' && Number.isFinite(res.payload.v) && res.payload.v >= 0) dmg = res.payload.v;
         this.fx.push({ k: 'dmg', id: q.id, by: a.id, x: Math.round(q.x), y: Math.round(q.y - q.r), v: dmg, e: eff, c: crit ? 1 : 0, cb: a.chain.n });
         q.flash = 0.15;
         // Final blow on the wild duel partner: winning the duel catches it instead of knocking it out. Nothing below runs.
@@ -137,8 +141,14 @@ export function WorldCombatHit(Base) {
     }
     absorb(q, type, by = null) {
       const how = q.A.absorb;
-      if (how === 'heal') q.hp = Math.min(q.mh, q.hp + q.mh / 4);
-      else if (how === 'fire') q.ffire = true;
+      if (how === 'heal') {
+        const res = busEmit(this, 'heal', { id: q.id, v: q.mh / 4, by: by?.id ?? 0, kind: 'absorb' });
+        if (!res.vetoed) {
+          let v = q.mh / 4;
+          if (typeof res.payload?.v === 'number' && Number.isFinite(res.payload.v) && res.payload.v >= 0) v = res.payload.v;
+          q.hp = Math.min(q.mh, q.hp + v);
+        }
+      } else if (how === 'fire') q.ffire = true;
       else if (ABSORB_STAT[how]) this.stage(q, ...ABSORB_STAT[how], false, by);
       this.fx.push({ k: 'txt', id: q.id, s: `${this.abName(q)}!` });
     }
@@ -185,6 +195,10 @@ export function WorldCombatHit(Base) {
       }
     }
     applyStatus(q, ail, by) {
+      const res = busEmit(this, 'status', { id: q.id, ail, by: by?.id ?? 0 });
+      if (res.vetoed) return false;
+      const next = res.payload?.ail;
+      if (typeof next === 'string' && next && Object.prototype.hasOwnProperty.call(AILMENT_TIME, next)) ail = next;
       // Duel isolation: a duelist only receives status from itself or its mutual partner, and a duelist cannot status bystanders.
       if ((q.duel || by?.duel) && !this.duelOkay(by, q)) return false;
       // BR-6: field terrain blocks statuses on grounded targets (Electric: sleep, Psychic: confusion, Misty: major statuses).
