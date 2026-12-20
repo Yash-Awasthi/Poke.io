@@ -6,6 +6,7 @@ import { ENV } from '../terrainCombat.js';
 import { BOND, clampBond } from '../friendship.js';
 import { hitCap } from './combat-util.js';
 import { busEmit } from '../event-bus.js';
+import { arenaSoftMul } from '../rules-arena.js';
 
 /** @param {new (...args: any[]) => any} Base */
 export function WorldCombatHit(Base) {
@@ -90,16 +91,31 @@ export function WorldCombatHit(Base) {
           sniper = stH && hStab.sniper !== undefined ? hStab.sniper : a.A.sniper;
         const stabTypes = o.stabTypes || a.types,
           stab = stabTypes.includes(type) || (!o.stabTypes && protean) ? (!o.stabTypes && adaptability ? 2 : 1.5) : 1;
+        // P2-A-1a: arena-soft seam and damage trace rows; flag off keeps stab * eff arithmetic identical.
+        const tr = [],
+          trPush = (label, factor) => {
+            if (tr.length < 12 && Number.isFinite(factor)) tr.push([label, Math.round(factor * 1e4) / 1e4]);
+          };
+        trPush('stab', stab);
+        trPush('eff', eff);
+        const soft = this.opts?.arenaSoft === true,
+          effMul = soft ? arenaSoftMul(eff, stab) : stab * eff;
+        const critMul = crit ? (sniper ? 2.25 : 1.5) : 1,
+          rollMul = 0.85 + this.roll('damage-roll', 'combat', 'combat-hit') * 0.15;
+        if (crit) trPush('crit', critMul);
+        trPush('roll', rollMul);
+        const comboMul = this.combo(a, q, type);
         const mul =
-          stab *
-          eff *
-          (crit ? (sniper ? 2.25 : 1.5) : 1) *
-          (0.85 + this.roll('damage-roll', 'combat', 'combat-hit') * 0.15) *
+          effMul *
+          critMul *
+          rollMul *
           (a.temp?.k === 'gmax' ? 1.3 : 1) *
-          this.powMul(a, m, type, { ...o, q }, eff) *
-          this.takeMul(q, a, type, eff, o) *
-          this.combo(a, q, type) *
+          this.powMul(a, m, type, { ...o, q }, eff, tr) *
+          this.takeMul(q, a, type, eff, o, tr) *
+          comboMul *
           (conduct ? ENV.conduct.bonus : 1);
+        trPush('combo', comboMul);
+        if (soft) trPush('soft', effMul);
         // Per-hit cap keeps big level gaps from one-shotting: every fight lasts at least three hits.
         let dmg = eff === 0 ? 0 : Math.min(calcDamage(a.lvl, o.pw || m.p || 50, atk, def, mul), Math.ceil(q.mh * cap));
         if (dmg >= q.hp && q.hp >= q.mh) {
@@ -116,7 +132,7 @@ export function WorldCombatHit(Base) {
             this.fx.push({ k: 'txt', id: q.id, s: 'Focus Sash!' });
           }
         }
-        const res = busEmit(this, 'dmg', { a: a.id, q: q.id, v: dmg, e: eff, c: crit ? 1 : 0 });
+        const res = busEmit(this, 'dmg', { a: a.id, q: q.id, v: dmg, e: eff, c: crit ? 1 : 0, tr });
         if (res.vetoed) return;
         if (typeof res.payload?.v === 'number' && Number.isFinite(res.payload.v) && res.payload.v >= 0) dmg = res.payload.v;
         this.fx.push({ k: 'dmg', id: q.id, by: a.id, x: Math.round(q.x), y: Math.round(q.y - q.r), v: dmg, e: eff, c: crit ? 1 : 0, cb: a.chain.n });

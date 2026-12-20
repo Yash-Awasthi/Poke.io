@@ -6,6 +6,10 @@ import { BOND, clampBond } from '../friendship.js';
 import { CLIMATE_BOOST } from '../climates.js';
 import { TRAIT_LIST } from './combat-util.js';
 
+// P2-A-1a: damage trace rows are appended only when a caller passes an array (never on the hot path otherwise).
+const TRACE_MAX = 12;
+const round4 = v => Math.round(v * 1e4) / 1e4;
+
 /** @param {new (...args: any[]) => any} Base */
 export function WorldCombatMath(Base) {
   return class extends Base {
@@ -57,7 +61,7 @@ export function WorldCombatMath(Base) {
       const t = p?.tr;
       return typeof t === 'string' && TRAIT_LIST.includes(t) ? t : null;
     }
-    powMul(a, m, type, o, eff) {
+    powMul(a, m, type, o, eff, tr = null) {
       const A = a.A,
         I = this.held(a),
         pw = o.pw || m.p || 50,
@@ -113,9 +117,10 @@ export function WorldCombatMath(Base) {
       if (hI && Number.isFinite(hi.mul)) k *= hi.mul;
       if (bpA !== pw && pw > 0) k *= bpA / pw;
       if (bpI !== pw && pw > 0) k *= bpI / pw;
+      if (Array.isArray(tr) && tr.length < TRACE_MAX && Number.isFinite(k)) tr.push(['pow', round4(k)]);
       return k;
     }
-    takeMul(q, a, type, eff, o) {
+    takeMul(q, a, type, eff, o, tr = null) {
       const A = a.A.moldBreaker ? {} : q.A,
         I = this.held(q),
         rt = typeof this.runTrait === 'function' ? this.runTrait : null;
@@ -141,6 +146,7 @@ export function WorldCombatMath(Base) {
       if (this.persona(q) === 'protective') k *= 0.92;
       if (hA && Number.isFinite(ha.mul)) k *= ha.mul;
       if (hI && Number.isFinite(hi.mul)) k *= hi.mul;
+      if (Array.isArray(tr) && tr.length < TRACE_MAX && Number.isFinite(k)) tr.push(['take', round4(k)]);
       return k;
     }
     // Combos reward setting up: soak then shock, exploit a disabled target, keep hitting the same foe.
