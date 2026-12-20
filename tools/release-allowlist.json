@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "allowed": [
+    {
+      "feature": "odds-card",
+      "reason": "P3-A exact odds table",
+      "owner": "P3-A",
+      "note": "Exact hit, crit, damage and KO odds for the active target"
+    },
+    {
+      "feature": "duration-odds",
+      "reason": "P3-CG duration memo panel",
+      "owner": "P3-CG",
+      "note": "Read-only memo over odds-card and roll-ledger"
+    },
+    {
+      "feature": "roll-ledger",
+      "reason": "P1-F2 named roll audit",
+      "owner": "P1-F2",
+      "note": "Named roll labels and bounded counts"
+    },
+    {
+      "feature": "hit-explain",
+      "reason": "P2-A frozen trace labels",
+      "owner": "P2-A",
+      "note": "Read-only trace context used by the odds card"
+    }
+  ]
+}
