@@ -11,7 +11,7 @@ const SOURCE = fs.existsSync(FULL) ? FULL : new URL('./fixtures/game.fixture.jso
 const data = JSON.parse(fs.readFileSync(SOURCE));
 
 const flatWorld = () => {
-  const w = new World(data, { seed: 20261219, wilds: 0 });
+  const w = new World(data, { seed: 20261219, wilds: 0, foeDoctrine: false });
   w.players.clear();
   w.solid = () => false;
   w.tile = () => T.GRASS;

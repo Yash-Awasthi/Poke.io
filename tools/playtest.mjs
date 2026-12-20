@@ -849,7 +849,7 @@ function partyActive(w, starters, data) {
 
 function runSingle(data, { seed, dt, ticks, scenario, setup, stopWhen }) {
   // BR-WORLDEVENTS: scripted metrics run with world events off so scenario comparisons stay isolated.
-  const w = new World(data, { seed, wilds: 0, events: false, story: false, mapFeatures: false });
+  const w = new World(data, { seed, wilds: 0, events: false, story: false, mapFeatures: false, foeDoctrine: false });
   // All feature modules stay inert in scripted baseline scenarios so metrics match the pre-feature baseline.
   w.featureState = {
     inited: new Set(),
