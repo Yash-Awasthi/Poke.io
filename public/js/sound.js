@@ -278,3 +278,59 @@ export const CUE_FAMILY = Object.freeze({
 export function cueProfile(kind) {
   return typeof kind === 'string' && Object.hasOwn(CUE_FAMILY, kind) ? CUE_FAMILY[kind] : null;
 }
+
+/**
+ * Feature cue aliases mapping logical scene/dialogue/idle/radio cue names onto existing CUE_NAMES entries.
+ * Values are always members of CUE_NAMES; unknown or prototype keys are never consulted.
+ * @type {Readonly<Record<string, string>>}
+ */
+export const FEATURE_CUES = Object.freeze({
+  scene: 'self',
+  dialogue: 'item',
+  idle: 'orb',
+  radio: 'cast',
+  'scene-enter': 'self',
+  'scene-exit': 'item',
+  'line-end': 'item',
+  'idle-ping': 'orb',
+  'radio-open': 'cast',
+  'radio-close': 'item',
+});
+
+const KIND_CUE_ALIASES = Object.freeze({ scene: 'self', dialogue: 'item', idle: 'orb', radio: 'cast' });
+
+/**
+ * Resolve a shared feature cue event to an existing CUE_NAMES cue name, or null when it names no valid cue.
+ * Accepts `{ k: 'feature-cue', cue }` or the scene/dialogue/idle/radio alias kinds; prototype keys return null.
+ * @param {unknown} ev
+ * @returns {string | null}
+ */
+export function cueForFeature(ev) {
+  if (ev === null || typeof ev !== 'object') return null;
+  const e = /** @type {{ k?: unknown, cue?: unknown }} */ (ev);
+  const k = e.k;
+  if (typeof k !== 'string') return null;
+  const isFeature = k === 'feature-cue';
+  const isAlias = Object.hasOwn(KIND_CUE_ALIASES, k);
+  if (!isFeature && !isAlias) return null;
+  const raw = e.cue;
+  if (raw === undefined || raw === null || raw === '') return isAlias ? KIND_CUE_ALIASES[k] : null;
+  if (typeof raw !== 'string') return null;
+  if (Object.hasOwn(FEATURE_CUES, raw) && typeof FEATURE_CUES[raw] === 'string') return FEATURE_CUES[raw];
+  return cueProfile(raw) ? raw : null;
+}
+
+/**
+ * Normalise a feature cue event into `{ cue, ty, vol }` (ty <= 16 chars, vol clamped 0..1 default 1),
+ * or null when the event names no valid cue.
+ * @param {unknown} ev
+ * @returns {{ cue: string, ty: string, vol: number } | null}
+ */
+export function sanitizeFeatureCue(ev) {
+  const cue = cueForFeature(ev);
+  if (cue === null) return null;
+  const e = /** @type {{ ty?: unknown, vol?: unknown }} */ (ev);
+  const ty = typeof e.ty === 'string' ? e.ty.slice(0, 16) : '';
+  const vol = typeof e.vol === 'number' && Number.isFinite(e.vol) ? clamp01(e.vol) : 1;
+  return { cue, ty, vol };
+}

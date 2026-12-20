@@ -3,6 +3,14 @@
 /** Minimum seconds between two accepted dodge requests from one player. */
 export const DODGE_GUARD = 0.25;
 
+/** Windup/landing buffer tuning: commit window, buffer life, landing grace, boundary grace. */
+export const WINDUP = Object.freeze({
+  commit: 0.14,
+  buffer: 0.18,
+  landing: 0.22,
+  ppGrace: 0.08,
+});
+
 /** Steady-aim tuning: charge cap, snap threshold in seconds, snap range in px. */
 export const STEADY = Object.freeze({
   max: 1,
@@ -22,18 +30,23 @@ export const MSG = Object.freeze({
   quick: () => 'Quick cast',
   empty: () => 'No move in that slot.',
   bad: () => 'Unknown control.',
+  windup: () => 'Wind-up committed.',
+  buffered: () => 'Move buffered.',
+  landing: () => 'Landing dodge!',
 });
 
 // Per-world state keyed by the world object. `aim` holds the in-progress
 // hold-to-aim record `{ slot, t }`; `guard` holds the last accepted dodge
-// request time used to rate-limit duplicate dodges.
+// request time used to rate-limit duplicate dodges; `windup` holds pending
+// windup/buffer records; `landing` remembers roll end times; `prevUse` tracks
+// the previous attack slot for press edge detection.
 export const S = new WeakMap();
 
 // Returns the per-world state record, creating it on first use.
 export function stateOf(world) {
   let st = S.get(world);
   if (!st) {
-    st = { aim: new Map(), guard: new Map() };
+    st = { aim: new Map(), guard: new Map(), windup: new Map(), landing: new Map(), prevUse: new Map() };
     S.set(world, st);
   }
   return st;
@@ -61,6 +74,18 @@ export function isBusy(p) {
 // Validates a 0..3 move slot index from untrusted input.
 export function slotOf(value) {
   return Number.isInteger(value) && value >= 0 && value < 4 ? value : -1;
+}
+
+// Pure slot reader for windup/buffer values; accepts a raw slot, a player's
+// use field or a message-like object with a `slot` property.
+export function readSlot(v) {
+  if (v && typeof v === 'object') v = v.slot;
+  return slotOf(v);
+}
+
+// Windup behavior is opt-in per world and only applies to living humans.
+export function isWindupArmed(world, p) {
+  return world?.opts?.windupInput === true && isHuman(p) && !p.dead;
 }
 
 export function hasCoords(q) {

@@ -15,6 +15,8 @@ export class Input {
     this.follow = true;
     this.dodgeHeld = false;
     this.throwHeld = false;
+    this.prevUse = -1;
+    this.prevDodge = false;
     this.now = now;
     this.padSource = pad;
     // A finger drag is a stick; a quick lift without moving is a tap, which picks the target nearest the tapped spot.
@@ -186,7 +188,14 @@ export class Input {
   }
 
   read(renderer, me, players) {
-    if (!me) return { ix: 0, iy: 0, aim: 0, ad: 250, use: -1, dodge: false, throw: false };
+    if (!me) {
+      const idle = { ix: 0, iy: 0, aim: 0, ad: 250, use: -1, dodge: false, throw: false };
+      if (renderer?.opts?.windupInput === true) {
+        idle.release = false;
+        idle.held = -1;
+      }
+      return idle;
+    }
     this.renderer = renderer;
     if (this.tapScreen && renderer?.screenToWorld) {
       const [wx, wy] = renderer.screenToWorld(this.tapScreen.x, this.tapScreen.y);
@@ -283,6 +292,14 @@ export class Input {
     // `throw` is the wire flag for catch armed, from any of the three sources (keyboard C, touch CATCH, pad LB).
     // Combined with an attack in the same intent (`use >= 0`, computed above), the server starts a 1v1 duel.
     const thr = k('KeyC') || this.throwHeld || thrPad;
+    this.prevDodge = dodge;
+    if (renderer?.opts?.windupInput === true) {
+      const release = this.prevUse >= 0 && use < 0;
+      const held = use >= 0 ? use : release ? this.prevUse : -1;
+      this.prevUse = use;
+      return { ix, iy, aim, ad, use, dodge, throw: thr, release, held };
+    }
+    this.prevUse = use;
     return { ix, iy, aim, ad, use, dodge, throw: thr };
   }
 }
