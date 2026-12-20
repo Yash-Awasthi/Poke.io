@@ -7,18 +7,13 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const oldPath = path.join(root, 'public/js/render.js');
+const renderPath = path.join(root, 'public/js/render.js');
 const modPath = path.join(root, 'public/js/render-world-art-markers.js');
 const part1Path = path.join(root, 'public/js/render-world-art.js');
-
 const norm = (s) => s.replace(/\r\n/g, '\n').replace(/[ \t]+$/gm, '');
-const oldLines = norm(readFileSync(oldPath, 'utf8')).split('\n');
+const renderSource = norm(readFileSync(renderPath, 'utf8'));
 const modSource = norm(readFileSync(modPath, 'utf8')).replace(/\n+$/, '');
 const modLines = modSource.split('\n');
-
-const SLICE_START = 2175; // first line: function drawRelicMarker
-const SLICE_END = 2490; // last line: closing brace of drawRaceGate
-const oldLine = (n) => oldLines[n - 1];
 
 const EXPECTED_EXPORTS = [
   'drawRelicMarker',
@@ -36,28 +31,29 @@ assert.ok(firstCode > 0, 'module has exported declarations');
 const modCodeLines = modLines.slice(firstCode);
 const strippedLines = modCodeLines.map((l) => l.replace(/^export\s+/, ''));
 
-test('source line partition: part 2 owns old render.js lines 2175-2490 (ASSIST_DASH included)', () => {
-  assert.equal(oldLine(2175), 'function drawRelicMarker(g, x, y, r, { z = 1, now = 0, animate = false, seen = false } = {}) {');
-  assert.equal(oldLine(2430), 'const ASSIST_DASH = Object.freeze([5, 4]);');
-  assert.equal(oldLine(2490), '}');
-  // part 1 side of the cut: preceding doc comment + constants live before 2175, not in the module
-  assert.match(oldLine(2173), /^\/\/ BR-STORY-S2: world-space relic marker/);
-  assert.match(oldLine(2174), /^\/\/ \(gold hidden, heal green/);
-  // part 3 side of the cut: fish bobber (2493) is outside the module
-  assert.equal(oldLine(2491), '');
-  assert.match(oldLine(2492), /^\/\/ BR-ACTIVITIES-S2: fishing bobber ring/);
-  assert.match(oldLine(2493), /^function drawFishBobber\(/);
-  // no gap/overlap: module code matches the slice line for line, nothing more
-  const oldSlice = oldLines.slice(SLICE_START - 1, SLICE_END);
-  assert.equal(strippedLines.length, oldSlice.length, 'module body line count equals slice length');
-  assert.deepEqual(strippedLines, oldSlice, 'module body is the old slice with only an export prefix added');
-  // slice owns these 7 functions + ASSIST_DASH, no other top-level declarations
-  const section = oldLines.slice(SLICE_START - 1, SLICE_END).join('\n');
-  const fnNames = [...section.matchAll(/^function\s+([A-Za-z_$][\w$]*)/gm)].map((m) => m[1]);
+test('render.js delegates part 2 to the chunk module without duplicate declarations', () => {
+  const importBlock = /import\s*\{([^{}]*)\}\s*from\s*'\.\/render-world-art-markers\.js';/.exec(renderSource);
+  assert.ok(importBlock, 'render.js imports ./render-world-art-markers.js');
+  const imported = importBlock[1]
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  for (const name of EXPECTED_EXPORTS.filter((n) => n !== 'ASSIST_DASH')) {
+    assert.ok(imported.includes(name), `render.js imports ${name}`);
+  }
+  for (const name of EXPECTED_EXPORTS.filter((n) => n !== 'ASSIST_DASH')) {
+    assert.equal(new RegExp(`^function ${name}\\(`, 'm').test(renderSource), false, `render.js no longer declares ${name}`);
+  }
+  // ASSIST_DASH lives only in the chunk module.
+  assert.equal(/^\s*(?:export\s+)?const ASSIST_DASH\b/m.test(renderSource), false, 'ASSIST_DASH stays in render-world-art-markers.js');
+  // module declares these 7 functions + ASSIST_DASH, no other top-level declarations
+  const fnNames = [...modSource.matchAll(/^export\s+function\s+([A-Za-z_$][\w$]*)/gm)].map((m) => m[1]);
   assert.deepEqual(fnNames, EXPECTED_EXPORTS.filter((n) => n !== 'ASSIST_DASH'));
-  assert.ok(!section.includes('function drawFishBobber'), 'part 3 fish bobber not in part 2 slice');
-  assert.ok(!section.includes('const SITE_FADE_ALPHA'), 'part 1 constant not redefined in part 2');
-  assert.ok(!section.includes('const TWO_PI'), 'TWO_PI comes from part 1');
+  const topConsts = [...modSource.matchAll(/^export\s+const\s+([A-Za-z_$][\w$]*)/gm)].map((m) => m[1]);
+  assert.deepEqual(topConsts, ['ASSIST_DASH']);
+  assert.ok(!modSource.includes('function drawFishBobber'), 'part 3 fish bobber not in part 2 module');
+  assert.ok(!modSource.includes('const SITE_FADE_ALPHA'), 'part 1 constant not redefined in part 2');
+  assert.ok(!modSource.includes('const TWO_PI'), 'TWO_PI comes from part 1');
 });
 
 test('exported name list matches and only named exports exist', () => {
@@ -68,13 +64,19 @@ test('exported name list matches and only named exports exist', () => {
   assert.ok(!/\bfactory\b/i.test(modSource), 'no factory');
 });
 
-test('module body text equals the old render.js slice (comments and bodies unchanged)', () => {
-  const expected = oldLines.slice(SLICE_START - 1, SLICE_END).map((l) => l).join('\n');
-  assert.equal(strippedLines.join('\n'), expected);
+test('module body has no stray top-level statements and keeps the extracted markers', () => {
   // no stray top-level statements outside imports/exports/comments/closers
   for (const line of modLines) {
     if (!line || /^\s/.test(line)) continue;
     assert.match(line, /^(?:\/\/|import\b|export\s+(?:function|const)\b|\})/, `unexpected top-level line: ${line}`);
+  }
+  for (const comment of [
+    '// BR-STORY-S2: world-map relic diamond',
+    '// BR-STORY-S2: local-minimap relic pip',
+    '// BR-EXPLORE: world-space site marker',
+    '// Thin keyed ring around a partner-assisted projectile; static under reduced motion.',
+  ]) {
+    assert.ok(modSource.includes(comment), `extracted comment kept: ${comment}`);
   }
 });
 

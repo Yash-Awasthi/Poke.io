@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "dataMode": "full",
+  "snapshot": {
+    "worldSha256_16": "2bde02551f993ef7",
+    "mineSha256_16": "67c5586de52221ab",
+    "bytes": 7752,
+    "fragments": 59,
+    "fragmentBytes": 3559
+  },
+  "determinism": {
+    "hash": "b0bca780e8362a1aebad5c719c217f3ca094c27154166577d4804a8c4805160a"
+  },
+  "replay": {
+    "hash": "63527d34f5fe251c55fde129f4421dd5ce06da7fcd66e2b37da4ec1665326740"
+  },
+  "playtest": {
+    "digest": "2a19de9fd2df45b76baf6887c4dcce1bda01f4478813e2c0639a57e63df3ed90",
+    "jsonBytes": 894
+  },
+  "client": {
+    "modules": 102,
+    "menuGraphBytes": 3207927
+  },
+  "smoke": {
+    "modules": 84
+  }
+}

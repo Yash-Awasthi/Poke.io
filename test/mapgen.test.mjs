@@ -730,12 +730,13 @@ test('source wiring: map.js uses on-demand chunkgen primitives, lazy overlays, p
   assert.ok(cg.includes('export function mix32'));
   assert.ok(cg.includes('export const PROP_CHUNK = 16;'));
   assert.ok(cg.includes('export function chunkProps(seed, cx, cy)'));
-  // Renderer draws the deterministic chunk props over wild ground.
-  assert.ok(r.includes("from '/shared/chunkgen.js'") && r.includes('chunkProps'));
-  assert.ok(r.includes('drawChunkProps(g, x0, x1, y0, y1) {'));
+  // Renderer draws the deterministic chunk props over wild ground (terrain helpers live in render-terrain.js).
+  const rt = src('../public/js/render-terrain.js');
+  assert.ok(rt.includes("from '/shared/chunkgen.js'") && rt.includes('chunkProps'));
+  assert.ok(rt.includes('drawChunkProps(g, x0, x1, y0, y1) {'));
   assert.ok(r.includes('this.drawChunkProps(g, x0, x1, y0, y1);'));
-  assert.ok(r.includes('chunkProps(seed, cx, cy)'));
-  assert.ok(r.includes('PROP_GROUND.has(world.tile(tx, ty))'));
+  assert.ok(rt.includes('chunkProps(seed, cx, cy)'));
+  assert.ok(rt.includes('PROP_GROUND.has(world.tile(tx, ty))'));
   // Opt-out: features:false builds featureless chunks from base+overlay and reports null features.
   const off = genMap(7, { features: false });
   assert.equal(off.features, false);

@@ -107,8 +107,13 @@ test('module imports: main.js imports tokens.js, render.js imports it or stays p
 test('raw colour budgets are not increased and index.html has no inline styles', () => {
   const renderHex = count(RENDER, HEX);
   const renderRgb = count(RENDER, RGB);
-  assert.ok(renderHex <= 308, `public/js/render.js hex colour count must stay <= 308 (baseline), got ${renderHex}`);
-  assert.ok(renderRgb <= 40, `public/js/render.js rgb/rgba count must stay <= 40 (baseline), got ${renderRgb}`);
+  assert.ok(renderHex <= 23, `public/js/render.js hex colour count must stay <= 23 (post-split baseline), got ${renderHex}`);
+  assert.ok(renderRgb <= 10, `public/js/render.js rgb/rgba count must stay <= 10 (post-split baseline), got ${renderRgb}`);
+  for (const chunk of ['render-world-art.js', 'render-world-art-markers.js', 'render-world-art-bases.js', 'render-terrain.js']) {
+    const src = read(`public/js/${chunk}`);
+    assert.equal(count(src, HEX), 0, `public/js/${chunk} must carry no hex colour literals`);
+    assert.equal(count(src, RGB), 0, `public/js/${chunk} must carry no rgb/rgba colour literals`);
+  }
 
   const mainHex = count(MAIN, HEX);
   const mainRgb = count(MAIN, RGB);
