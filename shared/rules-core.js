@@ -70,6 +70,47 @@ export const cooldown = (pp, power = 0) => 0.35 + 9 / (pp || 10) + (power || 0) 
 
 export const CRIT = [1 / 24, 1 / 8, 1 / 2, 1];
 
+const DAMAGE_DEFAULTS = Object.freeze({ crit: CRIT, spread: 0.75 });
+function ruleTableLookup(table, path) {
+  if (!table || typeof table !== 'object') return undefined;
+  const roots = [table.rules, table.values, table],
+    keys = path.split('.');
+  for (const r of roots) {
+    if (!r || typeof r !== 'object') continue;
+    if (Object.prototype.hasOwnProperty.call(r, path)) return r[path];
+    if (r instanceof Map && r.has(path)) return r.get(path);
+  }
+  for (const r of roots) {
+    let cur = r;
+    for (const k of keys) {
+      cur = !cur || typeof cur !== 'object' ? undefined : cur instanceof Map ? cur.get(k) : cur[k];
+      if (cur === undefined) break;
+    }
+    if (cur !== undefined) return cur;
+  }
+  return undefined;
+}
+function firstTableValue(table, paths) {
+  for (const p of paths) {
+    const v = ruleTableLookup(table, p);
+    if (v !== undefined) return v;
+  }
+  return undefined;
+}
+export function critFromTable(table) {
+  if (!table || typeof table !== 'object' || table.id === 'standard') return CRIT;
+  const v = firstTableValue(table, ['damage.crit', 'crit', 'core.crit', 'clause.crit', 'battle.crit']);
+  return Array.isArray(v) && v.length > 0 && v.every(Number.isFinite) ? v : CRIT;
+}
+export function damageRulesFromTable(table) {
+  if (!table || typeof table !== 'object' || table.id === 'standard') return DAMAGE_DEFAULTS;
+  const crit = critFromTable(table);
+  const spreadValue = firstTableValue(table, ['damage.spread', 'spread', 'core.spread', 'clause.spread']);
+  const spread = Number.isFinite(spreadValue) ? spreadValue : DAMAGE_DEFAULTS.spread;
+  if (crit === CRIT && spread === DAMAGE_DEFAULTS.spread) return DAMAGE_DEFAULTS;
+  return Object.freeze({ crit, spread });
+}
+
 export const WEATHER = {
   'rain-dance': 'water',
   'sunny-day': 'fire',
