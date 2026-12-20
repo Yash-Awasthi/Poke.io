@@ -447,6 +447,7 @@ export function WorldMovement(Base) {
       if (stuck || !this.solid(p, p.x, ny)) p.y = clamp(p.y + my, TILE * 3, WORLD - TILE * 3);
       else if (my && TREES.has(this.tile(p.x, ny))) p.bump = [(p.x / TILE) | 0, (ny / TILE) | 0];
       this.featurePass?.('arena-props', 'moved', { p, x: p.x, y: p.y });
+      this.featurePass?.('field-permits', 'moved', { p, x: p.x, y: p.y });
     }
     // Dodge roll: brief invulnerability. Light, small, fast Pokémon roll farther and recharge sooner.
     dodge(p, ix, iy) {
