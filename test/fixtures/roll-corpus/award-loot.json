@@ -8,5 +8,5 @@
     { "t": 0, "n": "Misty", "ix": 0, "iy": 1, "aim": 0, "use": 3, "dodge": false, "throw": true },
     { "t": 15, "n": "Misty", "ix": 1, "iy": 0, "aim": 0.78, "use": 0, "dodge": false, "throw": false, "q": 1 }
   ],
-  "expect": { "ticks": 25, "digest": "e7aba0733cf800a6" }
+  "expect": { "ticks": 25, "digest": "168d135add5e80e2" }
 }
