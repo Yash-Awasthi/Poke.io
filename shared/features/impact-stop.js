@@ -38,7 +38,7 @@ function init(world) {
     left: 0,
     count: 0,
     lastAt: -Infinity,
-    seen: new Set(),
+    seen: new Map(),
     touched: false,
   });
 }
@@ -69,14 +69,18 @@ export function impactStopRequest(world, dur, key, src) {
   const st = getState(world);
   if (!st || !st.on || st.mode === 'off') return 0;
   if (!Number.isFinite(dur) || !(dur > 0)) return st.left;
-  if (isDedupeKey(key) && st.seen.has(key)) return st.left;
-  if (src === 'juice' && st.mode === 'replace') return 0;
-
   const d = Math.min(STOP.max, dur);
+  if (isDedupeKey(key) && st.seen.has(key)) {
+    // Same fx event across sources (juice-pack and impact-stop) counts once; a different
+    // source may only raise the active span to the max duration, never stack it.
+    if (st.seen.get(key) !== src && d > st.left) st.left = d;
+    return st.left;
+  }
+  if (src === 'juice' && st.mode === 'replace') return 0;
   const now = world && Number.isFinite(world.time) ? world.time : 0;
   st.touched = true;
   st.left = Math.max(st.left, d);
-  if (isDedupeKey(key)) st.seen.add(key);
+  if (isDedupeKey(key)) st.seen.set(key, src);
   st.count++;
   st.lastAt = now;
   return st.left;
