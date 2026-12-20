@@ -28,7 +28,7 @@ export function WorldProgCreate(Base) {
         sp,
         form: this.d.species[sp].base,
         lvl: startLvl,
-        shiny: this.rand() < 1 / 512,
+        shiny: this.roll('shiny', 'progress', 'prog-create') < 1 / 512,
         cd: [0, 0, 0, 0],
         st: [0, 0, 0, 0, 0],
         stT: 0,
@@ -69,8 +69,8 @@ export function WorldProgCreate(Base) {
         roll: 0,
         dodgeCd: 0,
         wantDodge: false,
-        iv: Array.from({ length: 6 }, () => (this.rand() * 32) | 0),
-        nat: (this.rand() * 25) | 0,
+        iv: Array.from({ length: 6 }, () => (this.roll('iv', 'progress', 'prog-create') * 32) | 0),
+        nat: (this.roll('nature', 'progress', 'prog-create') * 25) | 0,
         up: [0, 0, 0, 0, 0, 0],
         pts: 0,
         rf: null,
@@ -150,8 +150,11 @@ export function WorldProgCreate(Base) {
       extra = extra || {};
       const rf = extra.rf || null;
       const form = extra.form && this.d.pokemon[extra.form] ? extra.form : this.formFor(sp, rf);
-      const iv = Array.isArray(extra.iv) && extra.iv.length === 6 ? extra.iv.map(v => clamp(Math.floor(Number(v)) || 0, 0, 31)) : Array.from({ length: 6 }, () => (this.rand() * 32) | 0);
-      const nat = Number.isInteger(extra.nat) && extra.nat >= 0 && extra.nat < 25 ? extra.nat : (this.rand() * 25) | 0;
+      const iv =
+        Array.isArray(extra.iv) && extra.iv.length === 6
+          ? extra.iv.map(v => clamp(Math.floor(Number(v)) || 0, 0, 31))
+          : Array.from({ length: 6 }, () => (this.roll('iv', 'progress', 'prog-create') * 32) | 0);
+      const nat = Number.isInteger(extra.nat) && extra.nat >= 0 && extra.nat < 25 ? extra.nat : (this.roll('nature', 'progress', 'prog-create') * 25) | 0;
       const up = Array.isArray(extra.up) && extra.up.length === 6 ? extra.up.map(v => clamp(Math.floor(Number(v)) || 0, 0, UPGRADE_MAX)) : [0, 0, 0, 0, 0, 0];
       // Pure hash over the normalised sp/rf and computed iv: no main RNG draw. extra.tr is honoured only when it is a known trait.
       const tr = extra.tr && TRAITS.includes(extra.tr) ? extra.tr : traitFor(this.seed, sp, iv, extra.id ?? 0, rf);

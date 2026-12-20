@@ -30,7 +30,7 @@ export function WorldCombatHit(Base) {
         I = this.held(a);
       if (qA.immune?.includes(type)) return this.absorb(q, type, a);
       const aimed = !o.zone && m.k !== 'aoe' && m.k !== 'quake';
-      if (this.rand() < (qA.dodge || 0) + (aimed ? this.sizeEvade(q) : 0)) return this.fx.push({ k: 'txt', id: q.id, s: 'Missed!' });
+      if (this.roll('accuracy', 'combat', 'combat-hit') < (qA.dodge || 0) + (aimed ? this.sizeEvade(q) : 0)) return this.fx.push({ k: 'txt', id: q.id, s: 'Missed!' });
       if (m.c !== 'status' || o.pw) {
         const phys = m.c === 'physical',
           wasWet = q.wet > 0;
@@ -51,7 +51,7 @@ export function WorldCombatHit(Base) {
         const sig = this.isSignature(a, m);
         const crit =
           !qA.noCrit &&
-          this.rand() <
+          this.roll('crit', 'combat', 'combat-hit') <
             CRIT[
               Math.min(
                 3,
@@ -72,7 +72,7 @@ export function WorldCombatHit(Base) {
           stab *
           eff *
           (crit ? (a.A.sniper ? 2.25 : 1.5) : 1) *
-          (0.85 + this.rand() * 0.15) *
+          (0.85 + this.roll('damage-roll', 'combat', 'combat-hit') * 0.15) *
           (a.temp?.k === 'gmax' ? 1.3 : 1) *
           this.powMul(a, m, type, { ...o, q }, eff) *
           this.takeMul(q, a, type, eff, o) *
@@ -119,14 +119,14 @@ export function WorldCombatHit(Base) {
             return;
           }
         } else this.damage(q, dmg, a.id);
-        if (wasWet && type === 'ice' && !q.dead && this.rand() < 0.35 && this.applyStatus(q, 'freeze', a)) this.fx.push({ k: 'txt', id: q.id, s: 'Frozen solid!' });
+        if (wasWet && type === 'ice' && !q.dead && this.roll('status', 'combat', 'combat-hit') < 0.35 && this.applyStatus(q, 'freeze', a)) this.fx.push({ k: 'txt', id: q.id, s: 'Frozen solid!' });
         if (m.dr > 0) a.hp = Math.min(a.mh, a.hp + (dmg * m.dr) / 100);
         if (I.bell) a.hp = Math.min(a.mh, a.hp + dmg * I.bell);
         if (m.dr < 0 && !a.A.rockHead && !a.A.magicGuard) this.damage(a, (-dmg * m.dr) / 100, q.id);
         if (I.recoil && !a.A.magicGuard && dmg > 0) this.damage(a, dmg * I.recoil, q.id);
         if (o.contact && !q.dead) this.contact(a, q);
         if (!q.dead && dmg > 0) this.reactHit(q, type, phys, a);
-        if (a.A.stench && this.rand() < 0.1 && !q.A.noFlinch) q.stun = Math.max(q.stun, 0.4);
+        if (a.A.stench && this.roll('secondary', 'combat', 'combat-hit') < 0.1 && !q.A.noFlinch) q.stun = Math.max(q.stun, 0.4);
       }
       if (!q.dead && !a.dead && !o.zone) {
         if (m.c === 'status' && q.A.magicBounce && q !== a) {
@@ -145,14 +145,14 @@ export function WorldCombatHit(Base) {
     contact(a, q) {
       const A = q.A,
         I = this.held(q);
-      if (A.contact && this.rand() * 100 < A.contact[1]) {
+      if (A.contact && this.roll('secondary', 'combat', 'combat-hit') * 100 < A.contact[1]) {
         const ail = A.contact[0] === 'spore' ? this.pick(['sleep', 'paralysis', 'poison']) : A.contact[0];
         if (this.applyStatus(a, ail, q)) this.fx.push({ k: 'txt', id: q.id, s: `${this.abName(q)}!` });
       }
       if (A.spiky && !a.A.magicGuard) this.damage(a, a.mh / 8, q.id);
       if (I.helmet && !a.A.magicGuard) this.damage(a, a.mh * I.helmet, q.id);
       if (A.gooey) this.stage(a, 4, -1, true, q);
-      if (a.A.poisonTouch && this.rand() < 0.3) this.applyStatus(q, 'poison', a);
+      if (a.A.poisonTouch && this.roll('status', 'combat', 'combat-hit') < 0.3) this.applyStatus(q, 'poison', a);
     }
     reactHit(q, type, phys, by = null) {
       const A = q.A;
@@ -200,7 +200,7 @@ export function WorldCombatHit(Base) {
       if (!this.duelOkay(a, q)) return; // duel isolation: self and partner effects only, no RNG draw otherwise
       const serene = a.A.serene ? 2 : 1,
         guarded = m.c !== 'status' && q.A.shieldDust;
-      const roll = c => this.rand() * 100 < c * serene;
+      const roll = (c, label = 'secondary') => this.roll(label, 'combat', 'combat-hit') * 100 < c * serene;
       if (m.sc.length && roll(m.sp || 100)) {
         // PokeAPI doesn't say who a damaging move's drop hits; guaranteed drops on 100+ power (Close Combat, Overheat) hit the user.
         const selfDrop = (m.sp || 100) >= 100 && (m.p || 0) >= 100;
@@ -212,7 +212,7 @@ export function WorldCombatHit(Base) {
           this.stage(tgt, i, ch, tgt !== a, a);
         }
       }
-      if (q !== a && !guarded && m.ail !== 'none' && roll(m.ac || (m.c === 'status' ? 100 : 0))) this.applyStatus(q, m.ail, a);
+      if (q !== a && !guarded && m.ail !== 'none' && roll(m.ac || (m.c === 'status' ? 100 : 0), 'status')) this.applyStatus(q, m.ail, a);
       if (q !== a && !guarded && m.fl && !q.A.noFlinch && roll(m.fl)) q.stun = Math.max(q.stun, 0.4);
     }
     damage(p, amt, byId) {

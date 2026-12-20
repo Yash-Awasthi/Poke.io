@@ -1,16 +1,6 @@
 // WorldCoreState: world construction and seeded state, mixed into World by sim.js.
-import {
-  BOSS_EVERY,
-  HELD_NAMES,
-  REGIONS,
-  STONES,
-  WILDS,
-  genMap,
-  prep,
-  randomSeed,
-  rng,
-  starterList,
-} from './util.js';
+import { BOSS_EVERY, HELD_NAMES, REGIONS, STONES, WILDS, genMap, prep, randomSeed, rng, starterList } from './util.js';
+import { createStreams } from '../rng.js';
 import { BOT_TIERS } from '../rules.js';
 import { buildSites } from '../sites.js';
 import { buildRelics } from '../story.js';
@@ -27,7 +17,19 @@ export function WorldCoreState(Base = class {}) {
      * @param {{seed?: number, wilds?: number, mode?: string, quiet?: boolean, teams?: boolean, tier?: string, events?: boolean, trainers?: boolean, story?: boolean, mapFeatures?: boolean, herds?: boolean}} [opts]
      */
     constructor(data, opts = {}) {
-      const { seed = randomSeed(), wilds = WILDS, mode = 'ffa', quiet = false, teams = false, tier = 'normal', events = true, trainers = false, story = true, mapFeatures = true, herds = true } = opts && typeof opts === 'object' ? opts : {};
+      const {
+        seed = randomSeed(),
+        wilds = WILDS,
+        mode = 'ffa',
+        quiet = false,
+        teams = false,
+        tier = 'normal',
+        events = true,
+        trainers = false,
+        story = true,
+        mapFeatures = true,
+        herds = true,
+      } = opts && typeof opts === 'object' ? opts : {};
       super();
       this.d = prep(data);
       // Effective world options (including unknown feature opts) are exposed for feature modules
@@ -55,6 +57,13 @@ export function WorldCoreState(Base = class {}) {
       this.seed = seed;
       // Every random choice below draws from this stream, so a seed plus an input log is a replay.
       this.rand = rng(seed);
+      // Named subsystem streams fork from the same seed; non-enumerable so world own-key parity holds.
+      Object.defineProperty(this, 'rngStreams', {
+        value: createStreams(seed),
+        enumerable: false,
+        writable: false,
+        configurable: true,
+      });
       this.mode = mode;
       // Quiet (explore) mode: a trainer cannot be knocked out and wilds ignore them until they strike first.
       this.quiet = !!quiet;
@@ -152,6 +161,36 @@ export function WorldCoreState(Base = class {}) {
       if (r < 0.964) return 'dmax';
       if (r < 0.98) return 'poke-ball';
       return this.pick(HELD_NAMES);
+    }
+    // Named subsystem stream: lazily forks an independent LCG from the world seed.
+    stream(tag) {
+      return this.rngStreams.stream(tag);
+    }
+    randFor(tag) {
+      const s = this.stream(tag);
+      return () => s.next();
+    }
+    // Labeled draw seam; the roll-ledger feature wraps this to record draws. The default
+    // resolves the source and returns one number without recording or drawing extra values.
+    roll(label, source, consumer) {
+      if (typeof source === 'function') return source();
+      if (source && typeof source.next === 'function') return source.next();
+      if (typeof source === 'string') return this.stream(source).next();
+      return this.rand();
+    }
+    rngState() {
+      return { main: this.rand.state(), streams: this.rngStreams.states() };
+    }
+    restoreRngState(state) {
+      if (!state || typeof state !== 'object') return false;
+      if (!Number.isInteger(state.main)) return false;
+      const streams = state.streams;
+      if (streams !== undefined && (streams === null || typeof streams !== 'object')) return false;
+      const entries = streams ? Object.keys(streams).sort() : [];
+      for (const tag of entries) if (!Number.isInteger(streams[tag])) return false;
+      this.rand.restore(state.main);
+      for (const tag of entries) this.rngStreams.stream(tag).restore(streams[tag]);
+      return true;
     }
   };
 }

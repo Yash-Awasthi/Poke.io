@@ -14,7 +14,7 @@ export function WorldAiBehave(Base) {
       if (p.npc && p.npc.kind === 'wanderer') return this.thinkWanderer(p, dt);
       if ((p.think -= dt) > 0) return;
       const tier = BOT_TIERS[p.tier] || BOT_TIERS.normal;
-      p.think = tier.react[0] + this.rand() * tier.react[1];
+      p.think = tier.react[0] + this.roll('ai', 'ai', 'ai-behave') * tier.react[1];
       if (p.npc) return this.thinkLeader(p);
       if (p.duel && !p.wild && !p.npc) return;
       if (p.wander > 0) return;
@@ -23,8 +23,8 @@ export function WorldAiBehave(Base) {
       p.lx = p.x;
       p.ly = p.y;
       if (moved < 3 && (p.ix || p.iy) && !p.wild) {
-        const rx = this.rand() - 0.5,
-          ry = this.rand() - 0.5;
+        const rx = this.roll('ai', 'ai', 'ai-behave') - 0.5,
+          ry = this.roll('ai', 'ai', 'ai-behave') - 0.5;
         const orb = trait === 'curious' ? this.nearOrb(p, 400, this.zone) : null;
         // BR-FUN-FS: in a two-trainer bout a stuck bot sidesteps around the obstacle instead of wandering off the map.
         if (this.boutPressure() && !orb && p.boutFoe && Number.isFinite(p.boutFx) && Number.isFinite(p.boutFy)) {
@@ -181,12 +181,12 @@ export function WorldAiBehave(Base) {
         }
       }
       if (Math.hypot(p.x - p.hx, p.y - p.hy) > 220) return this.steer(p, p.hx - p.x, p.hy - p.y);
-      if (this.rand() < 0.15) {
-        if (this.rand() < 0.4) {
+      if (this.roll('ai', 'ai', 'ai-behave') < 0.15) {
+        if (this.roll('ai', 'ai', 'ai-behave') < 0.4) {
           p.ix = p.iy = 0;
         } else {
-          const rx = this.rand() - 0.5,
-            ry = this.rand() - 0.5; // same two draws as the random wander; discarded when a curious wild heads for an orb
+          const rx = this.roll('ai', 'ai', 'ai-behave') - 0.5,
+            ry = this.roll('ai', 'ai', 'ai-behave') - 0.5; // same two draws as the random wander; discarded when a curious wild heads for an orb
           const orb = trait === 'curious' && !p.aggro ? this.nearOrb(p, 400) : null;
           if (orb) this.steer(p, orb.x - p.x, orb.y - p.y);
           else this.steer(p, rx, ry);
@@ -248,7 +248,7 @@ export function WorldAiBehave(Base) {
         aim = Math.atan2(f.y + (f.vy || 0) * lt - p.y, f.x + (f.vx || 0) * lt - p.x);
       }
       // Aim error is the only aiming change: normal has none, so it does not consume a random draw.
-      if (tier.aim) aim += (this.rand() - 0.5) * 2 * tier.aim;
+      if (tier.aim) aim += (this.roll('ai', 'ai', 'ai-behave') - 0.5) * 2 * tier.aim;
       p.aim = aim;
       p.ad = d;
       let best = -1,
@@ -262,9 +262,10 @@ export function WorldAiBehave(Base) {
           if (smart) {
             const last = Number.isFinite(p.botShieldT) ? p.botShieldT : -Infinity;
             if (d > 200 || p.shield > 0 || this.time - last < BOT_FEEL.shieldGap) return;
-          } else if (d > 200 || this.rand() < 0.7) return;
+          } else if (d > 200 || this.roll('ai', 'ai', 'ai-behave') < 0.7) return;
         }
-        const s = m.c === 'status' ? (smart ? this.statusScore(p, f, m, d) : this.rand() * 30) : (m.p || 50) * typeMul(this.d.types, m.t, f.types) * (p.types.includes(m.t) ? 1.5 : 1);
+        const s =
+          m.c === 'status' ? (smart ? this.statusScore(p, f, m, d) : this.roll('ai', 'ai', 'ai-behave') * 30) : (m.p || 50) * typeMul(this.d.types, m.t, f.types) * (p.types.includes(m.t) ? 1.5 : 1);
         if (s > score) {
           score = s;
           best = i;

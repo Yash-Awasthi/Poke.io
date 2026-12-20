@@ -26,10 +26,10 @@ export function WorldAiSpawn(Base) {
     // Level and evolution stage of a random living human: same stage, or one off 1 time in 25, never further.
     tier() {
       const ref = this.pick([...this.players.values()].filter(p => !p.bot && !p.dead));
-      if (!ref) return { lvl: 5 + ((this.rand() * 6) | 0), stage: 0, region: (this.rand() * REGIONS.length) | 0 };
+      if (!ref) return { lvl: 5 + ((this.roll('spawn', 'spawn', 'ai-spawn') * 6) | 0), stage: 0, region: (this.roll('spawn', 'spawn', 'ai-spawn') * REGIONS.length) | 0 };
       let stage = this.depthOf(ref.sp);
-      if (this.rand() < 1 / 25) stage = Math.max(0, stage + (this.rand() < 0.5 ? -1 : 1));
-      return { lvl: clamp(ref.lvl + Math.round((this.rand() * 2 - 1) * 3), 3, 100), stage, region: this.regionOf(ref.x, ref.y) };
+      if (this.roll('spawn', 'spawn', 'ai-spawn') < 1 / 25) stage = Math.max(0, stage + (this.roll('spawn', 'spawn', 'ai-spawn') < 0.5 ? -1 : 1));
+      return { lvl: clamp(ref.lvl + Math.round((this.roll('spawn', 'spawn', 'ai-spawn') * 2 - 1) * 3), 3, 100), stage, region: this.regionOf(ref.x, ref.y) };
     }
     // Walk one random evolution branch from a stage-1 species whose line is long enough; `ok` narrows the base (e.g. biome type).
     lineAt(stage, ...filters) {
@@ -89,7 +89,7 @@ export function WorldAiSpawn(Base) {
       const biomeOk = b => !types.length || this.typed(b, types, here),
         climateOk = b => !ctypes.length || this.typed(b, ctypes, here),
         nativeOk = b => this.inGen(b, here) || this.hasRegional(b, here);
-      const night = p.wild && this.isNight() && this.rand() < 0.4;
+      const night = p.wild && this.isNight() && this.roll('spawn', 'spawn', 'ai-spawn') < 0.4;
       const filters = night
         ? [b => this.typed(b, ['ghost', 'dark'], here) && this.inGen(b, here), b => this.typed(b, ['ghost', 'dark'], here)]
         : p.wild
@@ -119,7 +119,7 @@ export function WorldAiSpawn(Base) {
         typeOk = list.length ? b => this.typed(b, list, region) : null,
         climateOk = ctypes.length ? b => this.typed(b, ctypes, region) : null,
         filters = [],
-        L = clamp(p.lvl - 2 - ((this.rand() * 4) | 0) + climateLevelShift(cid), 2, 100);
+        L = clamp(p.lvl - 2 - ((this.roll('spawn', 'spawn', 'ai-spawn') * 4) | 0) + climateLevelShift(cid), 2, 100);
       // BR-CLIMATE-S3: ambushers prefer a species matching both the trigger types and the local climate, then type, then climate.
       if (typeOk && climateOk)
         filters.push(
@@ -137,7 +137,7 @@ export function WorldAiSpawn(Base) {
     }
     dropTreat(p, x, y) {
       // BR-CLIMATE-S2: the treat table follows the local climate (same single roll, no extra RNG).
-      const r = this.rand(),
+      const r = this.roll('spawn', 'spawn', 'ai-spawn'),
         k = climateTreat(this.climateAt(p.x, p.y), r);
       this.spawnOrb(k, x, y);
       this.fx.push({ k: 'txt', id: p.id, s: 'Something dropped!' });
@@ -150,25 +150,25 @@ export function WorldAiSpawn(Base) {
       p.rustT = 0.5;
       const t = this.tile(p.x, p.y),
         ahead = [p.x + Math.cos(p.face) * (p.r + 45), p.y + Math.sin(p.face) * (p.r + 45)];
-      const side = p.face + (this.rand() < 0.5 ? 1.2 : -1.2),
+      const side = p.face + (this.roll('spawn', 'ai', 'ai-spawn') < 0.5 ? 1.2 : -1.2),
         beside = [p.x + Math.cos(side) * (p.r + 70), p.y + Math.sin(side) * (p.r + 70)];
       if (t === T.TALL) {
         this.fx.push({ k: 'rustle', x: Math.round(p.x), y: Math.round(p.y + p.r * 0.6) });
-        if (this.rand() < 0.015) this.dropTreat(p, ...ahead);
-        else if (this.rand() < 0.03) this.ambush(p, ['bug', 'grass', 'normal'], 'jumped out of the grass', ...beside);
+        if (this.roll('spawn', 'ai', 'ai-spawn') < 0.015) this.dropTreat(p, ...ahead);
+        else if (this.roll('spawn', 'ai', 'ai-spawn') < 0.03) this.ambush(p, ['bug', 'grass', 'normal'], 'jumped out of the grass', ...beside);
       } else if (t === T.WATER) {
         this.fx.push({ k: 'splash', x: Math.round(p.x), y: Math.round(p.y + p.r * 0.6) });
-        if (this.rand() < 0.01) this.dropTreat(p, ...ahead);
-        else if (this.rand() < 0.03) this.ambush(p, ['water'], 'surfaced', ...beside);
+        if (this.roll('spawn', 'ai', 'ai-spawn') < 0.01) this.dropTreat(p, ...ahead);
+        else if (this.roll('spawn', 'ai', 'ai-spawn') < 0.03) this.ambush(p, ['water'], 'surfaced', ...beside);
       }
       if (bump && (p.bumpCd ?? 0) <= this.time) {
         const [tx, ty] = bump,
           behind = [p.x - Math.cos(p.face) * 30, p.y - Math.sin(p.face) * 30];
         p.bumpCd = this.time + 1.2;
         this.fx.push({ k: 'shake', tx, ty, x: tx * TILE + 16, y: ty * TILE + 16 });
-        if (this.rand() < 0.12) this.dropTreat(p, ...behind);
-        else if (this.rand() < 0.05) this.ambush(p, ['bug', 'flying', 'grass'], 'fell out of the tree', ...beside);
-        else if (typeof this.giveEgg === 'function' && this.rand() < EGG.bumpChance) this.giveEgg(p, 'tree');
+        if (this.roll('spawn', 'ai', 'ai-spawn') < 0.12) this.dropTreat(p, ...behind);
+        else if (this.roll('spawn', 'ai', 'ai-spawn') < 0.05) this.ambush(p, ['bug', 'flying', 'grass'], 'fell out of the tree', ...beside);
+        else if (typeof this.giveEgg === 'function' && this.roll('spawn', 'ai', 'ai-spawn') < EGG.bumpChance) this.giveEgg(p, 'tree');
       }
     }
     traitTell(p) {
@@ -192,7 +192,7 @@ export function WorldAiSpawn(Base) {
       // BR-WORLDEVENTS: do not spawn the periodic roaming boss during a legendary sighting telegraph.
       boss ||= this.ev?.k === 'legend' && this.ev.ph === 0;
       const target = Math.min(this.wildTarget, 45 * Math.max(1, this.anchors().length));
-      if (n < target && this.rand() < dt * 4) this.spawnWild(false);
+      if (n < target && this.roll('spawn', 'spawn', 'ai-spawn') < dt * 4) this.spawnWild(false);
       if (!boss && this.legends.length && (this.bossT -= dt) <= 0) {
         this.bossT = BOSS_EVERY;
         this.spawnWild(true);
@@ -200,7 +200,7 @@ export function WorldAiSpawn(Base) {
     }
     spawnWild(boss) {
       if (!boss) return this.spawnTiered(this.addPlayer('', this.pick(this.starters), { wild: true }), -2);
-      const p = this.addPlayer('', this.pick(this.legends), { wild: true, boss, lvl: 60 + ((this.rand() * 20) | 0), at: this.spotNearAnchor(null, 1500, NEAR) });
+      const p = this.addPlayer('', this.pick(this.legends), { wild: true, boss, lvl: 60 + ((this.roll('spawn', 'spawn', 'ai-spawn') * 20) | 0), at: this.spotNearAnchor(null, 1500, NEAR) });
       this.fx.push({ k: 'feed', s: `A ${this.label(p)} appeared in ${REGIONS[this.regionOf(p.x, p.y)].n}!`, boss: 1, x: Math.round(p.x), y: Math.round(p.y) });
       return p;
     }

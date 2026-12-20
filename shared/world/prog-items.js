@@ -5,7 +5,8 @@ import { BOND, clampBond } from '../friendship.js';
 import { achievementPublicTitle } from '../achievements.js';
 
 /** @param {new (...args: any[]) => any} Base */
-export function WorldProgItems(Base) { return class extends Base {
+export function WorldProgItems(Base) {
+  return class extends Base {
     reward(p, kind) {
       if (p.dead || p.wild) return;
       // Ball rewards were converted to bonus EXP because catching no longer consumes balls.
@@ -151,9 +152,10 @@ export function WorldProgItems(Base) { return class extends Base {
         const open = [0, 1, 2, 3, 4, 5].filter(i => p.up[i] < UPGRADE_MAX);
         if (!open.length) return;
         const w = open.map(i => p.base[i] ** 2),
-          r = this.rand() * w.reduce((a, b) => a + b, 0);
+          r = this.roll('loot', 'award', 'prog-items') * w.reduce((a, b) => a + b, 0);
         let acc = 0;
         this.upgrade(p, open.find((i, k) => (acc += w[k]) >= r) ?? open[0]);
       }
     }
-  }; }
+  };
+}

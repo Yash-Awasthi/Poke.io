@@ -1,0 +1,17 @@
+{
+  "v": 1,
+  "id": "status-secondary",
+  "seed": 1337,
+  "mode": "ffa",
+  "players": [
+    { "name": "Ash", "sp": "charmander" },
+    { "name": "Gary", "sp": "squirtle" }
+  ],
+  "inputs": [
+    { "t": 0, "n": "Ash", "ix": 1, "iy": 0, "aim": 0, "use": 0, "dodge": false, "throw": false },
+    { "t": 0, "n": "Gary", "ix": -1, "iy": 0, "aim": 3.14, "use": 0, "dodge": false, "throw": false },
+    { "t": 12, "n": "Ash", "ix": 0, "iy": -1, "aim": -1.57, "use": 2, "dodge": true, "throw": false },
+    { "t": 24, "n": "Gary", "ix": 0, "iy": 1, "aim": 1.57, "use": 1, "dodge": false, "throw": true }
+  ],
+  "expect": { "ticks": 45, "digest": "a88952f9f8abbc11" }
+}
