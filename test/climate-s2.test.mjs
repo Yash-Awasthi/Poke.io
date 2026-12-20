@@ -180,12 +180,12 @@ test('climate treat table: every climate has monotonic cutoffs and dropTreat use
   assert.equal(climateTreat('unknown', 0.9), 'rare-candy', 'unknown falls back to temperate');
   assert.equal(climateTreat('__proto__', 0.1), 'oran-berry');
   assert.equal(climateTreat('temperate', NaN), 'sitrus-berry', 'non-finite roll defaults to 0.5');
-  // dropTreat: one rand draw, climate-selected orb kind.
+  // dropTreat: one labeled roll draw, climate-selected orb kind.
   const w = mkWorld(7);
   let draws = 0,
     orb = null;
-  const orig = w.rand;
-  w.rand = () => {
+  const orig = w.roll;
+  w.roll = () => {
     draws++;
     return 0.4;
   };
@@ -194,13 +194,13 @@ test('climate treat table: every climate has monotonic cutoffs and dropTreat use
   };
   w.climateAt = () => 'volcanic';
   w.dropTreat({ id: 1, x: 1000, y: 1000 }, 1010, 1000);
-  w.rand = orig;
-  assert.equal(draws, 1, 'dropTreat draws exactly one RNG value');
+  w.roll = orig;
+  assert.equal(draws, 1, 'dropTreat draws exactly one labeled RNG value');
   assert.equal(orb, 'sitrus-berry', 'volcanic 0.4 rolls sitrus, not temperate oran');
   w.climateAt = () => 'temperate';
-  w.rand = () => 0.4;
+  w.roll = () => 0.4;
   w.dropTreat({ id: 1, x: 1000, y: 1000 }, 1010, 1000);
-  w.rand = orig;
+  w.roll = orig;
   assert.equal(orb, 'oran-berry', 'temperate 0.4 rolls oran');
 });
 

@@ -89,12 +89,10 @@ test('signature boost: powMul gets 1.25x, fx carries sg, crit stage rises and RN
     a.tr = 'calm'; // neutral trait: no bold crit stage, no aggressive/protective multipliers
     b.tr = 'calm';
     b.prot = 0;
-    w2.rand = () => 0.05;
     let draws = 0;
-    const r = w2.rand;
-    w2.rand = () => {
+    w2.roll = () => {
       draws++;
-      return r();
+      return 0.05;
     };
     w2.signatureMove = () => (sig ? 'tackle' : null);
     w2.fx.length = 0;

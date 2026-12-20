@@ -179,7 +179,9 @@ export function WorldCoreState(Base = class {}) {
       return this.rand();
     }
     rngState() {
-      return { main: this.rand.state(), streams: this.rngStreams.states() };
+      // A monkeypatched / stubbed rand may not expose state(); keep snapshots serialisable.
+      const main = typeof this.rand?.state === 'function' ? this.rand.state() : 0;
+      return { main, streams: this.rngStreams.states() };
     }
     restoreRngState(state) {
       if (!state || typeof state !== 'object') return false;

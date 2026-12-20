@@ -217,14 +217,15 @@ test('discoveries survive respawn and the same seed reproduces the same sites an
     w2.fx.filter(f => f.k === 'disc'),
   );
   const disc = [...p1.disc];
-  const draws = [];
-  const r = w1.rand;
-  w1.rand = () => {
-    draws.push(1);
-    return r();
+  let progressDraws = 0;
+  const origRoll = w1.roll;
+  w1.roll = function (label, source, consumer) {
+    if (source === 'progress') progressDraws++;
+    return origRoll.call(this, label, source, consumer);
   };
   w1.reset(p1, 'charmander', 5, [p1.x, p1.y]);
+  delete w1.roll;
   assert.deepEqual(p1.disc, disc, 'reset (respawn) keeps discovered sites');
-  assert.equal(draws.length, 8, 'reset still draws the same 8 values');
+  assert.equal(progressDraws, 8, 'reset still draws the same 8 progress-stream values');
   assert.notDeepEqual(world(78).sites, w1.sites, 'another seed builds another site layout');
 });

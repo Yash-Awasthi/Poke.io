@@ -40,6 +40,18 @@ const countRand = w => {
     return n;
   };
 };
+const countProgressRolls = w => {
+  let n = 0;
+  const orig = w.roll;
+  w.roll = function (label, source, consumer) {
+    if (source === 'progress') n++;
+    return orig.call(this, label, source, consumer);
+  };
+  return () => {
+    delete w.roll;
+    return n;
+  };
+};
 
 test('story module: constants and 25 original lore entries are frozen and pure', () => {
   assert.ok(Object.isFrozen(RELIC) && Object.isFrozen(RELICS) && Object.isFrozen(RELIC_FEED));
@@ -199,16 +211,10 @@ test('reset preserves discovered relics and draws the usual 8 values', () => {
   at(h, w.relics[1]);
   w.stepRelics(h);
   const have = [...h.relics];
-  let draws = 0;
-  const r = w.rand;
-  w.rand = () => {
-    draws++;
-    return r();
-  };
+  const progressDraws = countProgressRolls(w);
   w.reset(h, h.pref || w.starters[0], 5, [h.x, h.y]);
-  w.rand = r;
   assert.deepEqual(h.relics, have, 'reset keeps relics');
-  assert.equal(draws, 8, 'reset still draws 8 values');
+  assert.equal(progressDraws(), 8, 'reset still draws 8 progress-stream values');
 });
 
 test('completing all 25 relics unlocks the completion feed and leaves 5 Rare Candy orbs', () => {

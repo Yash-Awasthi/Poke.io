@@ -19,12 +19,13 @@ const METHODS = ['reward', 'respawn', 'setAchievementTitle', 'pack', 'load', 'sw
 const SLICE = [385, 534];
 
 test('p0-w3 progression slice partition tiles 1-747 without gaps or overlaps', () => {
-  const cuts = read('.loop/notes/p0-cuts.md');
-  assert.ok(cuts.includes('## shared/world/progression.js (747) -> 4 files'));
-  const section = cuts.split('## shared/world/progression.js (747) -> 4 files')[1].split('\n## ')[0];
-  const parts = [...section.matchAll(/`(prog-[a-z]+\.js)`: (\d+)-(\d+)/g)].map(m => ({
-    file: m[1], start: Number(m[2]), end: Number(m[3]),
-  }));
+  // Expected partition from the P0-w3 cut card (kept inline so tests do not depend on untracked .loop notes).
+  const parts = [
+    { file: 'prog-create.js', start: 1, end: 245 },
+    { file: 'prog-moves.js', start: 246, end: 384 },
+    { file: 'prog-items.js', start: 385, end: 534 },
+    { file: 'prog-grow.js', start: 535, end: 747 },
+  ];
   assert.deepStrictEqual(parts.map(p => p.file), ['prog-create.js', 'prog-moves.js', 'prog-items.js', 'prog-grow.js']);
   assert.deepStrictEqual(parts.map(p => [p.start, p.end]), [[1, 245], [246, 384], [385, 534], [535, 747]]);
   let next = 1;
@@ -39,7 +40,9 @@ test('p0-w3 progression slice partition tiles 1-747 without gaps or overlaps', (
   const legacy = linesOf(read('shared/world/progression.js'));
   assert.equal(legacy.length, 747);
   const src = read('shared/world/prog-items.js');
-  assert.ok(src.includes(legacy.slice(384, 534).join('\n')), 'prog-items.js must contain legacy lines 385-534 verbatim in order');
+  // F2 routes the loot roll through a labeled seam; normalize it for legacy line parity.
+  const norm = src.replace(/this\.roll\('[^']*', '[^']*', '[^']*'\)/g, 'this.rand()');
+  assert.ok(norm.includes(legacy.slice(384, 534).join('\n')), 'prog-items.js must contain legacy lines 385-534 verbatim in order modulo roll seams');
   assert.ok(!/from\s+['"]\.\/(progression|prog-)/.test(src), 'prog-items.js must not import progression or sibling slices');
   for (const file of parts.map(p => p.file)) {
     if (file === 'prog-items.js') continue;
@@ -86,6 +89,7 @@ test('autoUpgrade parity with legacy WorldProgression (same RNG draws and upgrad
     const C = World(class Base {});
     const w = new C();
     w.rand = makeRng(seed);
+    w.roll = function roll() { return this.rand(); };
     const log = [];
     w.upgrade = (p, i) => { log.push(i); p.up[i] += 1; p.pts -= 1; };
     const p = { pts, base: base.slice(), up: up.slice() };

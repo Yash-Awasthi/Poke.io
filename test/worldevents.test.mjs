@@ -37,6 +37,18 @@ const countDraws = w => {
     return n;
   };
 };
+const countProgressRolls = w => {
+  let n = 0;
+  const orig = w.roll;
+  w.roll = function (label, source, consumer) {
+    if (source === 'progress') n++;
+    return orig.call(this, label, source, consumer);
+  };
+  return () => {
+    delete w.roll;
+    return n;
+  };
+};
 
 test('worldevents module: constants/table/eventFor are pure and source is RNG/clock free', () => {
   assert.ok(Object.isFrozen(EVENT) && Object.isFrozen(EVENT_TABLE) && Object.isFrozen(EVENT_FEED));
@@ -251,7 +263,7 @@ test('legend: one spawned wild boss lvl 60 with feed, expiry despawns with vanis
   const w = world(20261126);
   if (!Array.isArray(w.legends) || !w.legends.length) w.legends = [w.starters[0]]; // fixture fallback
   const p = anchor(w);
-  const draws = countDraws(w);
+  const draws = countProgressRolls(w);
   const ev = w.startEvent({ k: 'legend', region: w.regionOf(p.x, p.y), cycle: 46, salt: 11 });
   assert.ok(ev && ev.k === 'legend');
   assert.equal(ev.ph, 0);
@@ -263,7 +275,7 @@ test('legend: one spawned wild boss lvl 60 with feed, expiry despawns with vanis
   assert.ok(boss && boss.wild && boss.boss);
   assert.equal(boss.lvl, EVENT_TABLE.legend.lvl);
   assert.ok(w.fx.some(f => f.k === 'feed' && /Legendary .* has appeared near .* in /.test(f.s) && f.boss === 1));
-  assert.equal(draws(), 8, 'legend spawn draws exactly 8 values (reset)');
+  assert.equal(draws(), 8, 'legend spawn draws exactly 8 progress-stream values (reset)');
   // Expiry: despawn with vanish feed, no reward.
   const fxBefore = w.fx.length;
   w.stepEvents(ev.t + 0.1);

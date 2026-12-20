@@ -34,11 +34,12 @@ function spyRand(w) {
 }
 
 function seqRand(w, values) {
-  const orig = w.rand;
+  // F2 routes forage side/treat/ambush/egg rolls through this.roll; script the labeled seam.
+  const orig = w.roll;
   let i = 0;
-  w.rand = () => (i < values.length ? values[i++] : orig());
+  w.roll = (...args) => (i < values.length ? values[i++] : orig.apply(w, args));
   return () => {
-    w.rand = orig;
+    delete w.roll;
   };
 }
 

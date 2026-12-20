@@ -80,12 +80,13 @@ test('factories: state innermost with default Base and constructor; outer mixins
   assert.match(WorldCoreState.toString(), /Base\s*=\s*class\s*\{\}/);
   const StateClass = WorldCoreState();
   assert.match(StateClass.toString(), /constructor\s*\(/);
-  assert.deepEqual(
-    Object.getOwnPropertyNames(StateClass.prototype)
-      .filter(n => n !== 'constructor')
-      .sort(),
-    ['pick', 'rollItem'].sort(),
-  );
+  const stateMethods = Object.getOwnPropertyNames(StateClass.prototype)
+    .filter(n => n !== 'constructor')
+    .sort();
+  assert.deepEqual(stateMethods, ['pick', 'rollItem', 'stream', 'randFor', 'roll', 'rngState', 'restoreRngState'].sort());
+  for (const name of ['stream', 'randFor', 'roll', 'rngState', 'restoreRngState']) {
+    assert.equal(typeof StateClass.prototype[name], 'function', `split RNG method ${name}`);
+  }
 
   const LookupClass = WorldCoreLookup(class {});
   assert.doesNotMatch(LookupClass.toString(), /constructor\s*\(/);

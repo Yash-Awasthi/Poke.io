@@ -18,11 +18,11 @@ const PROGRESSION_NAMES = [
 ];
 const CORE_NAMES = [
   'TYPE_TUTOR', 'TYPE_COLORS', 'calcStat', 'NATURES', 'natureMul', 'UPGRADE_MAX', 'UPGRADE_STEP',
-  'calcDamage', 'typeMul', 'stageMul', 'cooldown', 'CRIT', 'WEATHER', 'FIELD_WEATHER',
-  'FIELD_WEATHER_RULE', 'moveKind', 'meleeStyle', 'KIND', 'prep',
+  'calcDamage', 'typeMul', 'stageMul', 'cooldown', 'CRIT', 'critFromTable', 'damageRulesFromTable',
+  'WEATHER', 'FIELD_WEATHER', 'FIELD_WEATHER_RULE', 'moveKind', 'meleeStyle', 'KIND', 'prep',
 ];
 const BOTS_NAMES = ['BOT_TIERS', 'BOT_TIER_NAMES', 'BOT_FEEL'];
-const ARENA_NAMES = ['STALEMATE', 'STALEMATE_RULE', 'ARENA', 'arenaSoftMul', 'ARENA_RULE'];
+const ARENA_NAMES = ['STALEMATE', 'STALEMATE_RULE', 'ARENA', 'arenaSoftMul', 'ARENA_RULE', 'arenaFromTable', 'stalemateFromTable'];
 const ALL_NAMES = [...CORE_NAMES, ...PROGRESSION_NAMES, ...BOTS_NAMES, ...ARENA_NAMES];
 const RULE_TEXTS = {
   DUEL_RULE: 'Catch: hold C + attack a wild Pokémon to start a 1v1 duel; win = catch.',
@@ -74,7 +74,16 @@ test('rules-progression file keeps both source slices with a single blank separa
   assert.match(lines[61], /^\/\/ Waterlogged \(user_requirement\.md item 6 \/ BR-FUN-FS\)/);
 });
 
-test('part line counts partition the original 258-line rules.js with no gaps or overlaps', () => {
+test('part files keep the original rules.js contract and partition its 50 legacy names', () => {
+  // F3 reformatted rules-arena.js and appended helpers to rules-core/rules-arena; progression and bots stay line-stable.
+  assert.ok(readLines('shared/rules-core.js').length >= 147, 'core keeps its legacy slice and F3 helpers');
+  assert.equal(readLines('shared/rules-progression.js').length, 82);
+  assert.equal(readLines('shared/rules-bots.js').length, 14);
+  assert.ok(readLines('shared/rules-arena.js').length >= 12, 'arena keeps its legacy slice and F3 helpers');
+  assert.deepEqual(declaredNames(readLines('shared/rules-bots.js')), BOTS_NAMES);
+  assert.deepEqual(declaredNames(readLines('shared/rules-arena.js')), ARENA_NAMES);
+  assert.deepEqual(declaredNames(readLines('shared/rules-progression.js')), PROGRESSION_NAMES);
+  // Legacy 258-line rules.js spans are still owned by exactly one part (F3 additions are extra exports only).
   const ranges = {
     core: [[1, 147]],
     progression: [[149, 208], [225, 245]],
@@ -94,18 +103,6 @@ test('part line counts partition the original 258-line rules.js with no gaps or 
   const separators = [148, 209, 224, 246];
   assert.equal(owned.size + separators.length, 258);
   for (const n of separators) assert.equal(owned.has(n), false, `separator ${n} inside a part`);
-  const counts = { core: 147, progression: 82, bots: 14, arena: 12 };
-  for (const [part, expected] of Object.entries(counts)) {
-    const spanLines = ranges[part].reduce((s, [a, b]) => s + (b - a + 1), 0);
-    const extra = part === 'progression' ? 1 : 0;
-    assert.equal(expected, spanLines + extra, part);
-  }
-  assert.equal(readLines('shared/rules-core.js').length, counts.core);
-  assert.equal(readLines('shared/rules-progression.js').length, counts.progression);
-  assert.equal(readLines('shared/rules-bots.js').length, counts.bots);
-  assert.equal(readLines('shared/rules-arena.js').length, counts.arena);
-  assert.deepEqual(declaredNames(readLines('shared/rules-bots.js')), BOTS_NAMES);
-  assert.deepEqual(declaredNames(readLines('shared/rules-arena.js')), ARENA_NAMES);
 });
 
 test('shared/rules.js is a thin re-export shell over the four parts only', () => {
@@ -126,7 +123,7 @@ test('shared/rules.js is a thin re-export shell over the four parts only', () =>
   assert.doesNotMatch(src, /\brequire\s*\(/);
 });
 
-test('parent re-exports all 50 old names exactly once with part identity', () => {
+test('parent re-exports all 54 names (50 legacy plus 4 F3 helpers) exactly once with part identity', () => {
   const parts = { core, progression, bots, arena };
   const seen = new Map();
   for (const [part, mod] of Object.entries(parts)) {
@@ -135,7 +132,7 @@ test('parent re-exports all 50 old names exactly once with part identity', () =>
       seen.set(name, mod);
     }
   }
-  assert.equal(seen.size, 50);
+  assert.equal(seen.size, 54);
   assert.deepEqual([...seen.keys()].sort(), [...ALL_NAMES].sort());
   assert.deepEqual(Object.keys(parent).sort(), [...ALL_NAMES].sort());
   assert.equal('default' in parent, false);
@@ -144,10 +141,10 @@ test('parent re-exports all 50 old names exactly once with part identity', () =>
     assert.ok(name in parent && name in core, name);
     assert.strictEqual(parent[name], core[name], name);
   }
-  assert.equal(Object.keys(core).length, 19);
+  assert.equal(Object.keys(core).length, 21);
   assert.equal(Object.keys(progression).length, 23);
   assert.equal(Object.keys(bots).length, 3);
-  assert.equal(Object.keys(arena).length, 5);
+  assert.equal(Object.keys(arena).length, 7);
 });
 
 test('TEAMS, TEAM_NAMES, DUEL and BOSS shapes and key order are preserved through the parent', () => {

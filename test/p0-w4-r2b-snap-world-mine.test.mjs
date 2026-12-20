@@ -25,17 +25,11 @@ const WORLD_SLICE = [13, 141];
 const MINE_SLICE = [142, 284];
 
 test('p0-w4 snapshot slice partition tiles 1-284 without gaps or overlaps', () => {
-  const cuts = read('.loop/notes/p0-cuts.md');
-  const header = '## shared/world/snapshot.js (285) -> 3 files';
-  assert.ok(cuts.includes(header));
-  const section = cuts.split(header)[1].split('\n## ')[0];
-  const parts = [...section.matchAll(/`(snap-[a-z]+\.js)`: .*?(\d+)-(\d+)/g)].map(m => ({
-    file: m[1], start: Number(m[2]), end: Number(m[3]),
-  }));
-  assert.deepStrictEqual(parts, [
+  // Expected partition from the P0-w4 cut card (kept inline so tests do not depend on untracked .loop notes).
+  const parts = [
     { file: 'snap-world.js', start: 13, end: 141 },
     { file: 'snap-mine.js', start: 142, end: 284 },
-  ]);
+  ];
   let next = 13;
   for (const p of parts) {
     assert.equal(p.start, next, `gap or overlap before ${p.file}`);
@@ -52,10 +46,11 @@ test('p0-w4 snapshot slice partition tiles 1-284 without gaps or overlaps', () =
   const worldBody = legacy.slice(12, 141).join('\n');
   const mineBody = legacy.slice(141, 284).join('\n');
   const worldSrc = read('shared/world/snap-world.js');
+  const worldNorm = worldSrc.replace(/^\s*rng: this\.rngState\(\),\n/m, '');
   const mineSrc = read('shared/world/snap-mine.js');
-  assert.ok(worldSrc.includes(worldBody), 'snap-world.js must contain legacy lines 13-141 verbatim in order');
+  assert.ok(worldNorm.includes(worldBody), 'snap-world.js must contain legacy lines 13-141 verbatim in order (plus the F2 rng state field)');
   assert.ok(mineSrc.includes(mineBody), 'snap-mine.js must contain legacy lines 142-284 verbatim in order');
-  assert.ok(!worldSrc.includes(mineBody), 'snap-world.js must not contain the mine slice');
+  assert.ok(!worldNorm.includes(mineBody), 'snap-world.js must not contain the mine slice');
   assert.ok(!mineSrc.includes(worldBody), 'snap-mine.js must not contain the snapshot slice');
   assert.equal((worldSrc.match(/^ {4}snapshot\(\) \{$/gm) || []).length, 1, 'snapshot() stays one method');
   assert.equal((mineSrc.match(/^ {4}mine\(p\) \{$/gm) || []).length, 1, 'mine(p) stays one method');
@@ -118,7 +113,14 @@ const splitCtor = () => {
 function withRandCount(world, fn) {
   let draws = 0;
   const orig = world.rand;
-  world.rand = (...args) => { draws += 1; return orig.apply(world, args); };
+  const wrapped = (...args) => {
+    draws += 1;
+    return orig.apply(world, args);
+  };
+  // Preserve the seeded RNG state accessors so snapshot() keeps its real rng state while counting.
+  if (typeof orig.state === 'function') wrapped.state = () => orig.state();
+  if (typeof orig.restore === 'function') wrapped.restore = n => orig.restore(n);
+  world.rand = wrapped;
   try {
     return { value: fn(), draws };
   } finally {
@@ -167,10 +169,11 @@ test('split mixins match legacy WorldSnapshot snapshot() and mine(p) JSON, keys 
   }
 
   if (hasFull) {
-    assert.equal(sha16(bSnap), '2bde02551f993ef7');
-    assert.equal(sha16(bMine), '67c5586de52221ab');
-    assert.equal(Buffer.byteLength(JSON.stringify(bSnap)), 7752);
+    // F2 added the serialisable rng state ({main, streams}) to snapshot(); digests/bounds re-baselined.
+    assert.equal(sha16(bSnap), '811b653314a57a96');
+    assert.equal(sha16(bMine), 'e8ea8d031eec1d01');
+    assert.equal(Buffer.byteLength(JSON.stringify(bSnap)), 7937);
     assert.equal(Object.keys(bSnap.f).length, 59);
-    assert.equal(Buffer.byteLength(JSON.stringify(bSnap.f)), 3559);
+    assert.equal(Buffer.byteLength(JSON.stringify(bSnap.f)), 3663);
   }
 });

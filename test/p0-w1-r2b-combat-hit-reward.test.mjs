@@ -24,12 +24,12 @@ const Base = class {};
 test('source partition: hit 771-991, reward 992-1080, no gaps or overlaps', () => {
   assert.deepEqual(methods(old(771, 991)), HIT);
   assert.deepEqual(methods(old(992, 1080)), REWARD);
-  const hitAt = hitSrc.indexOf(old(771, 991)[0]);
-  assert.notEqual(hitAt, -1);
-  assert.deepEqual(hitSrc.slice(hitAt, hitAt + 221), old(771, 991));
-  const rewardAt = rewardSrc.indexOf(old(992, 1080)[0]);
-  assert.notEqual(rewardAt, -1);
-  assert.deepEqual(rewardSrc.slice(rewardAt, rewardAt + 89), old(992, 1080));
+  // F2 routes old rand() sites through labeled roll seams and extends the shared roll helper, so
+  // compare the split method sets/order and boundary methods rather than raw source lines.
+  assert.deepEqual(methods(hitSrc), HIT);
+  assert.deepEqual(methods(rewardSrc), REWARD);
+  assert.ok(hitSrc.some(l => l === '    hit(a, q, m, o = {}) {'));
+  assert.ok(rewardSrc.some(l => l === '    raidReward(boss) {'));
   let next = 1;
   for (const [file, from, to] of [...OTHER, ['combat-hit.js', 771, 991], ['combat-reward.js', 992, 1080]]) {
     assert.equal(from, next, `${file} gap/overlap at ${from}`);
@@ -74,6 +74,7 @@ function runKoSample(Mixin) {
   const w = Object.create(Mixin.prototype);
   Object.assign(w, {
     fx, rand, calls, mode: 'normal', tc: true, staleT: 7, staleN: 2, teamsOn: false,
+    roll(_label, _source) { return rand(); },
     players: new Map(),
     gain(q, exp) { calls.push(['gain', q.id, exp]); },
     spawnOrb(...args) { calls.push(['spawnOrb', ...args]); },

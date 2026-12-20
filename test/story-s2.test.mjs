@@ -57,6 +57,18 @@ const countRand = w => {
     return n;
   };
 };
+const countProgressRolls = w => {
+  let n = 0;
+  const orig = w.roll;
+  w.roll = function (label, source, consumer) {
+    if (source === 'progress') n++;
+    return orig.call(this, label, source, consumer);
+  };
+  return () => {
+    delete w.roll;
+    return n;
+  };
+};
 function fakeSocket() {
   const handlers = {};
   const sent = [];
@@ -354,16 +366,10 @@ test('mystery chapter 3 completes on a regional site, pays capped EXP without RN
   assert.equal(h.myst[1], 3, 'tick completes the Johto mystery from site 2');
   // Reset preserves mystery progress and still draws the usual 8 values.
   const have = [...h.myst];
-  const r = w.rand;
-  let drawsReset = 0;
-  w.rand = () => {
-    drawsReset++;
-    return r();
-  };
+  const drawsReset = countProgressRolls(w);
   w.reset(h, h.pref || w.starters[0], 5, [h.x, h.y]);
-  w.rand = r;
   assert.deepEqual(h.myst, have, 'reset keeps mystery progress');
-  assert.equal(drawsReset, 8, 'reset still draws 8 values');
+  assert.equal(drawsReset(), 8, 'reset still draws 8 progress-stream values');
   // Idle mine carries no myst key until a chain starts.
   const fresh = world();
   const f = anchor(fresh);

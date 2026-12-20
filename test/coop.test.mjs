@@ -61,6 +61,18 @@ const countRand = w => {
     return n;
   };
 };
+const countProgressRolls = w => {
+  let n = 0;
+  const orig = w.roll;
+  w.roll = function (label, source, consumer) {
+    if (source === 'progress') n++;
+    return orig.call(this, label, source, consumer);
+  };
+  return () => {
+    delete w.roll;
+    return n;
+  };
+};
 function fakeSocket() {
   const handlers = {};
   const sent = [];
@@ -512,7 +524,7 @@ test('expeditions are deterministic and only wave spawning draws main RNG', () =
     const w = mk(seed);
     const site = w.sites[0];
     const p = atSite(w, site, 'Hero', 20);
-    const start = countRand(w);
+    const start = countProgressRolls(w);
     w.startExpedition(p);
     const startDraws = start();
     const afterStart = JSON.stringify(w.snapshot());
@@ -527,7 +539,7 @@ test('expeditions are deterministic and only wave spawning draws main RNG', () =
     killFoes(w, p);
     const afterKill = JSON.stringify(w.snapshot());
     // Spawning the next wave draws 8 per foe (two-person crew: wave 2 = 3 foes).
-    const spawn = countRand(w);
+    const spawn = countProgressRolls(w);
     w.stepExpedition(0.1);
     const spawnDraws = spawn();
     const afterWave2 = JSON.stringify(w.snapshot());
@@ -536,9 +548,9 @@ test('expeditions are deterministic and only wave spawning draws main RNG', () =
   const a = run(20261219);
   const b = run(20261219);
   assert.deepEqual(a, b, 'same seed and actions give identical state');
-  assert.equal(a.startDraws, 8, 'wave 1 spawns one foe through addPlayer (8 draws)');
+  assert.equal(a.startDraws, 8, 'wave 1 spawns one foe through addPlayer (8 progress draws)');
   assert.equal(a.joinDraws, 0, 'joining a live wave draws no RNG');
-  assert.equal(a.spawnDraws, 24, 'next wave spawns three foes (crew bonus) at 8 draws each');
+  assert.equal(a.spawnDraws, 24, 'next wave spawns three foes (crew bonus) at 8 progress draws each');
   assert.equal(a.wave, 2);
   assert.equal(a.foes, 3, 'crew bonus applied to wave 2');
   // Final clear and timeout cleanup draw nothing either.

@@ -93,10 +93,12 @@ test('outer mixins omit constructors and preserve the Base chain', () => {
   assert.equal(tick.baseValue(), 42);
 });
 
-test('moved methods are source-identical to legacy WorldCore prototypes', () => {
-  assert.equal(inputProto.setInput.toString(), LegacyWorldCore.prototype.setInput.toString());
+test('moved tick/recycle methods are source-identical and setInput covers the legacy contract', () => {
   assert.equal(tickProto.tick.toString(), LegacyWorldCore.prototype.tick.toString());
   assert.equal(tickProto.recycle.toString(), LegacyWorldCore.prototype.recycle.toString());
+  // F5 adds epoch/sequence guards to setInput; legacy-shaped inputs still stay byte-compatible on the entity.
+  assert.match(inputProto.setInput.toString(), /acceptInput\(p, i\)/);
+  assert.match(inputProto.setInput.toString(), /p\.wantCatch = !!\(i\.throw \|\| i\.catch\);/);
 });
 
 test('core-input.js and core-tick.js imports stay self-contained', () => {
