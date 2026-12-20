@@ -1,19 +1,18 @@
 import { TILE, MAP, T, BIOMES, REGIONS, bodySize } from '/shared/sim.js';
-import { TREES, GRID } from '/shared/map.js';
-import { chunkProps, PROP_CHUNK } from '/shared/chunkgen.js';
+import { GRID } from '/shared/map.js';
 import { DUEL } from '/shared/rules.js';
 import { setupCanvas } from '/js/canvas.js';
 import { Interp } from './interp.js';
 import { prefersReducedMotion, motionPolicy, shakeAllowed } from './feedback.js';
 import { THEME, OUTLINE, STATUS_UI, typeColor, typeUi, rgba as rgbaCss } from './tokens.js';
 import { TERRAIN_MINIMAP, BASE_OF_BIOME, EDGE } from './terrain-palette.js';
-import { buildTiles, bakeChunkCanvas, edgeRects, drawEdges, chunkKey, coordHash, CHUNK_TILES, CHUNK_PX } from './terrain-tiles.js';
+import { buildTiles } from './terrain-tiles.js';
 import { townTier, dayTint, MARKER } from './env-theme.js';
 import { researchStops } from '/shared/researchStops.js';
 import { buildRelics, RELIC } from '/shared/story.js';
 import { climateAt as climateForTile, climateTintRgb, climateAmbientFx, seasonPhase } from '/shared/climates.js';
 import { rng } from './art/geom.js';
-import { featureDrawWorld, featureDrawHud } from './features/registry.js';
+import { featureDrawUnderWorld, featureDrawWorld, featureDrawHud, featureEntityTint } from './features/registry.js';
 import {
   makeCenter,
   makeGym,
@@ -34,9 +33,35 @@ import { createPrep, drawGroundShadow, drawStatusRing, drawOwnRing, drawGlint, d
 import { FX_CAPS, FX_FLASH, FX_TOKENS, FX_CLASS, fxColors, typeCode, lifeFor, particleBudget, safeRect } from './fx-theme.js';
 import { drawZoneRing, drawProj as drawProjArt, drawFxList, drawLabels, drawParticles, ring as fxRing, labelPlate } from './art/fx.js';
 import { drawEgg } from './art/eggs.js';
+import { RendererTerrain } from './render-terrain.js';
+import {
+  TWO_PI,
+  SITE_CULL_PAD,
+  SITE_DRAW_MAX,
+  SITE_LABELS_MAX,
+  SITE_PLATE_ALPHA,
+  SITE_STYLE,
+  RELIC_DRAW_MAX,
+  drawEnvZoneFx,
+  siteRadius,
+  siteSeed,
+  siteDiscovered,
+  siteIsDiscovered,
+  relicDiscovered,
+  relicIsDiscovered,
+} from './render-world-art.js';
+import {
+  drawRelicMarker,
+  drawRelicMapMarker,
+  drawRelicMiniMarker,
+  drawSiteMarker,
+  drawAssistMark,
+  emitSparks,
+  drawRaceGate,
+} from './render-world-art-markers.js';
+import { drawFishBobber, drawBaseMarker, drawDefenseMarker, drawExpeditionMarker } from './render-world-art-bases.js';
 
 const FONT = THEME.type.font;
-const TWO_PI = Math.PI * 2;
 const ITEMS = [
   'oran-berry',
   'sitrus-berry',
@@ -75,19 +100,6 @@ const ATTACKS = new Set(['melee', 'aoe', 'quake', 'self', 'shield', 'weather', '
 // Numeric tile ids -> packed rgb ints, built once from the palette minimap (no per-tile parseInt).
 const MINI_RGB = Object.fromEntries(Object.entries(TERRAIN_MINIMAP).map(([name, hex]) => [T[name], parseInt(hex.slice(1), 16)]));
 
-// BR-MAP-S2: chunk-local ambient ground props drawn over wild ground only; colours come from FX_TOKENS.
-const PROP_GROUND = new Set([T.GRASS, T.TALL, T.FLOWER, T.SAND, T.SNOW, T.HILL, T.ASH, T.MUD, T.DEADGRASS, T.SWAMP, T.CAVE, T.ICE]);
-const PROP_COLORS = Object.freeze({
-  pebble: FX_TOKENS.resist,
-  tuft: FX_TOKENS.heal,
-  bloom: FX_TOKENS.capture,
-  mushroom: FX_TOKENS.super,
-  shell: FX_TOKENS.paper,
-  ember: FX_TOKENS.level,
-});
-const PROP_DRAW_MAX = 96;
-const PROP_CACHE_MAX = 256;
-
 // Biome dark vignettes (cave / haunted) composited as a radial overlay.
 const VIGNETTE = { Cave: rgbaCss('#120d1e', 0.72), 'Haunted Grounds': rgbaCss('#1e0e34', 0.6) };
 const SKY = {
@@ -110,33 +122,8 @@ const HEAL_LABELS_MAX = 8;
 const SIG_FX_LIFE = 1;
 const SIG_LABELS_MAX = 6;
 const SIG_MARK_RADIUS = 120;
-// BR-ENVCOMBAT: environmental zone overlays keyed by snapshot `env`; colours come only from fxColors()/FX_TOKENS and reduced=true keeps every animated term static.
-const ENV_ZONE_STYLE = Object.freeze({
-  ice: Object.freeze({ tint: fxColors('ice').fill, core: fxColors('ice').core, outerDash: Object.freeze([10, 6]), innerDash: Object.freeze([5, 7]), marks: 7 }),
-  fire: Object.freeze({ tint: fxColors('fire').fill, core: fxColors('fire').core, outerDash: Object.freeze([9, 6]), innerDash: null, marks: 9 }),
-  water: Object.freeze({ tint: fxColors('water').fill, core: fxColors('water').core, outerDash: Object.freeze([12, 6]), innerDash: Object.freeze([4, 8]), marks: 4 }),
-  grass: Object.freeze({ tint: fxColors('grass').fill, core: fxColors('grass').core, outerDash: Object.freeze([6, 7]), innerDash: null, marks: 6 }),
-});
-// BR-EXPLORE: hidden sites keyed by snapshot `sites[].t`; labels and fills come only from typeColor()/FX_TOKENS, and the marker stays static while opts.motion (reduced motion) is set.
-const SITE_DEFAULT_R = 48;
-const SITE_MIN_R = 24;
-const SITE_MAX_R = 160;
-const SITE_CULL_PAD = 160;
-const SITE_DRAW_MAX = 48;
-const SITE_LABELS_MAX = 8;
-const SITE_FADE_ALPHA = 0.5;
-const SITE_PLATE_ALPHA = 0.8;
-const SITE_RING_DASH = Object.freeze([12, 7]);
-const SITE_STYLE = Object.freeze({
-  cave: Object.freeze({ label: 'CAVE', fill: typeColor('rock'), glyph: 'arch' }),
-  ruin: Object.freeze({ label: 'RUIN', fill: typeColor('psychic'), glyph: 'pillar' }),
-  underwater: Object.freeze({ label: 'GROTTO', fill: typeColor('water'), glyph: 'wave' }),
-  island: Object.freeze({ label: 'ISLAND', fill: typeColor('grass'), glyph: 'palm' }),
-});
-// BR-STORY-S2: regional relic markers (ground, minimap and world map) use tokens only; gold diamond hidden, heal check found.
-const RELIC_DRAW_MAX = 25;
 
-export class Renderer {
+class RendererBase {
   constructor(canvas, mini, data) {
     this.c = canvas;
     this.g = setupCanvas(canvas, { width: canvas.width, height: canvas.height });
@@ -542,6 +529,31 @@ export class Renderer {
       this.cam.z += (zt - this.cam.z) * 0.05;
     }
     if (!mp) this.follow = null;
+    // One feature context per frame, shared by underWorld/drawWorld/drawHud and entity hooks.
+    // renderer.featureContext is set by main.js (seed/life/runMode/inGame/spectating/presentation).
+    const fc = this.featureContext && typeof this.featureContext === 'object' ? this.featureContext : {};
+    const fstate = {
+      id: me?.id ?? null,
+      snap,
+      f: snap?.f || {},
+      me,
+      now,
+      W,
+      H,
+      dpr,
+      seed: fc.seed ?? 0,
+      life: fc.life ?? null,
+      runMode: fc.runMode ?? null,
+      inGame: fc.inGame ?? false,
+      spectating: fc.spectating ?? false,
+      menu: fc.menu ?? false,
+      replay: fc.replay ?? false,
+      inDeath: fc.inDeath ?? false,
+      audio: fc.audio ?? null,
+      presentationQueue: fc.presentationQueue ?? null,
+      settings: fc.settings ?? null,
+    };
+    this._fstate = fstate;
     this.shake = shakeAllowed(this.opts) ? this.shake * Math.max(0, 1 - dt * 8) : 0;
     const sx = this.shake > 0.01 ? (Math.random() - 0.5) * this.shake : 0,
       sy = this.shake > 0.01 ? (Math.random() - 0.5) * this.shake : 0;
@@ -670,6 +682,10 @@ export class Renderer {
     // 4b. BR-CATCH duels: dashed arena ring around each live pair, under orbs/entities.
     this.drawDuels(snap, cx, cy, z, now, M, vis);
 
+    // 4c. Client features under entities (camera transform is active, same space as drawWorld).
+    camSet();
+    featureDrawUnderWorld(g, { x: cx, y: cy, z, sx, sy }, fstate);
+
     // 5. Static pickups.
     let orbDrawn = 0;
     if (orbs && typeof orbs.values === 'function') {
@@ -789,7 +805,6 @@ export class Renderer {
     drawParticles(g, this.parts, now, dt, { partsCap: M.partsCap, motion: !!M.motion, particles: this.opts.particles });
 
     // 10b. Client features in world space (camera transform is active).
-    const fstate = { id: me?.id ?? null, snap, f: snap?.f || {}, me, now, W, H, dpr };
     featureDrawWorld(g, { x: cx, y: cy, z, sx, sy }, fstate);
 
     // 11. Screen-space labels with HUD safe-rect clamp.
@@ -945,181 +960,6 @@ export class Renderer {
       if (labelPlate(g, Math.round(sp[0]), y, style, { alpha: seen ? SITE_PLATE_ALPHA : 1, rect, measure })) drawn++;
     }
     return drawn;
-  }
-
-  // BR-MAP-S2: chunk-local ambient ground props (pure hashes from shared/chunkgen.js) drawn on wild ground under entities.
-  drawChunkProps(g, x0, x1, y0, y1) {
-    const world = this.world;
-    if (!world || typeof world.tile !== 'function') return 0;
-    const seed = world.seed ?? 0;
-    const cx0 = Math.floor(x0 / PROP_CHUNK),
-      cx1 = Math.floor(x1 / PROP_CHUNK),
-      cy0 = Math.floor(y0 / PROP_CHUNK),
-      cy1 = Math.floor(y1 / PROP_CHUNK);
-    let drawn = 0;
-    for (let cy = cy0; cy <= cy1; cy++) {
-      for (let cx = cx0; cx <= cx1; cx++) {
-        const key = cx * 4096 + cy;
-        let list = this.chunkPropsCache.get(key);
-        if (!list) {
-          list = chunkProps(seed, cx, cy);
-          this.chunkPropsCache.set(key, list);
-          if (this.chunkPropsCache.size > PROP_CACHE_MAX) this.chunkPropsCache.clear();
-        }
-        for (const p of list) {
-          if (drawn >= PROP_DRAW_MAX) {
-            g.globalAlpha = 1;
-            return drawn;
-          }
-          const tx = cx * PROP_CHUNK + p.lx,
-            ty = cy * PROP_CHUNK + p.ly;
-          if (tx < x0 || tx > x1 || ty < y0 || ty > y1) continue;
-          if (!PROP_GROUND.has(world.tile(tx, ty))) continue;
-          const ox = tx * TILE + 7 + p.variant * 4,
-            oy = ty * TILE + 9 + ((p.variant * 5) & 7);
-          g.fillStyle = PROP_COLORS[p.kind] || FX_TOKENS.paper;
-          g.globalAlpha = 0.75;
-          if (p.kind === 'bloom') {
-            g.fillRect(ox, oy, 2, 2);
-            g.fillRect(ox + 3, oy + 2, 2, 2);
-          } else if (p.kind === 'tuft') {
-            g.fillRect(ox, oy, 1, 4);
-            g.fillRect(ox + 2, oy - 1, 1, 5);
-            g.fillRect(ox + 4, oy, 1, 4);
-          } else if (p.kind === 'pebble') {
-            g.fillRect(ox, oy, 4, 2);
-            g.fillRect(ox + 1, oy - 1, 2, 1);
-          } else if (p.kind === 'mushroom') {
-            g.fillRect(ox + 1, oy + 1, 2, 3);
-            g.fillRect(ox, oy, 4, 2);
-          } else if (p.kind === 'shell') {
-            g.fillRect(ox, oy, 4, 2);
-            g.fillRect(ox + 1, oy - 1, 2, 1);
-          } else {
-            g.fillRect(ox, oy, 2, 2);
-            g.fillRect(ox + 1, oy - 1, 1, 1);
-          }
-          drawn++;
-          this.stats.props = (this.stats.props || 0) + 1;
-        }
-      }
-    }
-    g.globalAlpha = 1;
-    return drawn;
-  }
-
-  drawTerrainChunks(g, x0, x1, y0, y1, cx, cy) {
-    const seed = this.world.seed ?? 0;
-    const ccx0 = Math.floor(x0 / CHUNK_TILES),
-      ccx1 = Math.floor(x1 / CHUNK_TILES),
-      ccy0 = Math.floor(y0 / CHUNK_TILES),
-      ccy1 = Math.floor(y1 / CHUNK_TILES);
-    let bakeLeft = this.firstChunkFrame ? Infinity : 1;
-    for (let ccy = ccy0; ccy <= ccy1; ccy++) {
-      for (let ccx = ccx0; ccx <= ccx1; ccx++) {
-        const key = chunkKey(seed, ccx, ccy);
-        let ch = this.terrainChunks.get(key);
-        if (!ch && bakeLeft > 0) {
-          const t0 = performance.now();
-          try {
-            ch = bakeChunkCanvas(this.world, ccx, ccy, this.tiles);
-          } catch {
-            ch = null;
-          }
-          const ms = performance.now() - t0;
-          if (ch) {
-            this.terrainChunks.set(key, ch);
-            this.stats.chunkBuilds++;
-            this.stats.lastChunkBuildMs = Math.max(this.stats.lastChunkBuildMs, ms);
-            bakeLeft--;
-          }
-        }
-        if (ch) {
-          g.drawImage(ch.canvas, ccx * CHUNK_PX, ccy * CHUNK_PX);
-          this.stats.chunkBlits++;
-        } else {
-          const tx0 = Math.max(x0, ccx * CHUNK_TILES),
-            tx1 = Math.min(x1, ccx * CHUNK_TILES + CHUNK_TILES - 1),
-            ty0 = Math.max(y0, ccy * CHUNK_TILES),
-            ty1 = Math.min(y1, ccy * CHUNK_TILES + CHUNK_TILES - 1);
-          for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) this.drawTileInline(g, tx, ty);
-        }
-      }
-    }
-    // LRU cap 40: evict the chunk farthest from the camera chunk.
-    while (this.terrainChunks.size > 40) {
-      const ctx = cx / TILE / CHUNK_TILES,
-        cty = cy / TILE / CHUNK_TILES;
-      let farKey = null,
-        farD = -1;
-      for (const [key, ch] of this.terrainChunks) {
-        const part = key.split(':').pop() || '0,0';
-        const [qx, qy] = part.split(',').map(Number);
-        const d = Math.hypot(qx + 0.5 - ctx, qy + 0.5 - cty);
-        if (d > farD) {
-          farD = d;
-          farKey = key;
-        }
-        void ch;
-      }
-      if (farKey === null) break;
-      this.terrainChunks.delete(farKey);
-    }
-  }
-
-  drawTileInline(g, tx, ty) {
-    const t = this.world.tile(tx, ty);
-    const v = this.tiles[t] || this.tiles[T.GRASS];
-    if (!v) return;
-    const under = v.under;
-    let base = null;
-    if (under === 'biome') {
-      const bi = typeof this.world.biome === 'function' ? this.world.biome(tx, ty) : 0;
-      const idx = Math.max(0, Math.min(BASE_OF_BIOME.length - 1, bi | 0));
-      base = this.tiles[BASE_OF_BIOME[idx]]?.frames?.[0] || null;
-    } else if (typeof under === 'number') base = this.tiles[under]?.frames?.[0] || null;
-    if (base) {
-      g.drawImage(base, tx * TILE, ty * TILE, TILE, TILE);
-      this.stats.tileBlits++;
-    }
-    const frames = v.frames;
-    if (frames && frames.length) {
-      g.drawImage(frames[coordHash(tx, ty) & (frames.length - 1)] || frames[0], tx * TILE, ty * TILE, TILE, TILE);
-      this.stats.tileBlits++;
-    }
-    if (v.edge !== EDGE.NONE) {
-      const n = this.world.tile(tx, ty - 1),
-        e = this.world.tile(tx + 1, ty),
-        s = this.world.tile(tx, ty + 1),
-        w = this.world.tile(tx - 1, ty);
-      drawEdges(g, tx * TILE, ty * TILE, edgeRects(t, n, e, s, w));
-    }
-  }
-
-  drawTerrainInline(g, x0, x1, y0, y1) {
-    for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) this.drawTileInline(g, tx, ty);
-  }
-
-  // Trees knocked by a shake effect wobble on top of the cached terrain for 0.5 s.
-  drawTreeShakes(g, x0, x1, y0, y1, now) {
-    if (!this.shakes.size) return;
-    for (const [key, t0] of this.shakes) {
-      const age = now - t0;
-      if (!(age >= 0 && age < 0.5)) continue;
-      const ty = Math.floor(key / MAP),
-        tx = key - ty * MAP;
-      if (tx < x0 || tx > x1 || ty < y0 || ty > y1) continue;
-      const t = this.world.tile(tx, ty);
-      if (!TREES.has(t)) continue;
-      const v = this.tiles[t];
-      if (!v || !v.frames || !v.frames.length) continue;
-      const off = Math.sin(age * 50) * 3 * (1 - age * 2);
-      if (!off) continue;
-      const base = this.tiles[BASE_OF_BIOME[0]]?.frames?.[0];
-      if (base) g.drawImage(base, tx * TILE, ty * TILE, TILE, TILE);
-      g.drawImage(v.frames[0], tx * TILE + off, ty * TILE, TILE, TILE);
-      this.stats.tileBlits += 2;
-    }
   }
 
   drawZone2(br, cx, cy, z, now, M) {
@@ -1366,6 +1206,7 @@ export class Renderer {
     const plain = this.spriteStyle === 'plain' || this.opts?.spriteStyle === 'plain';
     const motion = !!this.opts.motion;
     const mod = modulationFor({ flash: st.flashOn, roll: !!p.rl, protect: !!p.pt, status: p.s || null, shiny: !!p.sh, boss: !!p.b }, now, { motion });
+    const tint = featureEntityTint(this._fstate, p);
 
     if (img?.complete && img.naturalWidth) {
       const feet = this.world?.tile((p.x / TILE) | 0, ((p.y + p.r * 0.7) / TILE) | 0);
@@ -1402,6 +1243,15 @@ export class Renderer {
         else {
           g.globalAlpha = mod.alpha;
           g.drawImage(img, bx.x, bx.y, bx.w, bx.h, -w / 2, -h, w, h);
+        }
+        // Optional per-entity appearance hook: a function or { draw(g,p,info) } called in sprite space.
+        if (tint) {
+          const drawTint = typeof tint === 'function' ? tint : typeof tint.draw === 'function' ? tint.draw : null;
+          if (drawTint) {
+            try {
+              drawTint.call(tint, g, p, { bx, w, h, z, now, isMe, me, alpha: mod.alpha });
+            } catch {}
+          }
         }
         g.restore();
       } else this.drawFallbackMon(g, p, type, z);
@@ -1910,865 +1760,4 @@ export class Renderer {
   }
 }
 
-// BR-ENVCOMBAT: clipped alpha for animated env marks.
-function envAlpha(v, fallback) {
-  return Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : fallback;
-}
-
-// BR-ENVCOMBAT: token-tinted floor disc (alpha carried by rgbaCss, never a raw colour).
-function envDisc(g, x, y, radius, color, alpha) {
-  g.globalAlpha = 1;
-  g.fillStyle = rgbaCss(color, envAlpha(alpha, 0));
-  g.beginPath();
-  g.arc(x, y, radius, 0, TWO_PI);
-  g.fill();
-}
-
-// BR-ENVCOMBAT: overlay for hazard zones carrying `env` (ice/fire/water/grass) on top of drawZoneRing.
-// reduced=true => fully static: no animated read of `now`, dash offsets stay 0 and alphas stay constant.
-function drawEnvZoneFx(g, zn, now, z, reduced) {
-  if (!g || !zn || typeof zn !== 'object') return;
-  const x = zn.x,
-    y = zn.y,
-    r = zn.r;
-  if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(r) || r <= 0) return;
-  const env = zn.env;
-  if (typeof env !== 'string' || !Object.hasOwn(ENV_ZONE_STYLE, env)) return;
-  const style = ENV_ZONE_STYLE[env];
-  const zz = Number.isFinite(z) && z > 0 ? z : 1;
-  const t = Number.isFinite(now) ? now : 0;
-  const animate = !reduced;
-  const id = Number.isFinite(zn.id) ? zn.id : 0;
-  const phase = (((id % 31) + 31) % 31) * 0.21;
-  const rnd = rng(id);
-  const ink = FX_TOKENS.ink;
-
-  g.save();
-  g.globalAlpha = 1;
-  g.lineCap = 'butt';
-  g.lineJoin = 'miter';
-  g.setLineDash([]);
-  g.lineDashOffset = 0;
-
-  if (env === 'ice') {
-    envDisc(g, x, y, r, style.tint, 0.18);
-    envDisc(g, x, y, r * 0.62, style.core, 0.07);
-    fxRing(g, x, y, r, {
-      ink,
-      color: style.core,
-      inkPx: 7,
-      colorPx: 3,
-      z: zz,
-      alpha: 0.86,
-      dash: style.outerDash,
-      dashOffset: animate ? -t * 14 : 0,
-    });
-    fxRing(g, x, y, r * 0.78, {
-      ink,
-      color: style.tint,
-      inkPx: 4,
-      colorPx: 2,
-      z: zz,
-      alpha: 0.74,
-      dash: style.innerDash,
-      dashOffset: animate ? t * 18 : 0,
-    });
-    g.globalAlpha = 1;
-    for (let i = 0; i < style.marks; i++) {
-      const a = rnd() * TWO_PI;
-      const d = (0.12 + rnd() * 0.7) * r;
-      const gx = x + Math.cos(a) * d;
-      const gy = y + Math.sin(a) * d;
-      const s = Math.max(3.5, Math.min(10, r * (0.045 + rnd() * 0.035)));
-      const rot = rnd() * (Math.PI / 2);
-      const twinkle = animate ? envAlpha(0.62 + 0.3 * Math.sin(t * 3.2 + phase + i * 1.7), 0.82) : 0.82;
-      g.fillStyle = rgbaCss(style.core, twinkle);
-      g.beginPath();
-      for (let k = 0; k < 8; k++) {
-        const ang = rot + k * (Math.PI / 4);
-        const rad = k % 2 === 0 ? s : s * 0.36;
-        const px = gx + Math.cos(ang) * rad;
-        const py = gy + Math.sin(ang) * rad;
-        if (k === 0) g.moveTo(px, py);
-        else g.lineTo(px, py);
-      }
-      g.closePath();
-      g.fill();
-    }
-  } else if (env === 'fire') {
-    envDisc(g, x, y, r, style.tint, 0.16);
-    envDisc(g, x, y, r * 0.56, style.core, 0.1);
-    const ringAlpha = animate ? envAlpha(0.8 + 0.12 * Math.sin(t * 5 + phase), 0.84) : 0.84;
-    fxRing(g, x, y, r, {
-      ink,
-      color: style.tint,
-      inkPx: 7,
-      colorPx: 3,
-      z: zz,
-      alpha: ringAlpha,
-      dash: style.outerDash,
-      dashOffset: animate ? -t * 22 : 0,
-    });
-    fxRing(g, x, y, r * 0.72, {
-      ink,
-      color: style.core,
-      inkPx: 4,
-      colorPx: 2,
-      z: zz,
-      alpha: 0.72,
-      dash: style.innerDash,
-      dashOffset: 0,
-    });
-    for (let i = 0; i < style.marks; i++) {
-      const a = rnd() * TWO_PI;
-      const d = r * (0.6 + rnd() * 0.3);
-      const ex = x + Math.cos(a) * d;
-      const ey = y + Math.sin(a) * d;
-      const rad = Math.max(2.2, Math.min(5.5, r * (0.028 + rnd() * 0.022)));
-      const flick = animate ? envAlpha(0.45 + 0.35 * Math.sin(t * 6.2 + phase + i * 1.9), 0.68) : 0.68;
-      envDisc(g, ex, ey, rad, i % 3 === 0 ? style.core : style.tint, flick);
-    }
-  } else if (env === 'water') {
-    envDisc(g, x, y, r, style.tint, 0.15);
-    envDisc(g, x, y, r * 0.54, style.core, 0.06);
-    fxRing(g, x, y, r, {
-      ink,
-      color: style.tint,
-      inkPx: 6,
-      colorPx: 3,
-      z: zz,
-      alpha: 0.8,
-      dash: style.outerDash,
-      dashOffset: animate ? -t * 18 : 0,
-    });
-    fxRing(g, x, y, r * 0.74, {
-      ink,
-      color: style.core,
-      inkPx: 4,
-      colorPx: 2,
-      z: zz,
-      alpha: 0.66,
-      dash: style.innerDash,
-      dashOffset: animate ? t * 12 : 0,
-    });
-    for (let i = 0; i < style.marks; i++) {
-      const a = rnd() * TWO_PI;
-      const d = rnd() * r * 0.55;
-      const rx = x + Math.cos(a) * d;
-      const ry = y + Math.sin(a) * d;
-      const rr = Math.max(3, r * (0.055 + rnd() * 0.045));
-      const ripple = animate ? envAlpha(0.34 + 0.14 * Math.sin(t * 2.4 + phase + i * 1.5), 0.38) : 0.38;
-      g.globalAlpha = 1;
-      g.strokeStyle = rgbaCss(style.core, ripple);
-      g.lineWidth = 2 / zz;
-      g.setLineDash([]);
-      g.lineDashOffset = 0;
-      g.beginPath();
-      g.arc(rx, ry, rr, 0, TWO_PI);
-      g.stroke();
-    }
-  } else if (env === 'grass') {
-    envDisc(g, x, y, r, style.tint, 0.14);
-    envDisc(g, x, y, r * 0.5, style.core, 0.05);
-    fxRing(g, x, y, r, {
-      ink,
-      color: style.tint,
-      inkPx: 6,
-      colorPx: 3,
-      z: zz,
-      alpha: 0.8,
-      dash: style.outerDash,
-      dashOffset: animate ? -t * 12 : 0,
-    });
-    for (let i = 0; i < style.marks; i++) {
-      const a = rnd() * TWO_PI;
-      const d = rnd() * r * 0.74;
-      const tx = x + Math.cos(a) * d;
-      const ty = y + Math.sin(a) * d;
-      const h = Math.max(4, Math.min(11, r * (0.055 + rnd() * 0.03)));
-      const sway = animate ? Math.sin(t * 1.8 + phase + i * 1.3) * h * 0.14 : 0;
-      g.globalAlpha = 1;
-      g.strokeStyle = rgbaCss(style.core, 0.72);
-      g.lineWidth = 2 / zz;
-      g.lineCap = 'round';
-      g.setLineDash([]);
-      g.lineDashOffset = 0;
-      g.beginPath();
-      g.moveTo(tx - h * 0.45, ty + h * 0.25);
-      g.lineTo(tx - h * 0.2 + sway, ty - h * 0.45);
-      g.moveTo(tx, ty + h * 0.3);
-      g.lineTo(tx + sway, ty - h * 0.6);
-      g.moveTo(tx + h * 0.45, ty + h * 0.25);
-      g.lineTo(tx + h * 0.2 + sway, ty - h * 0.45);
-      g.stroke();
-    }
-  }
-
-  g.globalAlpha = 1;
-  g.setLineDash([]);
-  g.lineDashOffset = 0;
-  g.restore();
-}
-
-// BR-EXPLORE: clamp a site radius into a sane world range (missing or non-finite falls back to SITE_DEFAULT_R).
-function siteRadius(s) {
-  const r = Number.isFinite(s?.r) ? s.r : SITE_DEFAULT_R;
-  return Math.max(SITE_MIN_R, Math.min(SITE_MAX_R, r));
-}
-
-// BR-EXPLORE: deterministic seed from a site id (finite number kept, non-empty string hashed, otherwise the list index).
-function siteSeed(id, index) {
-  if (typeof id === 'number' && Number.isFinite(id)) return id;
-  if (typeof id === 'string' && id !== '') {
-    let h = 0;
-    for (let i = 0; i < id.length; i++) h = (Math.imul(h, 31) + id.charCodeAt(i)) >>> 0;
-    return h;
-  }
-  return Number.isFinite(index) ? index : 0;
-}
-
-// BR-EXPLORE: per-frame discovered id set from me.ds, else a disc id list (mine(p).disc is the id array), else the own snapshot row's ds; tolerates Sets and missing data.
-function siteDiscovered(me, snap) {
-  const out = new Set();
-  const asList = v => (Array.isArray(v) || v instanceof Set ? v : null);
-  let list = asList(me?.ds) || asList(me?.disc);
-  if (!list && Array.isArray(snap?.p)) {
-    const own = snap.p.find(p => p && p.id === me?.id);
-    list = asList(own?.ds) || asList(own?.disc);
-  }
-  if (list) {
-    for (const id of list) {
-      if (typeof id === 'string' || (typeof id === 'number' && Number.isFinite(id))) out.add(id);
-    }
-  }
-  return out;
-}
-
-// BR-EXPLORE: raw id membership with string/number tolerance when the id is finite.
-function siteIsDiscovered(set, id) {
-  if (!set || set.size === 0) return false;
-  if (set.has(id)) return true;
-  if (typeof id === 'number' && Number.isFinite(id)) return set.has(String(id));
-  if (typeof id === 'string' && id !== '' && Number.isFinite(Number(id))) return set.has(Number(id));
-  return false;
-}
-
-// BR-STORY-S2: relic discovery set from me.rs (snapshot row ids), me.relics (mine id list) or the own snapshot row's rs.
-function relicDiscovered(me, snap) {
-  const out = new Set();
-  const asList = v => (Array.isArray(v) || v instanceof Set ? v : null);
-  let list = asList(me?.rs) || asList(me?.relics);
-  if (!list && Array.isArray(snap?.p)) {
-    const own = snap.p.find(p => p && p.id === me?.id);
-    list = asList(own?.rs);
-  }
-  if (list) for (const id of list) if (typeof id === 'number' && Number.isFinite(id)) out.add(id);
-  return out;
-}
-
-function relicIsDiscovered(set, id) {
-  return !!set && set.size > 0 && set.has(id);
-}
-
-// BR-STORY-S2: world-space relic marker: faint gold ground wash, dashed ring with optional pulse, centre diamond
-// (gold hidden, heal green with check badge once found). animate=false never reads now (static reduced motion).
-function drawRelicMarker(g, x, y, r, { z = 1, now = 0, animate = false, seen = false } = {}) {
-  if (!g || !Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(r) || r <= 0) return;
-  const zz = Number.isFinite(z) && z > 0 ? z : 1;
-  const ink = FX_TOKENS.ink;
-  const gold = FX_TOKENS.level;
-  const d = Math.max(10, Math.min(26, r * 0.34));
-  g.save();
-  g.globalAlpha = seen ? 0.5 : 0.95;
-  g.lineCap = 'butt';
-  g.lineJoin = 'miter';
-  g.setLineDash([]);
-  g.lineDashOffset = 0;
-  g.fillStyle = rgbaCss(gold, seen ? 0.06 : 0.14);
-  g.beginPath();
-  g.arc(x, y, r, 0, TWO_PI);
-  g.fill();
-  if (seen) {
-    fxRing(g, x, y, r, { ink, color: FX_TOKENS.heal, inkPx: 5, colorPx: 2, z: zz, alpha: 0.62 });
-  } else {
-    fxRing(g, x, y, r, { ink, color: gold, inkPx: 5, colorPx: 2, z: zz, alpha: 0.82, dash: [8, 8], dashOffset: 0 });
-    if (animate) {
-      const pulse = 0.5 + 0.5 * Math.sin((Number.isFinite(now) ? now : 0) * 2 + ((((x + y) % 7) + 7) % 7) * 0.3);
-      fxRing(g, x, y, r * (0.92 + 0.1 * pulse), { ink, color: FX_TOKENS.paper, inkPx: 3, colorPx: 1.5, z: zz, alpha: 0.25 + 0.3 * pulse });
-    }
-  }
-  g.beginPath();
-  g.moveTo(x, y - d);
-  g.lineTo(x + d, y);
-  g.lineTo(x, y + d);
-  g.lineTo(x - d, y);
-  g.closePath();
-  g.fillStyle = seen ? FX_TOKENS.heal : gold;
-  g.fill();
-  g.strokeStyle = ink;
-  g.lineWidth = 3 / zz;
-  g.stroke();
-  g.strokeStyle = rgbaCss(FX_TOKENS.paper, 0.85);
-  g.lineWidth = 1.5 / zz;
-  g.beginPath();
-  g.moveTo(x - d * 0.45, y - d * 0.1);
-  g.lineTo(x - d * 0.05, y - d * 0.5);
-  g.stroke();
-  if (seen) {
-    const bx = x + d * 0.78;
-    const by = y + d * 0.78;
-    const br = Math.max(6, d * 0.5);
-    g.beginPath();
-    g.arc(bx, by, br, 0, TWO_PI);
-    g.fillStyle = FX_TOKENS.heal;
-    g.fill();
-    g.strokeStyle = ink;
-    g.lineWidth = 2.5 / zz;
-    g.stroke();
-    g.lineWidth = 2 / zz;
-    g.lineCap = 'round';
-    g.beginPath();
-    g.moveTo(bx - br * 0.46, by + br * 0.04);
-    g.lineTo(bx - br * 0.1, by + br * 0.4);
-    g.lineTo(bx + br * 0.5, by - br * 0.36);
-    g.stroke();
-  }
-  g.globalAlpha = 1;
-  g.setLineDash([]);
-  g.lineDashOffset = 0;
-  g.restore();
-}
-
-// BR-STORY-S2: world-map relic diamond (gold hidden, heal green with ink check once found).
-function drawRelicMapMarker(g, x, y, seen, size = 4) {
-  if (!g || !Number.isFinite(x) || !Number.isFinite(y)) return;
-  const d = Number.isFinite(size) && size > 0 ? size : 4;
-  g.save();
-  g.beginPath();
-  g.moveTo(x, y - d);
-  g.lineTo(x + d, y);
-  g.lineTo(x, y + d);
-  g.lineTo(x - d, y);
-  g.closePath();
-  g.fillStyle = seen ? FX_TOKENS.heal : FX_TOKENS.level;
-  g.fill();
-  g.strokeStyle = OUTLINE.color;
-  g.lineWidth = 1.5;
-  g.stroke();
-  if (seen) {
-    g.strokeStyle = FX_TOKENS.ink;
-    g.lineWidth = 1.5;
-    g.lineCap = 'round';
-    g.beginPath();
-    g.moveTo(x - d * 0.45, y + d * 0.05);
-    g.lineTo(x - d * 0.1, y + d * 0.4);
-    g.lineTo(x + d * 0.5, y - d * 0.35);
-    g.stroke();
-  }
-  g.restore();
-}
-
-// BR-STORY-S2: local-minimap relic pip (gold diamond hidden, heal diamond once found).
-function drawRelicMiniMarker(g, x, y, seen) {
-  if (!g || !Number.isFinite(x) || !Number.isFinite(y)) return;
-  const d = 3;
-  g.save();
-  g.beginPath();
-  g.moveTo(x, y - d);
-  g.lineTo(x + d, y);
-  g.lineTo(x, y + d);
-  g.lineTo(x - d, y);
-  g.closePath();
-  g.fillStyle = seen ? FX_TOKENS.heal : FX_TOKENS.level;
-  g.fill();
-  g.strokeStyle = FX_TOKENS.ink;
-  g.lineWidth = 1;
-  g.stroke();
-  g.restore();
-}
-
-// BR-EXPLORE: world-space site marker: ground ring, token-fill disc with ink keyline and paper highlight, per-type glyph, check badge when discovered.
-// animate is !opts.motion (true only when motion is allowed); when false the marker never reads `now`, so geometry and alpha stay static.
-function drawSiteMarker(g, x, y, r, st, { z = 1, now = 0, animate = false, seen = false, seed = 0 } = {}) {
-  if (!g || !st || !Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(r) || r <= 0) return;
-  const zz = Number.isFinite(z) && z > 0 ? z : 1;
-  const t = animate && Number.isFinite(now) ? now : 0;
-  const phase = ((((Number.isFinite(seed) ? seed : 0) % 31) + 31) % 31) * 0.2;
-  const ink = FX_TOKENS.ink;
-  const tr = Math.max(8, Math.min(64, r * 0.38));
-  const gs = tr * 0.6;
-  g.save();
-  g.globalAlpha = seen ? SITE_FADE_ALPHA : 1;
-  g.lineCap = 'butt';
-  g.lineJoin = 'miter';
-  g.setLineDash([]);
-  g.lineDashOffset = 0;
-
-  // Faint token-tinted ground wash inside the ring (alpha carried by rgbaCss, never a raw colour).
-  g.fillStyle = rgbaCss(st.fill, seen ? 0.1 : 0.18);
-  g.beginPath();
-  g.arc(x, y, r, 0, TWO_PI);
-  g.fill();
-
-  if (seen) {
-    fxRing(g, x, y, r, { ink, color: st.fill, inkPx: 6, colorPx: 3, z: zz, alpha: 0.86 });
-  } else {
-    // Undiscovered sites carry a dashed ground ring plus, only when animation is allowed, a gentle pulse ring.
-    fxRing(g, x, y, r, { ink, color: st.fill, inkPx: 6, colorPx: 3, z: zz, alpha: 0.86, dash: SITE_RING_DASH, dashOffset: 0 });
-    if (animate) {
-      const pulse = 0.5 + 0.5 * Math.sin(t * 2.2 + phase);
-      fxRing(g, x, y, r * (1.05 + 0.14 * pulse), { ink, color: FX_TOKENS.level, inkPx: 4, colorPx: 2, z: zz, alpha: 0.4 + 0.35 * pulse });
-    }
-  }
-
-  // Centre token disc: type fill, ink keyline, paper highlight arc (top-left light).
-  g.beginPath();
-  g.arc(x, y, tr, 0, TWO_PI);
-  g.fillStyle = st.fill;
-  g.fill();
-  g.strokeStyle = ink;
-  g.lineWidth = 4 / zz;
-  g.stroke();
-  g.strokeStyle = rgbaCss(FX_TOKENS.paper, 0.85);
-  g.lineWidth = 2 / zz;
-  g.beginPath();
-  g.arc(x, y, tr * 0.72, Math.PI * 1.08, Math.PI * 1.42);
-  g.stroke();
-
-  // Per-type vector glyph in ink (shape cue, not colour-only).
-  g.fillStyle = ink;
-  g.strokeStyle = ink;
-  g.lineWidth = 2.5 / zz;
-  if (st.glyph === 'arch') {
-    // Cave: stone arch with a paper doorway.
-    g.beginPath();
-    g.moveTo(x - gs * 0.85, y + gs * 0.7);
-    g.quadraticCurveTo(x - gs * 0.85, y - gs * 0.4, x, y - gs * 0.9);
-    g.quadraticCurveTo(x + gs * 0.85, y - gs * 0.4, x + gs * 0.85, y + gs * 0.7);
-    g.closePath();
-    g.fill();
-    g.fillStyle = FX_TOKENS.paper;
-    g.beginPath();
-    g.moveTo(x - gs * 0.42, y + gs * 0.7);
-    g.quadraticCurveTo(x - gs * 0.42, y - gs * 0.08, x, y - gs * 0.45);
-    g.quadraticCurveTo(x + gs * 0.42, y - gs * 0.08, x + gs * 0.42, y + gs * 0.7);
-    g.closePath();
-    g.fill();
-    g.fillStyle = ink;
-  } else if (st.glyph === 'pillar') {
-    // Ruin: broken columns on a base slab.
-    g.fillRect(x - gs * 0.9, y + gs * 0.68, gs * 1.8, gs * 0.22);
-    g.fillRect(x - gs * 0.82, y - gs * 0.12, gs * 0.38, gs * 0.8);
-    g.beginPath();
-    g.moveTo(x - gs * 0.26, y + gs * 0.68);
-    g.lineTo(x - gs * 0.26, y - gs * 0.45);
-    g.lineTo(x + gs * 0.02, y - gs * 0.92);
-    g.lineTo(x + gs * 0.24, y + gs * 0.68);
-    g.closePath();
-    g.fill();
-    g.fillRect(x + gs * 0.4, y + gs * 0.22, gs * 0.38, gs * 0.46);
-  } else if (st.glyph === 'wave') {
-    // Underwater: three wave lines.
-    g.lineCap = 'round';
-    for (let k = -1; k <= 1; k++) {
-      const yy = y + k * gs * 0.42;
-      g.beginPath();
-      g.moveTo(x - gs * 0.82, yy);
-      g.quadraticCurveTo(x - gs * 0.41, yy - gs * 0.36, x, yy);
-      g.quadraticCurveTo(x + gs * 0.41, yy + gs * 0.36, x + gs * 0.82, yy);
-      g.stroke();
-    }
-  } else if (st.glyph === 'palm') {
-    // Island: mound with a palm trunk and fronds.
-    g.beginPath();
-    g.moveTo(x - gs * 0.9, y + gs * 0.72);
-    g.quadraticCurveTo(x, y + gs * 0.2, x + gs * 0.9, y + gs * 0.72);
-    g.closePath();
-    g.fill();
-    g.lineCap = 'round';
-    g.beginPath();
-    g.moveTo(x, y + gs * 0.5);
-    g.quadraticCurveTo(x - gs * 0.18, y - gs * 0.08, x + gs * 0.06, y - gs * 0.48);
-    g.stroke();
-    g.beginPath();
-    g.moveTo(x + gs * 0.06, y - gs * 0.48);
-    g.quadraticCurveTo(x - gs * 0.6, y - gs * 0.95, x - gs * 0.85, y - gs * 0.38);
-    g.moveTo(x + gs * 0.06, y - gs * 0.48);
-    g.quadraticCurveTo(x + gs * 0.62, y - gs * 0.95, x + gs * 0.88, y - gs * 0.34);
-    g.moveTo(x + gs * 0.06, y - gs * 0.48);
-    g.quadraticCurveTo(x + gs * 0.12, y - gs * 1.02, x + gs * 0.46, y - gs * 0.98);
-    g.stroke();
-  }
-
-  // Discovered: check badge in heal green with an ink check (shape cue independent of colour).
-  if (seen) {
-    const bx = x + tr * 0.78;
-    const by = y + tr * 0.78;
-    const br = Math.max(7, tr * 0.46);
-    g.beginPath();
-    g.arc(bx, by, br, 0, TWO_PI);
-    g.fillStyle = FX_TOKENS.heal;
-    g.fill();
-    g.strokeStyle = ink;
-    g.lineWidth = 3 / zz;
-    g.stroke();
-    g.lineWidth = 2.5 / zz;
-    g.lineCap = 'round';
-    g.beginPath();
-    g.moveTo(bx - br * 0.46, by + br * 0.04);
-    g.lineTo(bx - br * 0.1, by + br * 0.4);
-    g.lineTo(bx + br * 0.5, by - br * 0.36);
-    g.stroke();
-  }
-
-  g.globalAlpha = 1;
-  g.setLineDash([]);
-  g.lineDashOffset = 0;
-  g.restore();
-}
-
-const ASSIST_DASH = Object.freeze([5, 4]);
-
-// Thin keyed ring around a partner-assisted projectile; static under reduced motion.
-function drawAssistMark(g, b, now, z, motion) {
-  if (!g || !b || !Number.isFinite(b.x) || !Number.isFinite(b.y)) return;
-  const zz = Number.isFinite(z) && z > 0 ? z : 1;
-  const r = Number.isFinite(b.r) && b.r > 0 ? b.r : 8;
-  const t = Number.isFinite(now) ? now : 0;
-  const id = Number.isFinite(b.id) ? b.id : 0;
-  const wave = motion ? 0 : Math.sin(t * 6 + id);
-  g.save();
-  g.beginPath();
-  g.arc(b.x, b.y, r * 1.95 + wave * 1.5, 0, TWO_PI);
-  g.setLineDash(ASSIST_DASH);
-  g.lineDashOffset = motion ? 0 : -t * 18;
-  g.lineCap = 'round';
-  g.strokeStyle = FX_TOKENS.ink;
-  g.lineWidth = 4.5 / zz;
-  g.stroke();
-  g.strokeStyle = FX_TOKENS.level;
-  g.lineWidth = 2 / zz;
-  g.stroke();
-  g.restore();
-}
-
-function emitSparks(renderer, b) {
-  renderer.emit(b.x, b.y, 1, [FX_TOKENS.super, FX_TOKENS.ballRed], { spd: 30, up: 40, life: 0.3, size: 3 });
-}
-
-// BR-ACTIVITIES: Town Circuit gate ring under the runner (active gate pulses slightly, passed gates dim).
-// BR-ACTIVITIES-S2: Grand Circuit gates add a wider concentric ring so multi-town checkpoints read differently.
-function drawRaceGate(g, x, y, active, done, now, z = 1, circuit = false) {
-  if (!g || !Number.isFinite(x) || !Number.isFinite(y)) return;
-  const s = z || 1;
-  g.save();
-  g.translate(x, y);
-  const rad = (active ? 26 + Math.sin(now * 0.006) * 3 : 18) / s;
-  g.lineWidth = (active ? 4 : 3) / s;
-  g.strokeStyle = done ? FX_TOKENS.ink : active ? FX_TOKENS.level : FX_TOKENS.paper;
-  g.globalAlpha = done ? 0.35 : 0.9;
-  g.beginPath();
-  g.ellipse(0, 0, rad, rad * 0.55, 0, 0, Math.PI * 2);
-  g.stroke();
-  if (circuit) {
-    g.globalAlpha = done ? 0.25 : 0.55;
-    g.strokeStyle = active ? FX_TOKENS.magic : FX_TOKENS.ink;
-    g.lineWidth = 2 / s;
-    g.beginPath();
-    g.ellipse(0, 0, rad * 1.7, rad * 0.95, 0, 0, Math.PI * 2);
-    g.stroke();
-    g.globalAlpha = done ? 0.35 : 0.9;
-  }
-  if (active) {
-    g.strokeStyle = FX_TOKENS.paper;
-    g.lineWidth = 2 / s;
-    g.beginPath();
-    g.ellipse(0, 0, rad * 0.55, rad * 0.3, 0, 0, Math.PI * 2);
-    g.stroke();
-  }
-  g.restore();
-}
-
-// BR-ACTIVITIES-S2: fishing bobber ring at the water tile beside the angler (pulses brighter while a bite is open).
-function drawFishBobber(g, x, y, bite, now, z = 1) {
-  if (!g || !Number.isFinite(x) || !Number.isFinite(y)) return;
-  const s = z || 1;
-  g.save();
-  g.translate(x, y);
-  const rad = (bite ? 16 + Math.sin(now * 0.01) * 3 : 10) / s;
-  g.lineWidth = (bite ? 3.5 : 2) / s;
-  g.strokeStyle = bite ? FX_TOKENS.level : FX_TOKENS.paper;
-  g.globalAlpha = bite ? 0.95 : 0.6;
-  g.beginPath();
-  g.ellipse(0, 0, rad, rad * 0.55, 0, 0, Math.PI * 2);
-  g.stroke();
-  g.fillStyle = FX_TOKENS.paper;
-  g.beginPath();
-  g.arc(0, 0, 3.5 / s, 0, Math.PI * 2);
-  g.fill();
-  g.restore();
-}
-
-// BR-BASES-S2: one small glyph per placed decoration or crafted art piece; colours come only from FX_TOKENS.
-function drawBaseGlyph(g, id, x, y, s) {
-  if (typeof id !== 'string' || !id) return;
-  g.save();
-  g.translate(x, y);
-  g.lineWidth = 2 / s;
-  g.strokeStyle = FX_TOKENS.ink;
-  if (id === 'lantern') {
-    g.fillStyle = FX_TOKENS.level;
-    g.beginPath();
-    g.arc(0, 0, 5 / s, 0, Math.PI * 2);
-    g.fill();
-    g.stroke();
-    g.beginPath();
-    g.moveTo(0, -8 / s);
-    g.lineTo(0, -5 / s);
-    g.stroke();
-  } else if (id === 'cot') {
-    g.fillStyle = FX_TOKENS.paper;
-    g.fillRect(-7 / s, -2 / s, 14 / s, 5 / s);
-    g.strokeRect(-7 / s, -2 / s, 14 / s, 5 / s);
-  } else if (id === 'berry-pot') {
-    g.fillStyle = FX_TOKENS.ballRed;
-    g.beginPath();
-    g.arc(0, 1 / s, 5 / s, 0, Math.PI);
-    g.closePath();
-    g.fill();
-    g.stroke();
-    g.fillStyle = FX_TOKENS.heal;
-    g.beginPath();
-    g.arc(0, -3 / s, 2.4 / s, 0, Math.PI * 2);
-    g.fill();
-  } else if (id === 'banner') {
-    g.fillStyle = FX_TOKENS.captureRed;
-    g.beginPath();
-    g.moveTo(-4 / s, -7 / s);
-    g.lineTo(7 / s, -4 / s);
-    g.lineTo(-4 / s, 0);
-    g.closePath();
-    g.fill();
-    g.stroke();
-    g.beginPath();
-    g.moveTo(-4 / s, -7 / s);
-    g.lineTo(-4 / s, 8 / s);
-    g.stroke();
-  } else if (id === 'signpost') {
-    g.fillStyle = FX_TOKENS.paper;
-    g.fillRect(-6 / s, -6 / s, 12 / s, 6 / s);
-    g.strokeRect(-6 / s, -6 / s, 12 / s, 6 / s);
-    g.beginPath();
-    g.moveTo(0, 0);
-    g.lineTo(0, 8 / s);
-    g.stroke();
-  } else if (id === 'windchime') {
-    g.strokeStyle = FX_TOKENS.paper;
-    g.beginPath();
-    g.moveTo(-3 / s, -3 / s);
-    g.lineTo(-3 / s, 6 / s);
-    g.moveTo(2 / s, -5 / s);
-    g.lineTo(2 / s, 4 / s);
-    g.stroke();
-    g.fillStyle = FX_TOKENS.shield;
-    g.beginPath();
-    g.arc(-3 / s, 6 / s, 1.8 / s, 0, Math.PI * 2);
-    g.arc(2 / s, 4 / s, 1.8 / s, 0, Math.PI * 2);
-    g.fill();
-  } else if (id === 'herb-garden') {
-    g.fillStyle = FX_TOKENS.heal;
-    g.beginPath();
-    g.ellipse(-4 / s, 0, 4 / s, 2.4 / s, -0.6, 0, Math.PI * 2);
-    g.fill();
-    g.stroke();
-    g.beginPath();
-    g.ellipse(4 / s, 0, 4 / s, 2.4 / s, 0.6, 0, Math.PI * 2);
-    g.fill();
-    g.stroke();
-    g.beginPath();
-    g.moveTo(0, -1 / s);
-    g.lineTo(0, 7 / s);
-    g.stroke();
-  } else if (id === 'training-post') {
-    g.fillStyle = FX_TOKENS.buff;
-    g.beginPath();
-    g.moveTo(0, -7 / s);
-    g.lineTo(6 / s, 0);
-    g.lineTo(0, 7 / s);
-    g.lineTo(-6 / s, 0);
-    g.closePath();
-    g.fill();
-    g.stroke();
-  } else if (id === 'hearth-stone') {
-    g.fillStyle = FX_TOKENS.super;
-    g.beginPath();
-    g.arc(0, 2 / s, 5 / s, 0, Math.PI * 2);
-    g.fill();
-    g.stroke();
-    g.fillStyle = FX_TOKENS.level;
-    g.beginPath();
-    g.moveTo(0, -7 / s);
-    g.lineTo(3 / s, -1 / s);
-    g.lineTo(-3 / s, -1 / s);
-    g.closePath();
-    g.fill();
-  } else if (id === 'watch-bell') {
-    g.fillStyle = FX_TOKENS.level;
-    g.beginPath();
-    g.arc(0, 0, 5 / s, Math.PI, 0);
-    g.lineTo(6 / s, 5 / s);
-    g.lineTo(-6 / s, 5 / s);
-    g.closePath();
-    g.fill();
-    g.stroke();
-    g.fillStyle = FX_TOKENS.ink;
-    g.beginPath();
-    g.arc(0, 6 / s, 1.6 / s, 0, Math.PI * 2);
-    g.fill();
-  } else {
-    g.fillStyle = FX_TOKENS.buff;
-    g.beginPath();
-    g.arc(0, 0, 4 / s, 0, Math.PI * 2);
-    g.fill();
-  }
-  g.restore();
-}
-
-// BR-BASES: camp marker under entities; dashed radius ring, tent glyph, base decoration glyphs (up to four)
-// and crafted art glyphs from the row's campC list (up to four).
-function drawBaseMarker(g, b, now, z = 1, crafts = null) {
-  if (!g || !Number.isFinite(b.x) || !Number.isFinite(b.y)) return;
-  const s = z || 1,
-    r = Number.isFinite(b.r) && b.r > 0 ? b.r : 150;
-  g.save();
-  g.translate(b.x, b.y);
-  g.globalAlpha = 0.35;
-  g.strokeStyle = FX_TOKENS.paper;
-  g.lineWidth = 2 / s;
-  if (typeof g.setLineDash === 'function') g.setLineDash([10 / s, 8 / s]);
-  g.beginPath();
-  g.ellipse(0, 0, r, r * 0.55, 0, 0, Math.PI * 2);
-  g.stroke();
-  if (typeof g.setLineDash === 'function') g.setLineDash([]);
-  g.globalAlpha = 0.9;
-  g.fillStyle = FX_TOKENS.level;
-  g.strokeStyle = FX_TOKENS.ink;
-  g.lineWidth = 2 / s;
-  g.beginPath();
-  g.moveTo(0, -24 / s);
-  g.lineTo(22 / s, 8 / s);
-  g.lineTo(-22 / s, 8 / s);
-  g.closePath();
-  g.fill();
-  g.stroke();
-  const baseList = Array.isArray(b.d) ? b.d : [];
-  for (let i = 0; i < 4; i++) {
-    const a = (Math.PI * 2 * i) / 4 + Math.PI / 4;
-    const gx = (Math.cos(a) * 34) / s,
-      gy = (Math.sin(a) * 20) / s;
-    if (i < baseList.length) drawBaseGlyph(g, baseList[i], gx, gy, s);
-    else if (i < 4 && baseList.length === 0) {
-      // No decorations placed yet: keep the four empty dot sockets so an undecorated camp still reads as a camp.
-      g.fillStyle = FX_TOKENS.buff;
-      g.beginPath();
-      g.arc(gx, gy, 2.5 / s, 0, Math.PI * 2);
-      g.fill();
-    }
-  }
-  const craftList = Array.isArray(crafts) ? crafts : [];
-  for (let i = 0; i < 4 && i < craftList.length; i++) {
-    const a = (Math.PI * 2 * i) / 4;
-    drawBaseGlyph(g, craftList[i], (Math.cos(a) * 54) / s, (Math.sin(a) * 32) / s, s);
-  }
-  g.restore();
-}
-
-// BR-BASES-S2: active camp defense marker; dashed danger ring and one pip per wave (cleared waves filled).
-function drawDefenseMarker(g, def, now, z = 1) {
-  if (!g || !def || !Number.isFinite(def.x) || !Number.isFinite(def.y)) return;
-  const s = z || 1,
-    r = Number.isFinite(def.r) && def.r > 0 ? def.r : 190;
-  g.save();
-  g.translate(def.x, def.y);
-  g.globalAlpha = 0.4;
-  g.strokeStyle = FX_TOKENS.danger;
-  g.lineWidth = 3 / s;
-  if (typeof g.setLineDash === 'function') g.setLineDash([12 / s, 8 / s]);
-  g.beginPath();
-  g.ellipse(0, 0, r, r * 0.55, 0, 0, Math.PI * 2);
-  g.stroke();
-  if (typeof g.setLineDash === 'function') g.setLineDash([]);
-  g.globalAlpha = 0.9;
-  const waves = Math.max(1, Math.min(6, Number.isFinite(def.waves) ? def.waves : 3));
-  const cur = Number.isFinite(def.wave) ? def.wave : 0;
-  for (let i = 0; i < waves; i++) {
-    const px = (-(waves - 1) * 12 + i * 24) / s;
-    g.fillStyle = i < cur ? FX_TOKENS.dangerHot : FX_TOKENS.paper;
-    g.strokeStyle = FX_TOKENS.ink;
-    g.lineWidth = 2 / s;
-    g.beginPath();
-    g.arc(px, -34 / s, 6 / s, 0, Math.PI * 2);
-    g.fill();
-    g.stroke();
-  }
-  g.restore();
-}
-
-// BR-COOP / BR-COOP-S2: expedition ground ring with one pip per room (cleared rooms filled), the current room
-// center ring (site for room 1, drifted for later rooms), a raid-gold ring for charters and a boss diamond while
-// the boss leader is alive. Colours come only from FX_TOKENS.
-function drawExpeditionMarker(g, ex, now, z = 1) {
-  if (!g || !ex || !Number.isFinite(ex.x) || !Number.isFinite(ex.y)) return;
-  const s = z || 1,
-    r = Number.isFinite(ex.r) && ex.r > 0 ? ex.r : 300;
-  const raid = ex.raid === 1;
-  g.save();
-  g.translate(ex.x, ex.y);
-  g.globalAlpha = raid ? 0.42 : 0.32;
-  g.strokeStyle = raid ? FX_TOKENS.buff : FX_TOKENS.magic;
-  g.lineWidth = (raid ? 4 : 3) / s;
-  if (typeof g.setLineDash === 'function') g.setLineDash([14 / s, 10 / s]);
-  g.beginPath();
-  g.ellipse(0, 0, r, r * 0.55, 0, 0, Math.PI * 2);
-  g.stroke();
-  if (typeof g.setLineDash === 'function') g.setLineDash([]);
-  g.globalAlpha = 0.9;
-  const rooms = Math.max(1, Math.min(6, Number.isFinite(ex.rooms) ? ex.rooms : Number.isFinite(ex.waves) ? ex.waves : 3));
-  const cur = Number.isFinite(ex.room) ? ex.room : Number.isFinite(ex.wave) ? ex.wave : 0;
-  for (let i = 0; i < rooms; i++) {
-    const px = (-(rooms - 1) * 12 + i * 24) / s;
-    g.fillStyle = i < cur ? (raid ? FX_TOKENS.buff : FX_TOKENS.level) : FX_TOKENS.paper;
-    g.strokeStyle = FX_TOKENS.ink;
-    g.lineWidth = 2 / s;
-    g.beginPath();
-    g.arc(px, 0, 7 / s, 0, Math.PI * 2);
-    g.fill();
-    g.stroke();
-  }
-  const ox = (Number.isFinite(ex.rx) ? ex.rx : ex.x) - ex.x,
-    oy = (Number.isFinite(ex.ry) ? ex.ry : ex.y) - ex.y;
-  if (ox || oy) {
-    g.globalAlpha = 0.5;
-    g.strokeStyle = FX_TOKENS.level;
-    g.lineWidth = 2 / s;
-    g.beginPath();
-    g.ellipse(ox, oy, 96, 56, 0, 0, Math.PI * 2);
-    g.stroke();
-    g.globalAlpha = 0.9;
-  }
-  if (ex.boss) {
-    const k = 10 / s;
-    g.fillStyle = FX_TOKENS.danger;
-    g.strokeStyle = FX_TOKENS.ink;
-    g.lineWidth = 2 / s;
-    g.beginPath();
-    g.moveTo(ox, oy - k);
-    g.lineTo(ox + k, oy);
-    g.lineTo(ox, oy + k);
-    g.lineTo(ox - k, oy);
-    g.closePath();
-    g.fill();
-    g.stroke();
-  }
-  g.restore();
-}
+export class Renderer extends RendererTerrain(RendererBase) {}
