@@ -844,6 +844,14 @@ Source list: `docs/reference-repos/CONSOLIDATED.md` (63 numbered rows; row #39 i
 63a-g). Per-repo notes: `docs/reference-repos/<repo>.md`. Eight independent reviews and their dispositions are
 in `docs/reference-repos/plan-review/` (`CONSOLIDATED.md` summarises every fix applied here).
 
+### Status (final gate, 2026-12-20)
+
+Delivered: #1-#62 actionable items (with #39 folded into #10/#31 and all 55a/b, 57a-c, 58a-f, 59a-d, 60a-c,
+61a-d, 62a-d subitems), merged to `master` with card tests under `test/` and verified-here evidence in
+`docs/reference-repos/CONSOLIDATED.md`; synthesis in `docs/REPO_SYNTHESIS.md`; final gate counts and
+baseline delta table in `.loop/notes/final-gate.md`. Deferred: #63a-g backlog (P3-D) and optional
+`rewind-duel` slice of #60c per its card. Clean-room boundary respected (no reference source/data/assets).
+
 ### Clean-room boundary (RULES section 12 + per-repo licence notes)
 
 | Repo | Licence | Allowed | Forbidden |

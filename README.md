@@ -203,6 +203,10 @@ On phones, drag anywhere to move and tap the move buttons. Aiming is automatic.
 - **Pause and options:** `Esc` pauses offline play. You can set music and SFX volume, particle quality, screen shake and name tags.
 - **Death screen:** a summary of the run.
 
+## Reference-repo adoption
+
+Behaviour ideas from seven open reference projects (Arena-2D, Tuxemon, pokerogue, pokemon-showdown, pkmn-engine, PokemonGameEngine, pokemon-emerald-arena) were rewritten as original pokeio code with no copied source, data rows, strings or assets. Delivered systems include the priority event bus and ability/item/condition hooks behind combat, forked RNG streams with a named roll ledger and seeded scenario corpus, rulesets and data overlays/schema/contract diagnostics, input epochs with a legal action oracle, move traits/profiles/tempo/recast/delayed attacks, arena props and elemental ground surfaces, objective/terrain feature modules, trainer and boss AI profiles, arena vows, reward draft, coin purse, eggs gacha and daily contracts, odds card and damage trace, combat tape, world checkpoints, ascension and tower boons, plus client overlays/panels for them. The full item map, clean-room boundary and verification evidence are in plan.md and docs/reference-repos/CONSOLIDATED.md.
+
 ## Tests
 
 ```

@@ -8,6 +8,17 @@ data manifest.
 
 ## Unreleased
 
+### Added
+
+- Reference-repo adoption program (2026-12-20): all 62 actionable ideas (#1-#62, including 55a/b, 57a-c, 58a-f, 59a-d, 60a-c, 61a-d, 62a-d) delivered as original code plus client panels/overlays. Systems include the priority event bus and ability/item/condition hooks, forked RNG streams with named roll ledger and seeded scenario corpus, rulesets/data overlays/schema/data contract diagnostics, input epochs and legal action oracle, move traits/profiles/tempo/recast/delayed attacks/comeback, arena props/ground surfaces/zone widgets/stride ailments/field permits/status clock, trainer and boss AI profiles/ace tier/aim model/foe doctrine/trainer stables/counter-swap/sight cones, arena vows/reward draft/coin purse/egg gacha/daily contract/evolution rites/ranch hand-off/partner passport, odds card/hit-explain trace/kill-share/item snatch, combat tape/world checkpoint/ascension/tower boons, matchup sheet/bout summary/boss momentum/contract DAG/trainer rapport/respawn card/coat markings, and release drift gate/player-report ledger tooling. Feature modules grew from 84 shared / 102 client to 150 shared / 161 client; smoke 150/161 clean; full local suite 2508 pass / 0 fail.
+- See `docs/REPO_SYNTHESIS.md` and the verified-here table in `docs/reference-repos/CONSOLIDATED.md`; clean-room boundary documented in `plan.md` and `.loop/RULES.md`.
+
+### Changed
+
+- World, feature and client megafiles split into composeable chunks and parts: `shared/sim.js` composes 33 world mixins, feature parts live under `shared/features/parts/` and `public/js/features/parts/`, new Z3 client seams expose event, under-world draw, entity tint, presentation queue and state fields, and feature panels use the dock/overlay contract.
+- Tooling: registry-filtered shared/client feature smoke checks, parallel check, feature index generation, API map, baseline compare, loc-rate, check-release allowlist; deterministic RNG streams and roll-corpus fixtures (declared digest deltas #23/#26 plus new per-feature `snap.f` keys).
+- #63 runner-up ideas and the optional rewind-duel slice of #60c remain deferred backlog.
+
 ### Fixed
 
 - Feature panels now mount in live play (registry readiness fix) and default hidden behind a docked Panels drawer (zz-panel-dock client feature), clearing the 85-panel HUD overlap. Merged live check zero HUD overlaps; npm test 859/859.
