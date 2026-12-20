@@ -1,6 +1,7 @@
 // WorldCombatReward: raid rewards, exp drops and knockout bookkeeping.
 import { HELD_NAMES, STREAK_TITLES, clamp } from './util.js';
 import { BOND } from '../friendship.js';
+import { busEmit } from '../event-bus.js';
 
 /** @param {new (...args: any[]) => any} Base */
 export function WorldCombatReward(Base) {
@@ -29,6 +30,8 @@ export function WorldCombatReward(Base) {
       }
     }
     ko(p, k) {
+      const res = busEmit(this, 'ko', { id: p.id, by: k && k !== p ? k.id : 0, wild: !!p.wild, boss: !!p.boss, sp: p.sp });
+      if (res.vetoed) return;
       // BR-FUN-FS: any trainer knockout restarts the stalemate clock.
       if (!p.wild && !p.npc) {
         this.staleT = 0;
@@ -40,7 +43,13 @@ export function WorldCombatReward(Base) {
       if (killer) {
         killer.kills++;
         // BR-FRIENDSHIP: a non-wild killer builds bond on a KO of someone else; deterministic, includes bots, no RNG or fx.
-        if (!killer.wild && p !== killer && typeof this.gainBond === 'function') this.gainBond(killer, BOND.koGain);
+        if (!killer.wild && p !== killer && typeof this.gainBond === 'function') {
+          const bres = busEmit(this, 'bondGain', { id: killer.id, v: BOND.koGain, by: killer.id, reason: 'ko' });
+          if (!bres.vetoed) {
+            const v = bres.payload?.v;
+            this.gainBond(killer, typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : BOND.koGain);
+          }
+        }
         if (!killer.wild) {
           killer.streak++;
           if (STREAK_TITLES[killer.streak]) this.fx.push({ k: 'feed', s: `${killer.name} is ${STREAK_TITLES[killer.streak]}! (${killer.streak} KOs)`, streak: killer.streak });

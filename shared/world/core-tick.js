@@ -1,6 +1,7 @@
 // WorldCoreTick: world tick and recycle loop, mixed into World by sim.js.
 import { FAR, ORBS } from './util.js';
 import { featureInit, featureTick, featurePlayerTick, featureOnEvent } from '../features/registry.js';
+import { busEmitFx } from '../event-bus.js';
 
 /** @param {new (...args: any[]) => any} Base */
 export function WorldCoreTick(Base) {
@@ -38,7 +39,10 @@ export function WorldCoreTick(Base) {
       for (let i = 0; i < 40 && this.ambient < want; i++) this.spawnOrb();
       this.recycle();
       this.upkeepWild(dt);
-      for (let i = fx0; i < this.fx.length; i++) featureOnEvent(this, this.fx[i]);
+      for (let i = fx0; i < this.fx.length; i++) {
+        featureOnEvent(this, this.fx[i]);
+        busEmitFx(this, this.fx[i]);
+      }
     }
     // A few far-away ambient orbs and idle wilds are recycled each tick so population follows the players.
     recycle() {
