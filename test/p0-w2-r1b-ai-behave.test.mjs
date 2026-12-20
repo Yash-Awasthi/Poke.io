@@ -65,7 +65,7 @@ test('WorldAiBehave prototype method set equals the owned methods in original or
 test('ai-behave imports resolve only to ai-util and existing modules', () => {
   const src = readFileSync(BEHAVE, 'utf8');
   const specs = [...src.matchAll(/from\s+['"]([^'"]+)['"]/g)].map(match => match[1]);
-  assert.deepEqual([...specs].sort(), ['../herds.js', '../rules.js', './ai-util.js', './util.js']);
+  assert.deepEqual([...specs].sort(), ['../aiProfiles.js', '../herds.js', '../rules.js', './ai-util.js', './util.js']);
   for (const spec of specs) {
     assert.ok(existsSync(fileURLToPath(new URL(spec, BEHAVE))), `missing module ${spec}`);
     assert.ok(!/ai\.js$|ai-(?:spawn|boss|herd|leader)\.js$/.test(spec), `forbidden module ${spec}`);

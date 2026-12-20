@@ -94,7 +94,16 @@ test('outer mixins omit constructors and preserve the Base chain', () => {
 });
 
 test('moved tick/recycle methods are source-identical and setInput covers the legacy contract', () => {
-  assert.equal(tickProto.tick.toString(), LegacyWorldCore.prototype.tick.toString());
+  // F1 round 2 adds busEmitFx inside the event range loop; normalize the declared seam for parity.
+  const normTick = src =>
+    src.replace(
+      `      for (let i = fx0; i < this.fx.length; i++) {
+        featureOnEvent(this, this.fx[i]);
+        busEmitFx(this, this.fx[i]);
+      }`,
+      '      for (let i = fx0; i < this.fx.length; i++) featureOnEvent(this, this.fx[i]);'
+    );
+  assert.equal(normTick(tickProto.tick.toString()), normTick(LegacyWorldCore.prototype.tick.toString()));
   assert.equal(tickProto.recycle.toString(), LegacyWorldCore.prototype.recycle.toString());
   // F5 adds epoch/sequence guards to setInput; legacy-shaped inputs still stay byte-compatible on the entity.
   assert.match(inputProto.setInput.toString(), /acceptInput\(p, i\)/);
@@ -172,7 +181,7 @@ const TICK_ORDER = [
   ['ambient spawn cap', /for \(let i = 0; i < 40 && this\.ambient < want; i\+\+\) this\.spawnOrb\(\);/],
   ['recycle', /this\.recycle\(\);/],
   ['upkeepWild', /this\.upkeepWild\(dt\);/],
-  ['featureOnEvent range', /for \(let i = fx0; i < this\.fx\.length; i\+\+\) featureOnEvent\(this, this\.fx\[i\]\);/],
+  ['featureOnEvent range + busEmitFx', /for \(let i = fx0; i < this\.fx\.length; i\+\+\) \{\s*featureOnEvent\(this, this\.fx\[i\]\);\s*busEmitFx\(this, this\.fx\[i\]\);\s*\}/],
 ];
 
 test('tick keeps fx0/featureInit/stepHosted/recycle/upkeepWild/featureOnEvent ordering', () => {
