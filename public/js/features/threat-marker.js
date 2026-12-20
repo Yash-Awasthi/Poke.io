@@ -39,6 +39,11 @@ function isNum(v) {
   return typeof v === 'number' && Number.isFinite(v);
 }
 
+function extraTenths(v) {
+  if (!isNum(v)) return 0;
+  return Math.max(0, Math.min(99, Math.round(v)));
+}
+
 function validRow(r) {
   if (!Array.isArray(r) || r.length < 10) return null;
   const pid = r[0];
@@ -57,6 +62,8 @@ function validRow(r) {
   if (boss !== 0 && boss !== 1) return null;
   if (!isNum(eff)) return null;
   if (typeof type !== 'string') return null;
+  const lock10 = extraTenths(r[10]);
+  const wind10 = extraTenths(r[11]);
   return {
     pid,
     row: {
@@ -69,6 +76,10 @@ function validRow(r) {
       boss: !!boss,
       eff,
       type: type.slice(0, TYPE_MAX),
+      lock10,
+      wind10,
+      lock: lock10 / 10,
+      wind: wind10 / 10,
     },
   };
 }
@@ -93,7 +104,7 @@ export function nameOf(state, tid) {
   if (Array.isArray(rows)) {
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i];
-      if (row && row.id === tid) return row.n || ('Target ' + tid);
+      if (row && row.id === tid) return row.n || 'Target ' + tid;
     }
   }
   return 'Target ' + tid;
@@ -138,6 +149,25 @@ export function drawWorld(ctx, cam, state) {
       ctx.strokeStyle = row.boss ? COLORS.gold : COLORS.info;
       ctx.lineWidth = 2 / z;
       ctx.stroke();
+
+      if (row.lock > 0) {
+        const span = Math.max(0, Math.min(1, row.lock / 2));
+        const arcR = radius + 6 / z;
+        ctx.beginPath();
+        ctx.arc(row.x, row.y, arcR, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * span);
+        ctx.globalAlpha = 0.9;
+        ctx.strokeStyle = COLORS.amber;
+        ctx.lineWidth = 3 / z;
+        ctx.stroke();
+        if (row.wind > 0) {
+          ctx.beginPath();
+          ctx.arc(row.x, row.y, radius + 10 / z, 0, Math.PI * 2);
+          ctx.globalAlpha = 0.55;
+          ctx.strokeStyle = COLORS.amber;
+          ctx.lineWidth = 1.5 / z;
+          ctx.stroke();
+        }
+      }
 
       const d = 5 / z;
       ctx.beginPath();
@@ -282,11 +312,7 @@ function panelLines(state) {
   if (!state.me) return ['Threat Marker: spectating'];
   const row = UI.rows.get(state.id);
   if (!row) return [EMPTY];
-  return [
-    `Target: ${nameOf(state, row.tid)} Lv${row.lvl}${row.boss ? ' (boss)' : ''}`,
-    `Type: ${row.type} — best x${row.eff}`,
-    `HP: ${row.hp}/${row.mh}`,
-  ];
+  return [`Target: ${nameOf(state, row.tid)} Lv${row.lvl}${row.boss ? ' (boss)' : ''}`, `Type: ${row.type} — best x${row.eff}`, `HP: ${row.hp}/${row.mh}`];
 }
 
 export function panel(state) {

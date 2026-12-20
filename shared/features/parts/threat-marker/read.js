@@ -6,6 +6,13 @@ export const SCAN_CD = 1;
 export const MAX_ROWS = 8;
 export const DEFAULT_TYPE = 'normal';
 export const TYPE_MAX = 10;
+export const LOCK_MAX = 99;
+export const ROW_EXTRA = 2;
+
+export function extraTenths(v) {
+  const n = typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : 0;
+  return Math.max(0, Math.min(LOCK_MAX, n));
+}
 
 function fmtEff(v) {
   const n = typeof v === 'number' && Number.isFinite(v) ? v : 1;
@@ -22,8 +29,7 @@ export function fmtSec(v) {
 export const MSG = Object.freeze({
   none: () => `No hostile target within ${RANGE} px.`,
   cool: sec => `Threat scan recharging (${sec}s).`,
-  scan: (name, lvl, type, eff) =>
-    `Threat: ${name} Lv${lvl} ${type} — best multiplier x${fmtEff(eff)}.`,
+  scan: (name, lvl, type, eff) => `Threat: ${name} Lv${lvl} ${type} — best multiplier x${fmtEff(eff)}.`,
   busy: () => 'Threat scan is unavailable while busy.',
 });
 
@@ -200,6 +206,5 @@ export function targetName(q) {
 }
 
 export function targetLevel(q) {
-  return (q?.lvl) | 0;
+  return q?.lvl | 0;
 }
-
