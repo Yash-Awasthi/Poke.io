@@ -9,6 +9,7 @@ import { snapshot } from './parts/auto-swap/snapshot.js';
 
 export { SWAP, MSG, init } from './parts/auto-swap/shared.js';
 export { playerTick } from './parts/auto-swap/pick.js';
+export { bestCounter } from './parts/auto-swap/pick.js';
 export { input } from './parts/auto-swap/panel.js';
 export { snapshot } from './parts/auto-swap/snapshot.js';
 

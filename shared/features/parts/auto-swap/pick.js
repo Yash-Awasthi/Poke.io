@@ -1,15 +1,6 @@
 // 28-2a Auto-swap: low-HP pick logic and per-player tick.
-import {
-  SWAP,
-  MSG,
-  EPS,
-  PARTNER_FALLBACK,
-  isHuman,
-  canAct,
-  stateOf,
-  rowOf,
-  pushTxt,
-} from './shared.js';
+import { SWAP, MSG, EPS, PARTNER_FALLBACK, isHuman, canAct, stateOf, rowOf, pushTxt } from './shared.js';
+import { typeMul } from '../../../rules-core.js';
 
 // Strictly below the configured threshold (35% max HP).
 function low(p) {
@@ -50,6 +41,40 @@ function bestBench(p) {
     }
   }
   return best;
+}
+
+function monTypes(world, m) {
+  const species = world && world.d && world.d.species;
+  const entry = species && m ? species[m.sp] : null;
+  if (entry && Array.isArray(entry.types)) return entry.types;
+  if (m && Array.isArray(m.types)) return m.types;
+  return [];
+}
+
+// Pick the best usable bench type-counter for a foe's types, or -1 with eff 0.
+export function bestCounter(world, p, foeTypes) {
+  const party = p && p.party;
+  if (!Array.isArray(party) || party.length < 2) return { idx: -1, eff: 0 };
+  const foe = Array.isArray(foeTypes) ? foeTypes : [];
+  const chart = world && world.d && world.d.types && typeof world.d.types === 'object' ? world.d.types : {};
+  let best = -1;
+  let bestScore = -Infinity;
+  let bestEff = 0;
+  for (let i = 1; i < party.length; i++) {
+    const m = party[i];
+    if (!benchUsable(m)) continue;
+    const types = monTypes(world, m);
+    let eff = 1;
+    for (let k = 0; k < types.length; k++) eff *= typeMul(chart, types[k], foe);
+    if (!(eff >= 1)) continue;
+    const score = m.hp / m.mh + 0.15 * (eff - 1);
+    if (score > bestScore) {
+      bestScore = score;
+      bestEff = eff;
+      best = i;
+    }
+  }
+  return best < 0 ? { idx: -1, eff: 0 } : { idx: best, eff: bestEff };
 }
 
 // After swapTo the incoming partner is the active mon at p.sp.
