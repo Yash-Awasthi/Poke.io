@@ -10,6 +10,7 @@ import { World, starterList } from './shared/sim.js';
 import { dailySeed, dailyStarters, dayKey, parseContract, contractFor } from './shared/daily.js';
 import { makeStaticHandler } from './server/static.mjs';
 import { createRoom } from './server/room.mjs';
+import { createHealth, formatHealthLog } from './server/health.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 // The floor is declared in package.json engines; say it plainly instead of failing with a cryptic error.
@@ -22,7 +23,10 @@ const MODE = process.env.MODE === 'br' ? 'br' : 'ffa',
   PORT = process.env.PORT === undefined ? 3000 : +process.env.PORT,
   MAX = 30,
   BOTS = +(process.env.BOTS ?? 20),
-  TICK = 50;
+  TICK = 50,
+  // N1: how long a disconnected player keeps its seat and progress for a reconnect (0 removes immediately).
+  RESUME_MS = process.env.RESUME_MS === undefined ? 30000 : Math.max(0, +process.env.RESUME_MS || 0),
+  HEALTH_LOG_MS = process.env.HEALTH_LOG === '0' ? 0 : Math.max(10, +(process.env.HEALTH_LOG_MS ?? 60000) || 60000);
 // DATA lets tests boot against a fixture instead of the fetched data set. PORT=0 asks the OS for a free port.
 const DATA = process.env.DATA ? path.resolve(process.env.DATA) : path.join(ROOT, 'data/game.json');
 // SPRITES lets a test point the completeness check at a temporary directory.
@@ -61,7 +65,20 @@ const TEAMS = process.env.TEAMS === '1';
 // A daily server runs the same seed and starter set for everyone who connects today (UTC).
 const DAILY = process.env.DAILY === '1';
 const world = new World(data, { mode: MODE, quiet: QUIET, teams: TEAMS, seed: DAILY ? dailySeed() : undefined, trainers: process.env.TRAINERS !== '0' });
-const room = createRoom({ world, mode: MODE, max: MAX, bots: BOTS, daily: DAILY });
+const room = createRoom({ world, mode: MODE, max: MAX, bots: BOTS, daily: DAILY, resumeMs: RESUME_MS });
+const health = createHealth();
+const healthExtra = () => {
+  let bots = 0;
+  for (const p of world.players.values()) if (p.bot && !p.wild && !p.npc) bots++;
+  return {
+    mode: MODE,
+    players: room.clients.size,
+    viewers: room.viewers.size,
+    bots,
+    orbs: world.orbs.size,
+    stats: { ...room.stats },
+  };
+};
 if (DAILY)
   console.log(
     `Daily challenge ${dayKey()} · starters ${dailyStarters(starterList(data))
@@ -78,6 +95,10 @@ const lanUrls = port =>
     .map(n => `http://${n.address}:${port}`);
 const serveStatic = makeStaticHandler({ root: ROOT });
 const server = http.createServer((req, res) => {
+  if (req.url.split('?')[0] === '/health') {
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    return res.end(JSON.stringify(health.snapshot(healthExtra())));
+  }
   if (req.url.split('?')[0] === '/join') {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     return res.end(JSON.stringify({ urls: lanUrls(server.address().port) }));
@@ -118,7 +139,18 @@ const wss = new WebSocketServer({
 });
 wss.on('connection', ws => room.attach(ws));
 
-const loop = setInterval(() => room.tick(TICK / 1000), TICK);
+const loop = setInterval(() => {
+  const t0 = performance.now();
+  try {
+    room.tick(TICK / 1000);
+  } catch (e) {
+    health.error();
+    throw e;
+  }
+  health.record(performance.now() - t0);
+}, TICK);
+const logTimer = HEALTH_LOG_MS ? setInterval(() => console.log(formatHealthLog(health.snapshot(healthExtra()))), HEALTH_LOG_MS) : null;
+if (logTimer && typeof logTimer.unref === 'function') logTimer.unref();
 
 server.listen(PORT, () => {
   const port = server.address().port;
@@ -135,6 +167,7 @@ function shutdown(how) {
   if (stopping) return;
   stopping = true;
   clearInterval(loop);
+  if (logTimer) clearInterval(logTimer);
   for (const ws of wss.clients) ws.close(1001, 'Server shutting down');
   console.log(`PokeIO stopping (${how}).`);
   const done = () => {

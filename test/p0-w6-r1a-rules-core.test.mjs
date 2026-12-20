@@ -4,19 +4,38 @@ import * as core from '../shared/rules-core.js';
 import * as old from '../shared/rules.js';
 
 const EXPECTED_EXPORTS = [
-  'TYPE_TUTOR', 'TYPE_COLORS', 'calcStat', 'NATURES', 'natureMul',
-  'UPGRADE_MAX', 'UPGRADE_STEP', 'calcDamage', 'typeMul', 'stageMul',
-  'cooldown', 'CRIT', 'critFromTable', 'damageRulesFromTable',
-  'WEATHER', 'FIELD_WEATHER', 'FIELD_WEATHER_RULE',
-  'moveKind', 'meleeStyle', 'KIND', 'prep',
+  'TYPE_TUTOR',
+  'TYPE_COLORS',
+  'calcStat',
+  'NATURES',
+  'natureMul',
+  'UPGRADE_MAX',
+  'UPGRADE_STEP',
+  'calcDamage',
+  'typeMul',
+  'stageMul',
+  'cooldown',
+  'CRIT',
+  'critFromTable',
+  'damageRulesFromTable',
+  'WEATHER',
+  'FIELD_WEATHER',
+  'FIELD_WEATHER_RULE',
+  'moveKind',
+  'meleeStyle',
+  'KIND',
+  'prep',
 ];
 const PRIVATE_EXPORTS = ['NAT_ORDER', 'SELF', 'AOE', 'PROTECT', 'HAZARD', 'STRIKE', 'BEAM'];
 const OTHER_PART_EXPORTS = ['ARENA', 'arenaSoftMul', 'STALEMATE', 'BOT_TIERS', 'arenaFromTable', 'stalemateFromTable'];
 
 // Partition: core started as old rules.js lines 1-147; F3 appended the two table helpers (>= 147 lines).
 const CORE_MIN = 147;
-const sourceLines = file => readFileSync(new URL(`../shared/${file}`, import.meta.url), 'utf8')
-  .replace(/\r\n/g, '\n').replace(/\n$/, '').split('\n');
+const sourceLines = file =>
+  readFileSync(new URL(`../shared/${file}`, import.meta.url), 'utf8')
+    .replace(/\r\n/g, '\n')
+    .replace(/\n$/, '')
+    .split('\n');
 const coreLines = sourceLines('rules-core.js');
 assert.ok(coreLines.length >= CORE_MIN, `rules-core.js keeps the ${CORE_MIN}-line core contract`);
 assert.match(coreLines.join('\n'), /export const CRIT = \[1 \/ 24, 1 \/ 8, 1 \/ 2, 1\];/);
@@ -65,18 +84,25 @@ for (const [move, name, expected] of KIND_CASES) {
 }
 
 for (const [name, expected] of [
-  ['mach-punch', 'punch'], ['blaze-kick', 'kick'], ['crunch', 'bite'], ['slash', 'claw'],
-  ['horn-attack', 'horn'], ['tail-whip', 'tail'], ['tackle', 'tackle'],
+  ['mach-punch', 'punch'],
+  ['blaze-kick', 'kick'],
+  ['crunch', 'bite'],
+  ['slash', 'claw'],
+  ['horn-attack', 'horn'],
+  ['tail-whip', 'tail'],
+  ['tackle', 'tackle'],
 ]) {
   assert.equal(core.meleeStyle(name), expected, `meleeStyle ${name}`);
   assert.equal(core.meleeStyle(name), old.meleeStyle(name), `meleeStyle parity ${name}`);
 }
 
-const makeDeck = () => ({ moves: {
-  tackle: { c: 'physical', tg: 'normal', mh: null },
-  'hyper-beam': { c: 'special', tg: 'normal' },
-  protect: { c: 'status', tg: 'self' },
-} });
+const makeDeck = () => ({
+  moves: {
+    tackle: { c: 'physical', tg: 'normal', mh: null },
+    'hyper-beam': { c: 'special', tg: 'normal' },
+    protect: { c: 'status', tg: 'self' },
+  },
+});
 const deck = core.prep(makeDeck());
 assert.equal(core.prep(deck), deck, 'prep is idempotent');
 assert.equal(deck.prepped, true);

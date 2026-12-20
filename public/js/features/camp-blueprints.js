@@ -14,7 +14,10 @@ const COLORS_BY_ID = Object.freeze({
   stage: COLORS.gold,
 });
 
-const SCAN_MS = 4000, FLASH_MS = 4000, PULSE_MS = 400, PULSE_AMP = 1.5;
+const SCAN_MS = 4000,
+  FLASH_MS = 4000,
+  PULSE_MS = 400,
+  PULSE_AMP = 1.5;
 
 const UI = {
   t: -1,
@@ -40,11 +43,17 @@ function resetData() {
   UI.lastKey = '';
 }
 
-function nowOf(state) { return state && typeof state.now === 'number' && Number.isFinite(state.now) ? state.now : 0; }
+function nowOf(state) {
+  return state && typeof state.now === 'number' && Number.isFinite(state.now) ? state.now : 0;
+}
 
-function isBlueprintId(id) { return typeof id === 'string' && BLUEPRINTS.some((bp) => bp.id === id); }
+function isBlueprintId(id) {
+  return typeof id === 'string' && BLUEPRINTS.some(bp => bp.id === id);
+}
 
-function isRecord(value) { return !!value && typeof value === 'object' && !Array.isArray(value); }
+function isRecord(value) {
+  return !!value && typeof value === 'object' && !Array.isArray(value);
+}
 
 function validScan(raw) {
   if (!Array.isArray(raw) || raw.length !== 4) return false;
@@ -62,10 +71,12 @@ function scanActive(state) {
 
 function storeOf(state) {
   const src = state?.me?.camp2?.store;
-  return Array.isArray(src) ? src.filter((x) => typeof x === 'string') : [];
+  return Array.isArray(src) ? src.filter(x => typeof x === 'string') : [];
 }
 
-function built(id) { return UI.b.includes(id); }
+function built(id) {
+  return UI.b.includes(id);
+}
 
 function nextBuildable(state) {
   const store = storeOf(state);
@@ -78,7 +89,7 @@ function nextBuildable(state) {
 function rowOf(state, id) {
   const rows = state?.snap?.p;
   if (!Array.isArray(rows)) return null;
-  return rows.find((row) => row && row.id === id) || null;
+  return rows.find(row => row && row.id === id) || null;
 }
 
 function copyBlueprints(frag, pid) {
@@ -232,7 +243,7 @@ function drawWorld(ctx, cam, state) {
           const id = UI.b[i];
           const color = COLORS_BY_ID[id];
           if (!color) continue;
-          const angle = (-Math.PI / 2) + i * (Math.PI / 2);
+          const angle = -Math.PI / 2 + i * (Math.PI / 2);
           const x = cx + Math.cos(angle) * rad;
           const y = cy + Math.sin(angle) * rad;
           drawGlyph(ctx, id, x, y, color, nowOf(state));
@@ -279,7 +290,9 @@ function drawHud(ctx, state) {
   ctx.save();
   try {
     const top = H > 48 ? 10 : 4;
-    const boxH = 22, gap = 4, padX = 8;
+    const boxH = 22,
+      gap = 4,
+      padX = 8;
     let y = top;
     ctx.font = 'bold 12px sans-serif';
     if (state.me.camp) {

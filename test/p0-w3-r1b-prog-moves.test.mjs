@@ -17,7 +17,11 @@ function hasSubsequence(hay, needle) {
   if (!needle.length) return true;
   for (let i = 0; i + needle.length <= hay.length; i++) {
     let ok = true;
-    for (let j = 0; j < needle.length; j++) if (hay[i + j] !== needle[j]) { ok = false; break; }
+    for (let j = 0; j < needle.length; j++)
+      if (hay[i + j] !== needle[j]) {
+        ok = false;
+        break;
+      }
     if (ok) return true;
   }
   return false;
@@ -34,14 +38,38 @@ function syntheticWorld() {
     burn: { t: 'fire', c: 'status', pp: 15, hl: 0, k: '', ail: 'none', sc: [] },
     shield: { t: 'normal', c: 'status', pp: 10, hl: 0, k: 'shield', ail: 'none', sc: [] },
     sunny: { t: 'fire', c: 'status', pp: 5, hl: 0, k: 'weather', ail: 'none', sc: [] },
-    'self-move': { t: 'normal', c: 'status', pp: 20, hl: 0, k: 'self', ail: 'none', sc: [['atk', 1], ['spa', 2]] },
+    'self-move': {
+      t: 'normal',
+      c: 'status',
+      pp: 20,
+      hl: 0,
+      k: 'self',
+      ail: 'none',
+      sc: [
+        ['atk', 1],
+        ['spa', 2],
+      ],
+    },
     snooze: { t: 'normal', c: 'status', pp: 15, hl: 0, k: '', ail: 'sleep', sc: [] },
     'zone-move': { t: 'normal', c: 'status', pp: 10, hl: 0, k: 'zone', ail: 'none', sc: [] },
   };
   const pokemon = {
     flare: {
       t: ['fire'],
-      m: [[1, 'ember'], [8, 'flame-wheel'], [20, 'fire-blast'], [1, 'tackle'], [12, 'slash'], [5, 'double-hit'], [3, 'burn'], [4, 'shield'], [6, 'sunny'], [7, 'self-move'], [9, 'snooze'], [10, 'zone-move']],
+      m: [
+        [1, 'ember'],
+        [8, 'flame-wheel'],
+        [20, 'fire-blast'],
+        [1, 'tackle'],
+        [12, 'slash'],
+        [5, 'double-hit'],
+        [3, 'burn'],
+        [4, 'shield'],
+        [6, 'sunny'],
+        [7, 'self-move'],
+        [9, 'snooze'],
+        [10, 'zone-move'],
+      ],
       s: [45, 49, 49, 65, 65, 45],
       ab: ['blaze'],
       w: 85,
@@ -49,7 +77,10 @@ function syntheticWorld() {
     },
     plain: {
       t: ['normal'],
-      m: [[1, 'tackle'], [5, 'slash']],
+      m: [
+        [1, 'tackle'],
+        [5, 'slash'],
+      ],
       s: [50, 50, 50, 50, 50, 50],
       ab: ['run-away'],
       w: 40,
@@ -57,7 +88,12 @@ function syntheticWorld() {
     },
     offTypeOnly: {
       t: ['water'],
-      m: [[1, 'tackle'], [7, 'slash'], [9, 'double-hit'], [2, 'burn']],
+      m: [
+        [1, 'tackle'],
+        [7, 'slash'],
+        [9, 'double-hit'],
+        [2, 'burn'],
+      ],
       s: [44, 48, 65, 50, 64, 43],
       ab: ['torrent'],
       w: 90,
@@ -83,12 +119,18 @@ test('source line partition: moves owns legacy tables 10-43 and methods 246-384,
   assert.match(legacyLines[245], /^\s+moveScore\(pk, mv\) \{$/);
   assert.match(legacyLines[384], /^\s+reward\(p, kind\) \{$/);
 
-  const slices = [[1, 245], [246, 384], [385, 534], [535, 747]];
+  const slices = [
+    [1, 245],
+    [246, 384],
+    [385, 534],
+    [535, 747],
+  ];
   const seen = new Set();
-  for (const [a, b] of slices) for (let n = a; n <= b; n++) {
-    assert.equal(seen.has(n), false, `overlap at line ${n}`);
-    seen.add(n);
-  }
+  for (const [a, b] of slices)
+    for (let n = a; n <= b; n++) {
+      assert.equal(seen.has(n), false, `overlap at line ${n}`);
+      seen.add(n);
+    }
   for (let n = 1; n <= 747; n++) assert.equal(seen.has(n), true, `gap at line ${n}`);
 
   for (const name of MOVES) {
@@ -110,7 +152,9 @@ test('source line partition: moves owns legacy tables 10-43 and methods 246-384,
 
 test('WorldProgMoves prototype method set equals the 8 owned methods', () => {
   const C = WorldProgMoves(class {});
-  const names = Object.getOwnPropertyNames(C.prototype).filter(n => n !== 'constructor').sort();
+  const names = Object.getOwnPropertyNames(C.prototype)
+    .filter(n => n !== 'constructor')
+    .sort();
   assert.deepEqual(names, [...MOVES].sort());
 });
 
@@ -129,7 +173,8 @@ test('parity with legacy WorldProgression: startMoves/typePool/moveScore/setScor
   const pk = legacy.d.pokemon.flare;
   const pool = [...new Set([...legacy.typePool(pk, 100), 'tackle', 'slash', 'double-hit', 'burn', 'shield', 'sunny', 'self-move', 'snooze', 'zone-move', 'nope'])];
   for (const mv of pool) {
-    const a = mine.moveScore(pk, mv), b = legacy.moveScore(pk, mv);
+    const a = mine.moveScore(pk, mv),
+      b = legacy.moveScore(pk, mv);
     assert.equal(a, b, `moveScore ${mv}`);
     assert.equal(Object.is(a, b), true);
   }
@@ -144,11 +189,13 @@ test('parity with legacy WorldProgression: learnMove in slot and upgrade recalc'
   const legacy = mk(WorldProgression);
   const mine = mk(WorldProgMoves);
   const player = () => ({ moves: ['ember', 'tackle', null, null], cd: [3, 5, 0, 0], pending: 'slash' });
-  const a = player(), b = player();
+  const a = player(),
+    b = player();
   legacy.learnMove(a, 2);
   mine.learnMove(b, 2);
   assert.deepEqual(b, a);
-  const c = player(), d = player();
+  const c = player(),
+    d = player();
   legacy.learnMove(c, 9);
   mine.learnMove(d, 9);
   assert.deepEqual(d, c);

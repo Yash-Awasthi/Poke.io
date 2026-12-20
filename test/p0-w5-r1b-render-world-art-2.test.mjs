@@ -10,46 +10,40 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const renderPath = path.join(root, 'public/js/render.js');
 const modPath = path.join(root, 'public/js/render-world-art-markers.js');
 const part1Path = path.join(root, 'public/js/render-world-art.js');
-const norm = (s) => s.replace(/\r\n/g, '\n').replace(/[ \t]+$/gm, '');
+const norm = s => s.replace(/\r\n/g, '\n').replace(/[ \t]+$/gm, '');
 const renderSource = norm(readFileSync(renderPath, 'utf8'));
 const modSource = norm(readFileSync(modPath, 'utf8')).replace(/\n+$/, '');
 const modLines = modSource.split('\n');
 
-const EXPECTED_EXPORTS = [
-  'drawRelicMarker',
-  'drawRelicMapMarker',
-  'drawRelicMiniMarker',
-  'drawSiteMarker',
-  'ASSIST_DASH',
-  'drawAssistMark',
-  'emitSparks',
-  'drawRaceGate',
-];
+const EXPECTED_EXPORTS = ['drawRelicMarker', 'drawRelicMapMarker', 'drawRelicMiniMarker', 'drawSiteMarker', 'ASSIST_DASH', 'drawAssistMark', 'emitSparks', 'drawRaceGate'];
 
-const firstCode = modLines.findIndex((l) => /^export\s+(?:function|const)\s+/.test(l));
+const firstCode = modLines.findIndex(l => /^export\s+(?:function|const)\s+/.test(l));
 assert.ok(firstCode > 0, 'module has exported declarations');
 const modCodeLines = modLines.slice(firstCode);
-const strippedLines = modCodeLines.map((l) => l.replace(/^export\s+/, ''));
+const strippedLines = modCodeLines.map(l => l.replace(/^export\s+/, ''));
 
 test('render.js delegates part 2 to the chunk module without duplicate declarations', () => {
   const importBlock = /import\s*\{([^{}]*)\}\s*from\s*'\.\/render-world-art-markers\.js';/.exec(renderSource);
   assert.ok(importBlock, 'render.js imports ./render-world-art-markers.js');
   const imported = importBlock[1]
     .split(',')
-    .map((s) => s.trim())
+    .map(s => s.trim())
     .filter(Boolean);
-  for (const name of EXPECTED_EXPORTS.filter((n) => n !== 'ASSIST_DASH')) {
+  for (const name of EXPECTED_EXPORTS.filter(n => n !== 'ASSIST_DASH')) {
     assert.ok(imported.includes(name), `render.js imports ${name}`);
   }
-  for (const name of EXPECTED_EXPORTS.filter((n) => n !== 'ASSIST_DASH')) {
+  for (const name of EXPECTED_EXPORTS.filter(n => n !== 'ASSIST_DASH')) {
     assert.equal(new RegExp(`^function ${name}\\(`, 'm').test(renderSource), false, `render.js no longer declares ${name}`);
   }
   // ASSIST_DASH lives only in the chunk module.
   assert.equal(/^\s*(?:export\s+)?const ASSIST_DASH\b/m.test(renderSource), false, 'ASSIST_DASH stays in render-world-art-markers.js');
   // module declares these 7 functions + ASSIST_DASH, no other top-level declarations
-  const fnNames = [...modSource.matchAll(/^export\s+function\s+([A-Za-z_$][\w$]*)/gm)].map((m) => m[1]);
-  assert.deepEqual(fnNames, EXPECTED_EXPORTS.filter((n) => n !== 'ASSIST_DASH'));
-  const topConsts = [...modSource.matchAll(/^export\s+const\s+([A-Za-z_$][\w$]*)/gm)].map((m) => m[1]);
+  const fnNames = [...modSource.matchAll(/^export\s+function\s+([A-Za-z_$][\w$]*)/gm)].map(m => m[1]);
+  assert.deepEqual(
+    fnNames,
+    EXPECTED_EXPORTS.filter(n => n !== 'ASSIST_DASH'),
+  );
+  const topConsts = [...modSource.matchAll(/^export\s+const\s+([A-Za-z_$][\w$]*)/gm)].map(m => m[1]);
   assert.deepEqual(topConsts, ['ASSIST_DASH']);
   assert.ok(!modSource.includes('function drawFishBobber'), 'part 3 fish bobber not in part 2 module');
   assert.ok(!modSource.includes('const SITE_FADE_ALPHA'), 'part 1 constant not redefined in part 2');
@@ -57,7 +51,7 @@ test('render.js delegates part 2 to the chunk module without duplicate declarati
 });
 
 test('exported name list matches and only named exports exist', () => {
-  const names = [...modSource.matchAll(/^export\s+(?:function|const)\s+([A-Za-z_$][\w$]*)/gm)].map((m) => m[1]);
+  const names = [...modSource.matchAll(/^export\s+(?:function|const)\s+([A-Za-z_$][\w$]*)/gm)].map(m => m[1]);
   assert.deepEqual(names, EXPECTED_EXPORTS);
   assert.ok(!/\bexport\s+default\b/.test(modSource), 'no default export');
   assert.ok(!/\bclass\b/.test(modSource), 'no class');
@@ -96,17 +90,17 @@ test('no raw colour literals in module', () => {
 });
 
 test('imports only part 1 and existing owner modules, never render.js', () => {
-  const imports = [...modSource.matchAll(/^import\s+(.+?)\s+from\s+['"]([^'"]+)['"];?$/gm)].map((m) => ({
+  const imports = [...modSource.matchAll(/^import\s+(.+?)\s+from\s+['"]([^'"]+)['"];?$/gm)].map(m => ({
     clause: m[1].trim(),
     spec: m[2],
   }));
-  const specs = imports.map((i) => i.spec).sort();
+  const specs = imports.map(i => i.spec).sort();
   assert.deepEqual(specs, ['./art/fx.js', './fx-theme.js', './render-world-art.js', './tokens.js']);
   for (const { spec } of imports) {
     assert.ok(!/render\.js$/.test(spec) || spec === './render-world-art.js', `must not import render.js: ${spec}`);
     assert.ok(spec === './render-world-art.js' || existsSync(path.join(root, 'public/js', spec)), `missing module ${spec}`);
   }
-  const bySpec = Object.fromEntries(imports.map((i) => [i.spec, i.clause]));
+  const bySpec = Object.fromEntries(imports.map(i => [i.spec, i.clause]));
   assert.equal(bySpec['./tokens.js'], '{ OUTLINE, rgba as rgbaCss }');
   assert.equal(bySpec['./fx-theme.js'], '{ FX_TOKENS }');
   assert.equal(bySpec['./art/fx.js'], '{ ring as fxRing }');

@@ -31,7 +31,18 @@ const TICK_MS = 50,
   SWEEP = [15, 30, 60];
 const quiet = { log() {}, warn() {}, error() {} };
 
-const opts = { clients: 30, minutes: 10, ticks: 400, sweep: true, sweepOnly: false };
+export const LOAD_GATE = Object.freeze({ p50Ms: 25, p99Ms: 150, overShare: 0.1 });
+export function gateOf(runs, limits = LOAD_GATE) {
+  const checks = [];
+  for (const r of runs) {
+    if (!r || !(r.ticks > 0)) continue;
+    const overShare = r.over / r.ticks;
+    checks.push({ label: r.label || String(r.clients), p50Ms: r.p50, p99Ms: r.p99, overShare, pass: r.p50 <= limits.p50Ms && r.p99 <= limits.p99Ms && overShare <= limits.overShare });
+  }
+  const verdict = checks.length > 0 && checks.every(c => c.pass) ? 'PASS' : 'FAIL';
+  return { limits: { ...limits }, checks, verdict, pass: verdict === 'PASS' };
+}
+const opts = { clients: 30, minutes: 10, ticks: 400, sweep: true, sweepOnly: false, gate: false, save: null, json: false };
 for (let i = 2; i < process.argv.length; i++) {
   const a = process.argv[i];
   const v = () => process.argv[++i];
@@ -40,7 +51,13 @@ for (let i = 2; i < process.argv.length; i++) {
   else if (a === '--ticks') opts.ticks = +v();
   else if (a === '--no-sweep') opts.sweep = false;
   else if (a === '--sweep-only') opts.sweepOnly = true;
-  else throw new Error(`unknown argument: ${a}`);
+  else if (a === '--gate') opts.gate = true;
+  else if (a === '--json') opts.json = true;
+  else if (a === '--save') {
+    const file = v();
+    if (!file) throw new Error('--save requires a path');
+    opts.save = file;
+  } else throw new Error(`unknown argument: ${a}`);
 }
 if (!(opts.clients > 0)) throw new Error(`--clients must be positive (got ${opts.clients})`);
 if (!(opts.minutes > 0)) throw new Error(`--minutes must be positive (got ${opts.minutes})`);
@@ -170,15 +187,39 @@ function report(label, r) {
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
 
 const main = async () => {
-  console.log(`LOAD seed ${SEED} view ${VIEW} tick ${TICK_MS} ms data ${path.relative(ROOT, real ? dataPath : fixture)}`);
-  if (!opts.sweepOnly) report('MAIN', await runRoom({ clients: opts.clients, ticks: Math.round((opts.minutes * 60000) / TICK_MS) }));
+  if (!opts.json) console.log(`LOAD seed ${SEED} view ${VIEW} tick ${TICK_MS} ms data ${path.relative(ROOT, real ? dataPath : fixture)}`);
+  const runs = [];
+  if (!opts.sweepOnly) {
+    const r = await runRoom({ clients: opts.clients, ticks: Math.round((opts.minutes * 60000) / TICK_MS) });
+    r.label = 'main';
+    runs.push(r);
+    if (!opts.json) report('MAIN', r);
+  }
   if (opts.sweep) {
-    console.log('SWEEP (tick p99 and per-client wire by client count)');
+    if (!opts.json) console.log('SWEEP (tick p99 and per-client wire by client count)');
     for (const n of SWEEP) {
       const r = await runRoom({ clients: n, ticks: opts.ticks });
-      console.log(`  ${String(n).padStart(3)} clients  p50 ${ms(r.p50)}  p99 ${ms(r.p99)}  max ${ms(r.max)}  wire ${(r.kibs.reduce((a, b) => a + b, 0) / n).toFixed(1)} KiB/s  players ${r.players}`);
+      r.label = `sweep-${n}`;
+      runs.push(r);
+      if (!opts.json)
+        console.log(`  ${String(n).padStart(3)} clients  p50 ${ms(r.p50)}  p99 ${ms(r.p99)}  max ${ms(r.max)}  wire ${(r.kibs.reduce((a, b) => a + b, 0) / n).toFixed(1)} KiB/s  players ${r.players}`);
     }
   }
+  const gate = opts.gate ? gateOf(runs) : null;
+  if (gate && !opts.json) {
+    const worst = gate.checks.reduce((a, c) => (!a || c.p99Ms > a.p99Ms ? c : a), null);
+    console.log(
+      `LOAD-GATE verdict=${gate.verdict} p50_limit_ms=${gate.limits.p50Ms} p99_limit_ms=${gate.limits.p99Ms} over_limit=${gate.limits.overShare} worst=${worst ? worst.label : 'none'} worst_p99_ms=${worst ? ms(worst.p99Ms) : '0.00'}`,
+    );
+  }
+  const summary = { seed: SEED, tickMs: TICK_MS, clients: opts.clients, ticks: opts.ticks, sweep: opts.sweep ? SWEEP : [], runs, gate };
+  if (opts.json) console.log(JSON.stringify(summary, null, 2));
+  if (opts.save) {
+    const out = path.resolve(process.cwd(), opts.save);
+    fs.mkdirSync(path.dirname(out), { recursive: true });
+    fs.writeFileSync(out, JSON.stringify(summary, null, 2) + '\n', 'utf8');
+  }
+  if (gate && !gate.pass) process.exitCode = 1;
 };
 
 main().catch(e => {

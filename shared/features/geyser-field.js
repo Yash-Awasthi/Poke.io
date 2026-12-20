@@ -29,10 +29,10 @@ export const PHASE = Object.freeze({
 // Player-facing strings. The server emits blast and feedOrb through world.fx;
 // warn, orb, and safe remain available for client-side presentation.
 export const MSG = Object.freeze({
-  warn: (name) => `${name} geyser is rumbling!`,
+  warn: name => `${name} geyser is rumbling!`,
   blast: () => 'A geyser blasts you skyward!',
-  orb: (name) => `A Rare Candy shoots out of the ${name} geyser!`,
-  feedOrb: (name) => `${name} geyser blasted out a Rare Candy!`,
+  orb: name => `A Rare Candy shoots out of the ${name} geyser!`,
+  feedOrb: name => `${name} geyser blasted out a Rare Candy!`,
   safe: () => 'You stay clear of the geyser blast.',
 });
 
@@ -92,14 +92,7 @@ function ensureVents(world, st) {
 
 /** True for a living human who can be launched and soaked by a geyser. */
 export function isHuman(p) {
-  return !!(
-    p &&
-    !p.wild &&
-    !p.npc &&
-    !p.bot &&
-    !p.dead &&
-    !p.duel
-  );
+  return !!(p && !p.wild && !p.npc && !p.bot && !p.dead && !p.duel);
 }
 
 /** Regions whose terrain mix includes a volcano or a marsh can host vents. */
@@ -365,14 +358,7 @@ export function tick(world, dt) {
 
 function phaseRow(item) {
   const vent = item.vent;
-  return [
-    vent.id | 0,
-    vent.x | 0,
-    vent.y | 0,
-    item.ph | 0,
-    Math.round(Math.max(0, item.rem) * 10) / 10,
-    vent.n,
-  ];
+  return [vent.id | 0, vent.x | 0, vent.y | 0, item.ph | 0, Math.round(Math.max(0, item.rem) * 10) / 10, vent.n];
 }
 
 function snapshotLive(st, vents, time) {

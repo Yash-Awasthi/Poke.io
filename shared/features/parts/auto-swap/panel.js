@@ -1,16 +1,5 @@
 // 28-2a Auto-swap: panel command handling.
-import {
-  MSG,
-  OP_TOGGLE,
-  OP_ON,
-  OP_OFF,
-  OP_INSPECT,
-  rowOf,
-  pushTxt,
-  resolveMe,
-  readyHuman,
-  stateOf,
-} from './shared.js';
+import { MSG, OP_TOGGLE, OP_ON, OP_OFF, OP_INSPECT, rowOf, pushTxt, resolveMe, readyHuman, stateOf } from './shared.js';
 
 function validOp(op) {
   return op === OP_TOGGLE || op === OP_ON || op === OP_OFF || op === OP_INSPECT;

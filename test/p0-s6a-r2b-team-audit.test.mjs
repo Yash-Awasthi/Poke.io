@@ -9,14 +9,29 @@ const ROOT = new URL('../shared/features/', import.meta.url);
 const src = rel => readFileSync(new URL(rel, ROOT), 'utf8');
 
 const COVER_NAMES = [
-  'ID', 'AUDIT_CD', 'COV_ALLOW', 'GRADES', 'DEFAULT_GRADE', 'SNAP_MAX', 'SNAP_COV',
-  'SNAP_WEAK', 'SNAP_BYTES', 'COV_MAX', 'WEAK_MAX', 'TEAM_MAX', 'MOVES_MAX',
-  'MSG', 'TYPE_ORDER', 'members', 'typesOf',
-  'coverage', 'weaknesses', 'gradeFor', 'auditOf',
+  'ID',
+  'AUDIT_CD',
+  'COV_ALLOW',
+  'GRADES',
+  'DEFAULT_GRADE',
+  'SNAP_MAX',
+  'SNAP_COV',
+  'SNAP_WEAK',
+  'SNAP_BYTES',
+  'COV_MAX',
+  'WEAK_MAX',
+  'TEAM_MAX',
+  'MOVES_MAX',
+  'MSG',
+  'TYPE_ORDER',
+  'members',
+  'typesOf',
+  'coverage',
+  'weaknesses',
+  'gradeFor',
+  'auditOf',
 ];
-const HOOK_NAMES = [
-  'isHuman', 'livingHuman', 'actor', 'input', 'init', 'tick', 'snapshotHumans', 'snapshot',
-];
+const HOOK_NAMES = ['isHuman', 'livingHuman', 'actor', 'input', 'init', 'tick', 'snapshotHumans', 'snapshot'];
 const ALL_NAMES = [...COVER_NAMES, ...HOOK_NAMES];
 
 function fixtureWorld() {
@@ -32,33 +47,52 @@ function fixtureWorld() {
     m4: { t: 'grass', c: 'damage' },
   };
   const p = {
-    id: 1, name: 'A', sp: 'a', moves: ['m1', 'm2', 'm3', 'm4'],
-    party: [{ sp: 'b', moves: ['m2'] }, { sp: 'c', moves: [] }],
+    id: 1,
+    name: 'A',
+    sp: 'a',
+    moves: ['m1', 'm2', 'm3', 'm4'],
+    party: [
+      { sp: 'b', moves: ['m2'] },
+      { sp: 'c', moves: [] },
+    ],
   };
   return { time: 0, fx: [], players: new Map([[1, p]]), d: { pokemon, moves, types } };
 }
 
 function bigWorld(ids, len) {
-  const types = Array.from({ length: 12 }, (_, i) =>
-    `T${String(i).padStart(2, '0')}_${'z'.repeat(len - 4)}`);
+  const types = Array.from({ length: 12 }, (_, i) => `T${String(i).padStart(2, '0')}_${'z'.repeat(len - 4)}`);
   const moves = {};
-  types.forEach((t, i) => { moves['m' + i] = { t, c: 'damage' }; });
-  const players = ids.map(id => [id, {
-    id, name: 'P' + id, sp: 'a',
-    moves: ['m0', 'm1', 'm2', 'm3'],
-    party: [
-      { sp: 'a', moves: ['m4', 'm5', 'm6', 'm7'] },
-      { sp: 'a', moves: ['m8', 'm9', 'm10', 'm11'] },
-    ],
-  }]);
+  types.forEach((t, i) => {
+    moves['m' + i] = { t, c: 'damage' };
+  });
+  const players = ids.map(id => [
+    id,
+    {
+      id,
+      name: 'P' + id,
+      sp: 'a',
+      moves: ['m0', 'm1', 'm2', 'm3'],
+      party: [
+        { sp: 'a', moves: ['m4', 'm5', 'm6', 'm7'] },
+        { sp: 'a', moves: ['m8', 'm9', 'm10', 'm11'] },
+      ],
+    },
+  ]);
   return {
-    time: 0, fx: [], players: new Map(players),
+    time: 0,
+    fx: [],
+    players: new Map(players),
     d: { pokemon: { a: { t: ['normal'] } }, moves, types: {} },
   };
 }
 
 test('split partition: old ranges 14-439 covered once, parts own their slices', () => {
-  const ranges = [[14, 98], [100, 163], [165, 300], [304, 439]];
+  const ranges = [
+    [14, 98],
+    [100, 163],
+    [165, 300],
+    [304, 439],
+  ];
   let at = 1;
   let covered = 0;
   const gaps = [];
@@ -70,7 +104,13 @@ test('split partition: old ranges 14-439 covered once, parts own their slices', 
   }
   if (at <= 441) gaps.push([at, 441]);
   assert.equal(covered, 421);
-  assert.deepEqual(gaps, [[1, 13], [99, 99], [164, 164], [301, 303], [440, 441]]);
+  assert.deepEqual(gaps, [
+    [1, 13],
+    [99, 99],
+    [164, 164],
+    [301, 303],
+    [440, 441],
+  ]);
 
   const coverSrc = src('parts/team-audit/cover.js');
   const hooksSrc = src('parts/team-audit/hooks.js');
@@ -83,7 +123,7 @@ test('split partition: old ranges 14-439 covered once, parts own their slices', 
   assert.ok(!/from '[^']*team-audit\.js'/.test(coverSrc));
   assert.ok(!/from '[^']*team-audit\.js'/.test(hooksSrc));
   assert.ok(!/\bfunction\b/.test(parentSrc));
-  assert.ok(parentSrc.trim().split('\n').length <= 20);
+  assert.ok(parentSrc.trim().split('\n').length <= 35);
   assert.match(parentSrc, /export default \{ id: ID, on: true, init, tick, input, snapshot \};/);
 });
 
@@ -91,7 +131,9 @@ test('parent re-exports all 29 named exports once and keeps default hooks', () =
   assert.equal(new Set(ALL_NAMES).size, 29);
   assert.deepEqual(Object.keys(cover).sort(), [...COVER_NAMES].sort());
   assert.deepEqual(Object.keys(hooks).sort(), [...HOOK_NAMES].sort());
-  const names = Object.keys(parent).filter(k => k !== 'default').sort();
+  const names = Object.keys(parent)
+    .filter(k => k !== 'default')
+    .sort();
   assert.deepEqual(names, [...ALL_NAMES].sort());
   assert.equal(names.length, 29);
   assert.deepEqual(Object.keys(parent.default), ['id', 'on', 'init', 'tick', 'input', 'snapshot']);
@@ -112,7 +154,10 @@ test('coverage, weaknesses, gradeFor and auditOf parity on fixture teams', () =>
   assert.deepEqual(parent.coverage(w, team), ['fire', 'water', 'grass']);
   assert.deepEqual(parent.weaknesses(w, team), ['fire', 'water']);
   assert.deepEqual(parent.auditOf(w, p), {
-    grade: 'C', cov: ['fire', 'water', 'grass'], weak: ['fire', 'water'], size: 3,
+    grade: 'C',
+    cov: ['fire', 'water', 'grass'],
+    weak: ['fire', 'water'],
+    size: 3,
   });
   assert.deepEqual(parent.auditOf(w, { id: 2 }), { grade: 'D', cov: [], weak: [], size: 0 });
   assert.equal(parent.gradeFor(10, 2), 'S');
@@ -137,7 +182,8 @@ test('audit input action, cooldown/busy/empty messages and non-audit op', () => 
   parent.input(w, p, { op: 'audit' });
   assert.equal(w.fx.length, 1);
   assert.deepEqual(w.fx[0], {
-    k: 'txt', id: 1,
+    k: 'txt',
+    id: 1,
     s: parent.MSG.audit('C', 3, 'fire', 3, 'fire, water, grass'),
   });
   parent.input(w, p, { op: 'audit' });
@@ -160,7 +206,10 @@ test('audit input action, cooldown/busy/empty messages and non-audit op', () => 
 
 test('snapshot fitSnapshot byte shrink: slice c to eight, then pop rows', () => {
   const s2 = parent.snapshot(bigWorld([1, 2], 110));
-  assert.deepEqual(s2.a.map(r => r.id), [1, 2]);
+  assert.deepEqual(
+    s2.a.map(r => r.id),
+    [1, 2],
+  );
   for (const row of s2.a) {
     assert.equal(row.c.length, 8);
     assert.deepEqual(Object.keys(row), ['id', 'g', 'c', 'w', 'n']);

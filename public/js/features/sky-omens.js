@@ -25,10 +25,7 @@ function resetWorld(id, t) {
 function reducedMotion() {
   if (UI.reduced !== null) return UI.reduced;
   try {
-    UI.reduced =
-      typeof window !== 'undefined' && window.matchMedia
-        ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
-        : false;
+    UI.reduced = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)').matches : false;
   } catch {
     UI.reduced = false;
   }
@@ -83,8 +80,7 @@ function onSnapshot(state, f) {
     if (id !== UI.id || worldChanged) resetWorld(id, t !== null ? t : -1);
     if (t !== null) UI.t = t;
     const frag = f && typeof f === 'object' ? f['sky-omens'] : null;
-    const src =
-      frag && typeof frag === 'object' ? frag : s.f && s.f['sky-omens'] && typeof s.f['sky-omens'] === 'object' ? s.f['sky-omens'] : {};
+    const src = frag && typeof frag === 'object' ? frag : s.f && s.f['sky-omens'] && typeof s.f['sky-omens'] === 'object' ? s.f['sky-omens'] : {};
     UI.o = copyOmen(src.o);
     const nRaw = Number(src.n);
     UI.n = Number.isFinite(nRaw) ? Math.max(0, nRaw) : 0;
@@ -335,7 +331,10 @@ function panel(state) {
       const [k, r, , t] = UI.o;
       lines.push(`Live: ${OMEN_NAMES[k] || 'Omen'} in ${regionName(r)} (${t}s)`);
     }
-    const recent = UI.h.map(i => OMEN_NAMES[i]).filter(Boolean).join(', ');
+    const recent = UI.h
+      .map(i => OMEN_NAMES[i])
+      .filter(Boolean)
+      .join(', ');
     lines.push(`Recent: ${recent || 'none'}`);
     const text = lines.join('\n');
     if (text !== UI.html) {

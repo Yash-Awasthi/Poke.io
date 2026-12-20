@@ -1,10 +1,5 @@
-import {
-  DM, GOAL_KINDS, MOD_RATION, TEXT, goalIndex, goalText, planFor, ready, today,
-} from './plan.js';
-import {
-  S, applyMods, ensureRow, eventOwner, gainBond, gainChunk, getState,
-  modMask, modNames, progressLine, pushFeed, pushTxt, statusWord,
-} from './state.js';
+import { DM, GOAL_KINDS, MOD_RATION, TEXT, goalIndex, goalText, planFor, ready, today } from './plan.js';
+import { S, applyMods, ensureRow, eventOwner, gainBond, gainChunk, getState, modMask, modNames, progressLine, pushFeed, pushTxt, statusWord } from './state.js';
 
 function handleAccept(world, st, me, day) {
   const row = ensureRow(st, me, day);

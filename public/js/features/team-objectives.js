@@ -308,10 +308,7 @@ function ensurePanel() {
 }
 
 function panelText(state) {
-  const lines = [
-    'Team Objectives — F6 orbs · F7 sites · F8 relics',
-    'Two teams race to 10 points in 90 s; winners gain 3x EXP and +2 bond.',
-  ];
+  const lines = ['Team Objectives — F6 orbs · F7 sites · F8 relics', 'Two teams race to 10 points in 90 s; winners gain 3x EXP and +2 bond.'];
   if (!state || !state.me) {
     lines.push('Team Objectives: spectating');
   } else if (UI.a) {

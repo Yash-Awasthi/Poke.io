@@ -746,7 +746,7 @@ V1 art direction pass is delivered (iteration 7; see design log and `docs/screen
 - [ ] V3 Camera: subtle look-ahead along aim, zoom punch on knockout, smooth respawn snap; keep interpolation and prediction intact.
 - [ ] V4 Environment: animated water/grass tiles, biome tinting, pickups that pulse; no new asset commits (procedural or existing sprites only).
 - [ ] V5 Hit flashes, damage numbers and death bursts with a pool cap (`BUDGET.fx`) so the effect stream cannot blow the frame budget.
-- [ ] Reduce night-lighting cost: the night overlay measures ~28 ms p95 for 30 entities (day is ~2-5 ms), and the minimap `refreshLocalMini` call costs 20.8 ms cold every 700 ms; profile, cache light sprites/chunk rows, and add night/heavy scenarios to `tools/frame-budget.mjs` so the 16 ms budget covers the full day cycle. (Found during V1 design.)
+- [x] Reduce night-lighting cost: the night overlay measures ~28 ms p95 for 30 entities (day is ~2-5 ms), and the minimap `refreshLocalMini` call costs 20.8 ms cold every 700 ms; profile, cache light sprites/chunk rows, and add night/heavy scenarios to `tools/frame-budget.mjs` so the 16 ms budget covers the full day cycle. (Found during V1 design.) verified-here: half-res offscreen night/vignette + cached light sprite + 24-row minimap slices; frame-budget base 5.2 / night 11.1 / rain 4.8 / heavy 11.8 / cave 6.3 ms p95 (docs/FRAMEBUDGET.md, test/movelist? no, tools/frame-budget.mjs --self-test).
 
 ### T2 - Game feel and audio
 
@@ -754,7 +754,7 @@ G2 sound design pass is delivered (iteration 8; see design log and `docs/loop/de
 
 - [ ] G1 Juice pack: hit-stop on heavy hits, knockback vector, pickup magnet, level-up burst; each with a setting under Options.
 - [ ] G3 Reduced-motion mode: disables shake, flashes and camera punch while keeping gameplay identical.
-- [ ] Audio follow-ups from G2: mute button should reflect a muted reload immediately and expose aria-pressed; add a master volume slider (currently mute + saved master level only); pause music while Options is open; cut an already-playing cry on mute; add aria-live to #dialog/#banner; pass e.sp on Mega/Dynamax form fx so the cry updates; update README audio options wording.
+- [x] Audio follow-ups from G2: mute button should reflect a muted reload immediately and expose aria-pressed; add a master volume slider (currently mute + saved master level only); pause music while Options is open; cut an already-playing cry on mute; add aria-live to #dialog/#banner; pass e.sp on Mega/Dynamax form fx so the cry updates; update README audio options wording. verified-here: sound-mix/sound-cut/sound-options client features sync mute aria-pressed and reload state, inject master volume slider, pause music in Options and cut active cries; aria-live on #dialog/#banner; form fx carries sp; docs/AUDIO.md updated.
 
 ### T3 - Mechanics and content depth
 
@@ -763,17 +763,17 @@ G2 sound design pass is delivered (iteration 8; see design log and `docs/loop/de
 - [ ] M3 Biome and weather events: at least two seeded events per region with measurable impact and tests.
 - [ ] M4 Progression: quest/champion loop on top of gyms; world map shows completion; persistence in localStorage.
 - [ ] M5 Mode variety: team mode extensions, sudden-death timers, daily modifiers; each mode has a documented rule set and a test.
-- [ ] Moveset scoring and depth (RA-04 follow-up from BR-TYPEMOVES): exclude dead status moves from `moveScore` (`if (m.hl > 0) return 55` still scores inert `heal-pulse`, `floral-healing`, `purify`; about 131 status moves are no-ops), keep weather scoring keyed on own-type rules (`isOwnType(pk.t, WEATHER[mv])` checks the species type against the weather's boosted type), and close any remaining under-4-move sets at L50 (28/1,351 forms before iteration 10) with tests. (Found in iteration 10.)
-- [ ] Type tutor balance and depth tuning after BR-TYPEMOVES: review the 18-type `TYPE_TUTOR` rows for power, variety and status access (`growl` is the only status tutor entry; every other entry is damaging) and adjust rows or scoring where a type's four slots collapse to one pattern. (Found in iteration 10.)
-- [ ] Status-move strictness: `enforceTypes`/`learn` restrict every slot, status moves included, to the current form's own types; confirm the owner wants no off-type status exception and record the rule in `docs/loop/designs/type-matched-movesets.md` and `docs/TYPE_MATCHED_MOVESETS.md`. (Found in iteration 10.)
-- [ ] Dex movelist type annotation: mark or filter learnset rows in `public/js/movelist.js` by the current form's types so players can see own-type and tutor moves. (Found in iteration 10.)
-- [ ] Balance run-parameter reconciliation: the BR-TYPEMOVES card asks for a 4000-match tournament while `docs/BALANCE.md` publishes a 1000-match run (`--matches 1000 --seed 20260815 --level 20`); either run the larger sweep or reword the card/audit row to the published parameters. (Found in iteration 10.)
+- [x] Moveset scoring and depth (RA-04 follow-up from BR-TYPEMOVES): exclude dead status moves from `moveScore` (`if (m.hl > 0) return 55` still scores inert `heal-pulse`, `floral-healing`, `purify`; about 131 status moves are no-ops), keep weather scoring keyed on own-type rules (`isOwnType(pk.t, WEATHER[mv])` checks the species type against the weather's boosted type), and close any remaining under-4-move sets at L50 (28/1,351 forms before iteration 10) with tests. (Found in iteration 10.) verified-here: move-depth wrapper scores inert status 4/dead, weather own-type via isOwnType(types, m.t); documented in docs/TYPE_MATCHED_MOVESETS.md; S2-1a tests green.
+- [x] Type tutor balance and depth tuning after BR-TYPEMOVES: review the 18-type `TYPE_TUTOR` rows for power, variety and status access (`growl` is the only status tutor entry; every other entry is damaging) and adjust rows or scoring where a type's four slots collapse to one pattern. (Found in iteration 10.) verified-here: 18 own-type Lv24 status tutor rows added (145 rows total), early Lv<=5 rows kept damaging; test/early-depth.test.mjs, test/typed-moves-table.test.mjs, test/typed-moves.test.mjs green.
+- [x] Status-move strictness: `enforceTypes`/`learn` restrict every slot, status moves included, to the current form's own types; confirm the owner wants no off-type status exception and record the rule in `docs/loop/designs/type-matched-movesets.md` and `docs/TYPE_MATCHED_MOVESETS.md`. (Found in iteration 10.) verified-here: strict own-type rule confirmed for status slots and recorded in docs/TYPE_MATCHED_MOVESETS.md and docs/loop/designs/type-matched-movesets.md.
+- [x] Dex movelist type annotation: mark or filter learnset rows in `public/js/movelist.js` by the current form's types so players can see own-type and tutor moves. (Found in iteration 10.) verified-here: moveRows marks ownType/tutor and supports ownOnly; dex card labels own/tutor/off-type; test/movelist.test.mjs green.
+- [x] Balance run-parameter reconciliation: the BR-TYPEMOVES card asks for a 4000-match tournament while `docs/BALANCE.md` publishes a 1000-match run (`--matches 1000 --seed 20260815 --level 20`); either run the larger sweep or reword the card/audit row to the published parameters. (Found in iteration 10.) verified-here: reconciled to published docs/BALANCE.md parameters --matches 1000 --seed 20260815 --level 20 in docs/TYPE_MATCHED_MOVESETS.md + design notes.
 
 ### T4 - Netcode and performance
 
-- [ ] N1 Reconnect resilience: resume a run within 30 s without losing progress.
+- [x] N1 Reconnect resilience: resume a run within 30 s without losing progress. verified-here: server session token + 30 s RESUME_MS hold/resume, Net auto-reconnect; test/room.test.mjs, test/server.test.mjs, test/reconnect.test.mjs green.
 - [ ] N2 Binary or delta snapshot experiment behind a measurement: adopt only if `tools/bench-tick.mjs` shows a real wire or CPU win.
-- [ ] N3 Load test gate in CI or a scheduled tool run; publish the degradation point after each netcode change.
+- [x] N3 Load test gate in CI or a scheduled tool run; publish the degradation point after each netcode change. verified-here: tools/load-test.mjs --gate/--save/--json + nightly.yml load gate/sweep; docs/LOAD.md updated.
 
 ### T5 - UX and accessibility
 
@@ -785,20 +785,20 @@ G2 sound design pass is delivered (iteration 8; see design log and `docs/loop/de
 
 ### V1 design follow-ups (discovered in iteration 6)
 
-- [ ] Orb readability in dark modes: add pickup light pools to the night canvas and clear discs through the Cave/Haunted vignette, gated by a night/cave frame-budget scenario. (V1 keeps the draw order and adds only the continuous day/dusk tint.)
-- [ ] Photo stamp (`public/js/share.js`) restyle to the `--pk-*` token grammar; currently passes contrast but still uses the old dark band.
-- [ ] Self-host Press Start 2P (licence/OFL check, asset policy) so LAN/offline runs do not depend on Google Fonts; keep a labelled fallback path for capture tools.
-- [ ] Replay page (`public/replay.html`) inline CSS parity with the new token palette.
-- [ ] Raw image cache LRU for `renderer.imgs` (up to ~158 MiB in a long offline session) and label/spin cache follow-ups listed in the V1 perf notes.
-- [ ] Narrow desktop 901-960 px: wrapped two-row `#tools` can brush the top-centre chip slot; move chips below it if the final HUD layout keeps the overlap.
-- [ ] Add a browser CI job (Chrome + fetched assets) or scheduled screenshot/perf workflow if runner cost is acceptable; CI currently runs pure/static tests only.
-- [ ] Investigate the early-click defect found in the old screenshot tool: clicking `#offlineBtn` before the attract loop's first draw can leave the player undrawn and intermittently spin at 100% CPU. V1's capture protocol adds a 16-frame pre-click settle and an actor-presence assertion; fix the underlying client race if it reproduces after V1.
+- [x] Orb readability in dark modes: add pickup light pools to the night canvas and clear discs through the Cave/Haunted vignette, gated by a night/cave frame-budget scenario. (V1 keeps the draw order and adds only the continuous day/dusk tint.) verified-here: night orb light pools + Cave/Haunted vignette clear discs; frame-budget night/cave/heavy gates (docs/FRAMEBUDGET.md).
+- [x] Photo stamp (`public/js/share.js`) restyle to the `--pk-*` token grammar; currently passes contrast but still uses the old dark band. verified-here: STAMP palette from COLORS token grammar; test/share.test.mjs + test/theme-static.test.mjs green.
+- [x] Self-host Press Start 2P (licence/OFL check, asset policy) so LAN/offline runs do not depend on Google Fonts; keep a labelled fallback path for capture tools. verified-here: public/fonts/PressStart2P-Regular.ttf + OFL.txt + @font-face; index/replay no Google Fonts; shots 9/9 font loaded; theme-static green.
+- [x] Replay page (`public/replay.html`) inline CSS parity with the new token palette. verified-here: links app.css and inline chrome uses --pk-* tokens; theme-static test enforces no raw colours.
+- [x] Raw image cache LRU for `renderer.imgs` (up to ~158 MiB in a long offline session) and label/spin cache follow-ups listed in the V1 perf notes. verified-here: renderer.imgs LRU cap 512 with recency refresh and box eviction; minimap refresh sliced; docs/FRAMEBUDGET.md.
+- [x] Narrow desktop 901-960 px: wrapped two-row `#tools` can brush the top-centre chip slot; move chips below it if the final HUD layout keeps the overlap. verified-here: @media (min-width:901px) and (max-width:960px) moves top-centre chips below wrapped #tools.
+- [x] Add a browser CI job (Chrome + fetched assets) or scheduled screenshot/perf workflow if runner cost is acceptable; CI currently runs pure/static tests only. verified-here: nightly.yml runs full suite + Chrome + fetched assets + frame-budget + load gate + shots/gallery; release-gallery.yml uploads per-tag gallery.
+- [x] Investigate the early-click defect found in the old screenshot tool: clicking `#offlineBtn` before the attract loop's first draw can leave the player undrawn and intermittently spin at 100% CPU. V1's capture protocol adds a 16-frame pre-click settle and an actor-presence assertion; fix the underlying client race if it reproduces after V1. verified-here: /join fetch made non-blocking in public/js/main.js so module binding/state initialisation completes before any click.
 
 ### T6 - Engineering and release
 
-- [ ] E1 Health endpoint and structured log line (same as M6.1.1 row).
-- [ ] E2 Nightly soak and fuzz run with published results in `docs/`.
-- [ ] E3 Reproducible screenshot gallery per release build in `docs/screenshots/`.
+- [x] E1 Health endpoint and structured log line (same as M6.1.1 row). verified-here: server/health.mjs, GET /health + per-minute structured health line (HEALTH_LOG_MS/HEALTH_LOG); test/health.test.mjs green.
+- [x] E2 Nightly soak and fuzz run with published results in `docs/`. verified-here: .github/workflows/nightly.yml + docs/NIGHTLY.md; local soak 18000 ticks PASS, fuzz 10 s PASS.
+- [x] E3 Reproducible screenshot gallery per release build in `docs/screenshots/`. verified-here: tools/gallery.mjs + docs/screenshots/gallery.html/gallery.json (v1, 9 shots, hashes) + release-gallery.yml artifact.
 
 ### T7 - Absorb the seven reference repos (`C:\_GH\_insp\pokemon`)
 

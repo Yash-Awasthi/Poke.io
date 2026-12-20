@@ -224,9 +224,7 @@ export function drawHud(ctx, state) {
   const h = 26;
   const x = (W - w) / 2;
   const border = isReady ? COLORS.green : COLORS.amber;
-  const text = isReady
-    ? `RESEARCH STOP ${UI.mine[5]} · Home to claim`
-    : `RESEARCH STOP ${UI.mine[5]} · recharging ${Math.ceil(UI.mine[4])}s`;
+  const text = isReady ? `RESEARCH STOP ${UI.mine[5]} · Home to claim` : `RESEARCH STOP ${UI.mine[5]} · recharging ${Math.ceil(UI.mine[4])}s`;
 
   ctx.save();
   try {
@@ -268,13 +266,10 @@ export const keys = {
 function ensurePanelEl() {
   if (typeof document === 'undefined' || !document) return null;
   if (!UI.el) {
-    let el = typeof document.getElementById === 'function'
-      ? document.getElementById('feat-stop-patrol')
-      : null;
+    let el = typeof document.getElementById === 'function' ? document.getElementById('feat-stop-patrol') : null;
     if (!el) {
       if (typeof document.createElement !== 'function') return null;
-      const parent = (typeof document.getElementById === 'function'
-        && document.getElementById('hud')) || document.body;
+      const parent = (typeof document.getElementById === 'function' && document.getElementById('hud')) || document.body;
       if (!parent || typeof parent.appendChild !== 'function') return null;
       el = document.createElement('div');
       el.id = 'feat-stop-patrol';

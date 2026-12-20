@@ -28,7 +28,13 @@ test('source partition: weather and sites own old core.js lines 373-573 with no 
   assert.ok(sitesSrc.includes('// Hidden sites:'), 'hidden-sites comment preserved in core-sites.js');
   // Partition over the whole file: prior P0-w4 slices end at 372, our slices cover 373-573 exactly.
   const slices = [
-    [1, 153], [154, 290], [291, 308], [309, 323], [324, 372], [373, 441], [442, 573],
+    [1, 153],
+    [154, 290],
+    [291, 308],
+    [309, 323],
+    [324, 372],
+    [373, 441],
+    [442, 573],
   ];
   let next = 1;
   for (const [from, to] of slices) {
@@ -89,13 +95,23 @@ test('site hash math, discovery guard and discovery event parity', () => {
     assert.equal(mw.siteHeld(s), lw.siteHeld(s));
   }
 
-  const makeWorld = Ctor => mk(Ctor, {
-    over: false, mode: 'survival', seed: 13579, tile,
-    sites: [{ id: 's1', type: 'cave', x: 120, y: 140, n: 'Cave', radius: 70 }],
-    fx: [], rewarded: [], hazarded: [],
-    siteReward(p, s) { this.rewarded.push([p.id, s.id]); },
-    siteHazard(p, s) { this.hazarded.push([p.id, s.id]); },
-  });
+  const makeWorld = Ctor =>
+    mk(Ctor, {
+      over: false,
+      mode: 'survival',
+      seed: 13579,
+      tile,
+      sites: [{ id: 's1', type: 'cave', x: 120, y: 140, n: 'Cave', radius: 70 }],
+      fx: [],
+      rewarded: [],
+      hazarded: [],
+      siteReward(p, s) {
+        this.rewarded.push([p.id, s.id]);
+      },
+      siteHazard(p, s) {
+        this.hazarded.push([p.id, s.id]);
+      },
+    });
   const lGuard = makeWorld(Legacy);
   const mGuard = makeWorld(Mixed);
   const wild = { id: 'w1', wild: true, x: 120, y: 140 };
@@ -126,12 +142,22 @@ test('site reward and cave hazard parity with legacy WorldCore', () => {
   const mk = (Ctor, props) => Object.assign(Object.create(Ctor.prototype), props);
   const tile = () => -1;
   for (const type of ['cave', 'ruin', 'underwater', 'island']) {
-    const make = Ctor => mk(Ctor, {
-      seed: 987654, tile, spawned: [], gained: [],
-      spawnOrb(...args) { this.spawned.push(args); },
-      gain(p, amt) { this.gained.push(amt); },
-      lvlChunk() { return 3; },
-    });
+    const make = Ctor =>
+      mk(Ctor, {
+        seed: 987654,
+        tile,
+        spawned: [],
+        gained: [],
+        spawnOrb(...args) {
+          this.spawned.push(args);
+        },
+        gain(p, amt) {
+          this.gained.push(amt);
+        },
+        lvlChunk() {
+          return 3;
+        },
+      });
     const lw = make(Legacy);
     const mw = make(Mixed);
     const s = { id: `site-${type}`, type, x: 500, y: 600 };
@@ -141,10 +167,16 @@ test('site reward and cave hazard parity with legacy WorldCore', () => {
     assert.deepEqual(mw.gained, lw.gained, `${type} gain`);
   }
 
-  const makeHaz = Ctor => mk(Ctor, {
-    seed: 111, tile, fx: [], damaged: [],
-    damage(p, amt, src) { this.damaged.push([amt, src]); },
-  });
+  const makeHaz = Ctor =>
+    mk(Ctor, {
+      seed: 111,
+      tile,
+      fx: [],
+      damaged: [],
+      damage(p, amt, src) {
+        this.damaged.push([amt, src]);
+      },
+    });
   const lh = makeHaz(Legacy);
   const mh = makeHaz(Mixed);
   const hz = { id: 'hc', type: 'cave', x: 200, y: 200 };

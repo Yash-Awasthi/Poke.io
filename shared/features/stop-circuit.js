@@ -161,9 +161,7 @@ function circuitRow(seed, town, slot) {
  */
 export function circuitFor(world, cyc) {
   if (!isObject(world)) return [];
-  const towns = Array.isArray(world.towns)
-    ? world.towns.filter(t => t && finite(t.x) && finite(t.y))
-    : [];
+  const towns = Array.isArray(world.towns) ? world.towns.filter(t => t && finite(t.x) && finite(t.y)) : [];
   if (!towns.length) return [];
   const total = towns.length;
   const start = hash32(world.seed, SALT, cyc, 'i') % total;
@@ -341,13 +339,7 @@ export function input(world, p, msg) {
 
 /** Compact snapshot rows: [slot, townId, x, y, truncatedTownName] for at most SLOTS stops. */
 function snapshotRows(st) {
-  return st.rows.slice(0, SLOTS).map(r => [
-    r.slot | 0,
-    r.town | 0,
-    r.x | 0,
-    r.y | 0,
-    String(r.n || '').slice(0, NAME_MAX),
-  ]);
+  return st.rows.slice(0, SLOTS).map(r => [r.slot | 0, r.town | 0, r.x | 0, r.y | 0, String(r.n || '').slice(0, NAME_MAX)]);
 }
 
 /** Compact progress rows: [playerId, 3-bit mask] for at most ROW_MAX living humans. */

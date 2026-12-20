@@ -7,32 +7,28 @@ const TOKEN_MAX = 10000;
 
 const META = Object.freeze([
   Object.freeze({
-    id: 'trailblazers', n: 'Trailblazers', tint: 'green',
-    rows: Object.freeze([
-      Object.freeze({ n: 'Trail Pennant', need: 3, glyph: '▲' }),
-      Object.freeze({ n: 'Summit Banner', need: 8, glyph: '★' }),
-    ]),
+    id: 'trailblazers',
+    n: 'Trailblazers',
+    tint: 'green',
+    rows: Object.freeze([Object.freeze({ n: 'Trail Pennant', need: 3, glyph: '▲' }), Object.freeze({ n: 'Summit Banner', need: 8, glyph: '★' })]),
   }),
   Object.freeze({
-    id: 'collectors', n: "Collectors' Circle", tint: 'amber',
-    rows: Object.freeze([
-      Object.freeze({ n: 'Keepsake Pouch', need: 3, glyph: '◆' }),
-      Object.freeze({ n: 'Vault Crest', need: 8, glyph: '✦' }),
-    ]),
+    id: 'collectors',
+    n: "Collectors' Circle",
+    tint: 'amber',
+    rows: Object.freeze([Object.freeze({ n: 'Keepsake Pouch', need: 3, glyph: '◆' }), Object.freeze({ n: 'Vault Crest', need: 8, glyph: '✦' })]),
   }),
   Object.freeze({
-    id: 'iron-league', n: 'Iron League', tint: 'info',
-    rows: Object.freeze([
-      Object.freeze({ n: 'Iron Gauntlet', need: 3, glyph: '✚' }),
-      Object.freeze({ n: 'League Crown', need: 8, glyph: '♛' }),
-    ]),
+    id: 'iron-league',
+    n: 'Iron League',
+    tint: 'info',
+    rows: Object.freeze([Object.freeze({ n: 'Iron Gauntlet', need: 3, glyph: '✚' }), Object.freeze({ n: 'League Crown', need: 8, glyph: '♛' })]),
   }),
   Object.freeze({
-    id: 'horizon', n: 'Horizon Club', tint: 'gold',
-    rows: Object.freeze([
-      Object.freeze({ n: 'Ridge Flag', need: 3, glyph: '➤' }),
-      Object.freeze({ n: 'Horizon Star', need: 8, glyph: '✧' }),
-    ]),
+    id: 'horizon',
+    n: 'Horizon Club',
+    tint: 'gold',
+    rows: Object.freeze([Object.freeze({ n: 'Ridge Flag', need: 3, glyph: '➤' }), Object.freeze({ n: 'Horizon Star', need: 8, glyph: '✧' })]),
   }),
 ]);
 
@@ -114,7 +110,7 @@ export function drawWorld(ctx, cam, state) {
     const tint = tintOf(meta.tint);
     const ax = pr.x + radius * 0.55;
     const ay = pr.y - radius - 18 / z;
-    const bob = Math.sin(now / 260 + state.id) * 1.2 / z;
+    const bob = (Math.sin(now / 260 + state.id) * 1.2) / z;
     const topY = ay - 20 / z + bob;
     const w = 14 / z;
     const h = 9 / z;
@@ -193,7 +189,10 @@ function panelStyle() {
 }
 
 function buttonStyle(disabled) {
-  return `margin:2px;padding:2px 6px;font:11px sans-serif;border:1px solid ${COLORS.trim};border-radius:3px;background:${COLORS.goldTint};color:${COLORS.ink};cursor:pointer;` + (disabled ? 'opacity:0.45;' : '');
+  return (
+    `margin:2px;padding:2px 6px;font:11px sans-serif;border:1px solid ${COLORS.trim};border-radius:3px;background:${COLORS.goldTint};color:${COLORS.ink};cursor:pointer;` +
+    (disabled ? 'opacity:0.45;' : '')
+  );
 }
 
 function bindEl(el) {
@@ -216,7 +215,11 @@ function ensureEl() {
   }
   let el = null;
   if (typeof document.getElementById === 'function') {
-    try { el = document.getElementById('feat-club-flair'); } catch (err) { el = null; }
+    try {
+      el = document.getElementById('feat-club-flair');
+    } catch (err) {
+      el = null;
+    }
   }
   if (!el) {
     try {
@@ -263,15 +266,16 @@ function onPanelClick(ev) {
 }
 
 function buttonHtml(op, attr, value, label, disabled) {
-  return '<button type="button" data-op="' + op + '" data-' + attr + '="' + value + '"' +
-    (disabled ? ' disabled' : '') + ' style="' + buttonStyle(disabled) + '">' + label + '</button>';
+  return '<button type="button" data-op="' + op + '" data-' + attr + '="' + value + '"' + (disabled ? ' disabled' : '') + ' style="' + buttonStyle(disabled) + '">' + label + '</button>';
 }
 
 function buildHtml(state) {
   const me = state && state.me;
   const parts = [];
   parts.push('<div style="font-weight:700;margin-bottom:4px;">' + TITLE + '</div>');
-  parts.push('<div style="margin-bottom:6px;line-height:1.35;">Pick a club, then earn tokens from discoveries, relics, pickups and knockouts. 3 tokens unlock the first flair, 8 tokens unlock the second.</div>');
+  parts.push(
+    '<div style="margin-bottom:6px;line-height:1.35;">Pick a club, then earn tokens from discoveries, relics, pickups and knockouts. 3 tokens unlock the first flair, 8 tokens unlock the second.</div>',
+  );
   if (!me) parts.push('<div style="margin-bottom:6px;font-weight:700;">Club Flair: spectating</div>');
   const clubButtons = [];
   for (let i = 0; i < META.length; i++) {

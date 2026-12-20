@@ -90,11 +90,21 @@ test('factories: state innermost with default Base and constructor; outer mixins
 
   const LookupClass = WorldCoreLookup(class {});
   assert.doesNotMatch(LookupClass.toString(), /constructor\s*\(/);
-  assert.deepEqual(Object.getOwnPropertyNames(LookupClass.prototype).filter(n => n !== 'constructor').sort(), [...LOOKUP].sort());
+  assert.deepEqual(
+    Object.getOwnPropertyNames(LookupClass.prototype)
+      .filter(n => n !== 'constructor')
+      .sort(),
+    [...LOOKUP].sort(),
+  );
 
   const PlayersClass = WorldCorePlayers(class {});
   assert.doesNotMatch(PlayersClass.toString(), /constructor\s*\(/);
-  assert.deepEqual(Object.getOwnPropertyNames(PlayersClass.prototype).filter(n => n !== 'constructor').sort(), [...PLAYERS].sort());
+  assert.deepEqual(
+    Object.getOwnPropertyNames(PlayersClass.prototype)
+      .filter(n => n !== 'constructor')
+      .sort(),
+    [...PLAYERS].sort(),
+  );
 
   for (const [name, src] of [
     ['core-state.js', stateSrc],

@@ -146,9 +146,7 @@ function drawLastLine(ctx, y, left, row) {
   ctx.fillStyle = COLORS.muted;
   const label = `Last: ${row.last}`;
   const baseY = y + 31;
-  const canClip = typeof ctx.beginPath === 'function'
-    && typeof ctx.rect === 'function'
-    && typeof ctx.clip === 'function';
+  const canClip = typeof ctx.beginPath === 'function' && typeof ctx.rect === 'function' && typeof ctx.clip === 'function';
   if (!canClip) {
     ctx.fillText(label, left, baseY);
     return;

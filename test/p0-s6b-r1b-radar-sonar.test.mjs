@@ -6,11 +6,30 @@ import * as scanPart from '../shared/features/parts/radar-sonar/scan.js';
 import * as hooksPart from '../shared/features/parts/radar-sonar/hooks.js';
 
 const NAMES = [
-  'RADAR_CD', 'RADAR_R', 'RADAR_R2', 'BLIP_MAX', 'HUMANS_MAX', 'NAME_MAX', 'TXT',
-  'finite', 'human', 'livingHuman', 'nowOf', 'spName', 'pushTxt', 'distance2',
-  'bearingDeg', 'blipFor', 'formatBlips', 'compareFound', 'init', 'scan', 'input', 'snapshot',
+  'RADAR_CD',
+  'RADAR_R',
+  'RADAR_R2',
+  'BLIP_MAX',
+  'HUMANS_MAX',
+  'NAME_MAX',
+  'TXT',
+  'finite',
+  'human',
+  'livingHuman',
+  'nowOf',
+  'spName',
+  'pushTxt',
+  'distance2',
+  'bearingDeg',
+  'blipFor',
+  'formatBlips',
+  'compareFound',
+  'init',
+  'scan',
+  'input',
+  'snapshot',
 ];
-const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
+const read = rel => readFileSync(new URL(rel, import.meta.url), 'utf8');
 
 function mkWorld() {
   const players = new Map();
@@ -41,7 +60,9 @@ test('partition and export parity', () => {
   assert.ok(hookSrc.includes('const states = new WeakMap();'));
   assert.ok(hookSrc.includes('function ensureState(world)'));
   assert.ok(!hookSrc.includes('export function scan(') && !hookSrc.includes('export function distance2'));
-  const names = Object.keys(parent).filter((k) => k !== 'default').sort();
+  const names = Object.keys(parent)
+    .filter(k => k !== 'default')
+    .sort();
   assert.equal(names.length, 22);
   assert.deepEqual(names, [...NAMES].sort());
   for (const name of Object.keys(scanPart)) assert.equal(parent[name], scanPart[name], name);

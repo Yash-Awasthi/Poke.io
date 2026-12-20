@@ -17,8 +17,12 @@ function fixture() {
     species: {},
   };
 }
-function makeWorld() { return { d: fixture(), fx: [], players: new Map() }; }
-function human(id, moves) { return { id, name: 'Ash', sp: 'bulba', form: '', moves, x: 3, y: 4, party: [] }; }
+function makeWorld() {
+  return { d: fixture(), fx: [], players: new Map() };
+}
+function human(id, moves) {
+  return { id, name: 'Ash', sp: 'bulba', form: '', moves, x: 3, y: 4, party: [] };
+}
 
 test('parts partition old module: pure data-audit, stateful feature, thin shell', () => {
   const data = read('parts/learnset-audit/data-audit.js');
@@ -37,7 +41,12 @@ test('parts partition old module: pure data-audit, stateful feature, thin shell'
 });
 
 test('parent exposes exactly three named exports and matching default hooks', () => {
-  assert.deepEqual(Object.keys(parentNs).filter(k => k !== 'default').sort(), ['auditData', 'init', 'validateMoves']);
+  assert.deepEqual(
+    Object.keys(parentNs)
+      .filter(k => k !== 'default')
+      .sort(),
+    ['auditData', 'init', 'validateMoves'],
+  );
   assert.equal(auditData, partAudit);
   assert.equal(validateMoves, partValidate);
   assert.equal(init, partInit);
@@ -95,9 +104,13 @@ test('input ignores wrong f/op and non-living or unowned players, warns once per
   }
   const other = human(2, ['tackle']);
   input(w, other, { f: 'learnset-audit', op: 'audit' });
-  const dead = human(3, ['bogus']); dead.dead = true; w.players.set(dead.id, dead);
+  const dead = human(3, ['bogus']);
+  dead.dead = true;
+  w.players.set(dead.id, dead);
   input(w, dead, { f: 'learnset-audit', op: 'audit' });
-  const bot = human(4, ['bogus']); bot.bot = true; w.players.set(bot.id, bot);
+  const bot = human(4, ['bogus']);
+  bot.bot = true;
+  w.players.set(bot.id, bot);
   input(w, bot, { f: 'learnset-audit', op: 'audit' });
   assert.equal(w.fx.length, 0);
   input(w, p, { f: 'learnset-audit', op: 'audit' });

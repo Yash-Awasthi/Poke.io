@@ -3,9 +3,7 @@ import { CHRON, MSG, human, pushFx, rowOf, stateFor } from './shared.js';
 export function input(world, p, msg) {
   const st = stateFor(world);
   if (!st) return;
-  const me = p && world && world.players && world.players.get
-    ? world.players.get(p.id)
-    : null;
+  const me = p && world && world.players && world.players.get ? world.players.get(p.id) : null;
   if (!me || me !== p) return;
   if (!msg || typeof msg !== 'object') return;
   if (msg.op !== 'summary') return;
@@ -49,24 +47,12 @@ function livingHumans(world) {
 function hasRecord(row, hist) {
   if (hist && hist.length > 0) return true;
   if (!row) return false;
-  return (
-    row.trades > 0 ||
-    row.duelWins > 0 ||
-    row.duelLosses > 0 ||
-    row.teamWins > 0 ||
-    row.mask > 0
-  );
+  return row.trades > 0 || row.duelWins > 0 || row.duelLosses > 0 || row.teamWins > 0 || row.mask > 0;
 }
 
 function snapshotRow(row) {
   if (!row) return [0, 0, 0, 0, 0];
-  return [
-    row.trades || 0,
-    row.duelWins || 0,
-    row.duelLosses || 0,
-    row.teamWins || 0,
-    row.mask || 0,
-  ];
+  return [row.trades || 0, row.duelWins || 0, row.duelLosses || 0, row.teamWins || 0, row.mask || 0];
 }
 
 function pushHistory(out, pid, hist) {

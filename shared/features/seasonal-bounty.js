@@ -19,13 +19,11 @@ export const MSG = Object.freeze({
   bad: () => 'Not now.',
   already: () => 'Season bounty already complete this season.',
   active: (climate, have, need) => `Season bounty active: ${climate} ${have}/${need}.`,
-  accept: (season, climate, types) =>
-    `${season} bounty: ${climate} - catch or defeat ${BOUNTY.need} ${types} wild Pokemon in that climate.`,
+  accept: (season, climate, types) => `${season} bounty: ${climate} - catch or defeat ${BOUNTY.need} ${types} wild Pokemon in that climate.`,
   progress: (climate, have, need) => `Bounty progress: ${climate} ${have}/${need}.`,
   complete: climate => `Season bounty complete: ${climate}! +5x EXP, +2 bond, Rare Candy.`,
   feed: (who, season, climate) => `${who} completed the ${season} ${climate} bounty!`,
-  inspect: (season, climate, types, accepted, done, have) =>
-    `${season} bounty: ${climate} [${types}] - ${done ? 'complete' : accepted ? have + '/' + BOUNTY.need : 'not accepted'}.`,
+  inspect: (season, climate, types, accepted, done, have) => `${season} bounty: ${climate} [${types}] - ${done ? 'complete' : accepted ? have + '/' + BOUNTY.need : 'not accepted'}.`,
   none: () => 'No bounty data here.',
 });
 
@@ -132,8 +130,6 @@ function targetOfIdx(idx) {
   if (t) return t;
   return CLIMATES[0];
 }
-
-
 
 // Per-world state in a WeakMap; never touch world.featureState.
 const S = new WeakMap();
@@ -246,11 +242,7 @@ export function input(world, p, msg) {
   }
   if (op === 'inspect') {
     const season = SEASON.names[st.season] || seasonName(world.time);
-    pushTxt(
-      world,
-      me.id,
-      MSG.inspect(season, target.n, target.types.join('/'), row.accepted, row.done, row.have | 0),
-    );
+    pushTxt(world, me.id, MSG.inspect(season, target.n, target.types.join('/'), row.accepted, row.done, row.have | 0));
     return;
   }
   // Unknown ops are ignored silently.
@@ -315,7 +307,11 @@ function qualifies(world, target, ev, pid) {
 }
 
 function callReward(fn) {
-  try { fn(); } catch { /* reward failures must never disable the feature */ }
+  try {
+    fn();
+  } catch {
+    /* reward failures must never disable the feature */
+  }
 }
 
 function payRewards(world, p) {
@@ -412,12 +408,7 @@ export function snapshot(world, p) {
     for (let i = 0; i < cap; i++) {
       const pid = pids[i];
       const row = st.rows.get(pid) || { accepted: false, done: false, have: 0 };
-      rows.push([
-        safeInt(pid, 0),
-        row.accepted ? 1 : 0,
-        row.done ? 1 : 0,
-        Math.max(0, Math.min(BOUNTY.need, safeInt(row.have, 0))),
-      ]);
+      rows.push([safeInt(pid, 0), row.accepted ? 1 : 0, row.done ? 1 : 0, Math.max(0, Math.min(BOUNTY.need, safeInt(row.have, 0)))]);
     }
   }
   return { s, sn, t, n: target.n, ty, r: rows };

@@ -44,7 +44,12 @@ function exportDecls(src) {
     for (const piece of m[1].split(',')) {
       const t = piece.trim();
       if (!t) continue;
-      names.push(t.split(/\s+as\s+/).pop().trim());
+      names.push(
+        t
+          .split(/\s+as\s+/)
+          .pop()
+          .trim(),
+      );
     }
   }
   return names;
@@ -104,9 +109,9 @@ test('normal tier is the replay-neutral baseline: 0.15 + rand*0.1 and zero aim',
 });
 
 test('easy, normal, hard ordering: easy is slowest and least accurate, hard fastest and most accurate', () => {
-  const lo = (t) => BOT_TIERS[t].react[0];
-  const span = (t) => BOT_TIERS[t].react[1];
-  const aim = (t) => BOT_TIERS[t].aim;
+  const lo = t => BOT_TIERS[t].react[0];
+  const span = t => BOT_TIERS[t].react[1];
+  const aim = t => BOT_TIERS[t].aim;
   assert.ok(lo('easy') > lo('normal'));
   assert.ok(lo('normal') > lo('hard'));
   assert.ok(span('easy') > span('normal'));
@@ -142,7 +147,12 @@ test('deep equality of all three exports against parent shared/rules.js', () => 
   assert.deepEqual(BOT_TIERS, parent.BOT_TIERS);
   assert.deepEqual(BOT_TIER_NAMES, parent.BOT_TIER_NAMES);
   assert.deepEqual(BOT_FEEL, parent.BOT_FEEL);
-  assert.deepEqual(Object.keys(part).sort(), Object.keys(parent).filter((k) => EXPORT_NAMES.includes(k)).sort());
+  assert.deepEqual(
+    Object.keys(part).sort(),
+    Object.keys(parent)
+      .filter(k => EXPORT_NAMES.includes(k))
+      .sort(),
+  );
 });
 
 test('BOT_FEEL match against parent also holds by identity of values and key order', () => {
@@ -156,10 +166,7 @@ test('BOT_FEEL match against parent also holds by identity of values and key ord
 
 test('rules-bots does not own water, boss, stalemate or arena slices', async () => {
   const src = normalize(await readFile(partPath, 'utf8'));
-  const foreign = [
-    'WATER', 'WATER_RULE', 'BOSS', 'BOSS_RULE', 'STALEMATE', 'STALEMATE_RULE',
-    'ARENA', 'ARENA_RULE', 'arenaSoftMul',
-  ];
+  const foreign = ['WATER', 'WATER_RULE', 'BOSS', 'BOSS_RULE', 'STALEMATE', 'STALEMATE_RULE', 'ARENA', 'ARENA_RULE', 'arenaSoftMul'];
   for (const name of foreign) {
     assert.equal(new RegExp(`\\b${name}\\b`).test(src), false, `${name} belongs to another rules part`);
   }
@@ -196,7 +203,7 @@ test('slice partition: parent monolith lines 210-223 match rules-bots.js byte-fo
 
 test('partition across rules parts: no sibling exports a bot name and no gap in parent exports', async () => {
   const names = ['rules-core.js', 'rules-progression.js', 'rules-arena.js'];
-  const present = names.filter((f) => existsSync(path.join(root, 'shared', f)));
+  const present = names.filter(f => existsSync(path.join(root, 'shared', f)));
   if (present.length === 0) return;
   const declared = new Map();
   for (const file of ['rules-bots.js', ...present]) {

@@ -11,15 +11,7 @@ const worlds = new WeakMap();
 
 /** Whether an entity is a live human trainer that can interact with weather fronts. */
 function isHuman(p) {
-  return !!p
-    && !p.wild
-    && !p.npc
-    && !p.bot
-    && !p.dead
-    && p.hp > 0
-    && !p.duel
-    && Number.isFinite(p.x)
-    && Number.isFinite(p.y);
+  return !!p && !p.wild && !p.npc && !p.bot && !p.dead && p.hp > 0 && !p.duel && Number.isFinite(p.x) && Number.isFinite(p.y);
 }
 
 /** Queue a client event on the world's fx channel when one exists (smoke fakes may omit it). */

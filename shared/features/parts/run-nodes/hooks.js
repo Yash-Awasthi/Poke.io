@@ -48,15 +48,7 @@ function input(world, p, msg) {
   if (op === 'choose') {
     const row = st.rows.get(me.id) || null;
     const i = msg.i;
-    if (
-      !row ||
-      !row.active ||
-      row.room != null ||
-      !Array.isArray(row.offer) ||
-      row.offer.length < 2 ||
-      !Number.isInteger(i) ||
-      (i !== 0 && i !== 1)
-    ) {
+    if (!row || !row.active || row.room != null || !Array.isArray(row.offer) || row.offer.length < 2 || !Number.isInteger(i) || (i !== 0 && i !== 1)) {
       say(world, me, MSG.badChoice(), row);
       return;
     }

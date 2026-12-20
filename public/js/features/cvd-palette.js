@@ -77,14 +77,18 @@ let lastPanelAt = -Infinity;
 
 /** Normalize a custom-property background value for map lookup. */
 function normalizeBg(value) {
-  const raw = String(value == null ? '' : value).trim().toLowerCase();
+  const raw = String(value == null ? '' : value)
+    .trim()
+    .toLowerCase();
   if (!raw) return '';
   return raw.replace(/\s+/g, '');
 }
 
 /** Convert a hex colour to rgba() at the given alpha; returns the input when invalid. */
 function hexToRgba(hex, alpha) {
-  const h = String(hex == null ? '' : hex).trim().replace('#', '');
+  const h = String(hex == null ? '' : hex)
+    .trim()
+    .replace('#', '');
   if (h.length !== 6) return String(hex == null ? '' : hex);
   const n = parseInt(h, 16);
   if (!Number.isFinite(n)) return String(hex == null ? '' : hex);
@@ -121,14 +125,28 @@ function buildCss() {
     const fg = pal[1];
     const sub = pal[2];
     parts.push(
-      "html[data-cvd='on'] [" + TYPE_ATTR + "='" + type + "']{" +
-        '--pk-type-bg:' + bg + ' !important;' +
-        '--pk-type-fg:' + fg + ' !important;' +
-        '--pk-type-sub:' + sub + ' !important;' +
-        'background-image:' + patternCss(pat) + ' !important;' +
+      "html[data-cvd='on'] [" +
+        TYPE_ATTR +
+        "='" +
+        type +
+        "']{" +
+        '--pk-type-bg:' +
+        bg +
+        ' !important;' +
+        '--pk-type-fg:' +
+        fg +
+        ' !important;' +
+        '--pk-type-sub:' +
+        sub +
+        ' !important;' +
+        'background-image:' +
+        patternCss(pat) +
+        ' !important;' +
         'background-size:auto !important;' +
-        'border-color:' + sub + ';' +
-      '}'
+        'border-color:' +
+        sub +
+        ';' +
+        '}',
     );
   }
   const statusNames = Object.keys(STATUS_UI);
@@ -136,17 +154,9 @@ function buildCss() {
     const status = statusNames[i];
     const pat = CVD_PATTERN[(i + 3) % CVD_PATTERN.length];
     if (!pat) continue;
-    parts.push(
-      "html[data-cvd='on'] [" + STATUS_ATTR + "='" + status + "']{" +
-        'background-image:' + patternCss(pat) + ' !important;' +
-        'background-size:auto !important;' +
-      '}'
-    );
+    parts.push("html[data-cvd='on'] [" + STATUS_ATTR + "='" + status + "']{" + 'background-image:' + patternCss(pat) + ' !important;' + 'background-size:auto !important;' + '}');
   }
-  parts.push(
-    "html[data-cvd='on'] [" + TYPE_ATTR + "]," +
-    "html[data-cvd='on'] [" + STATUS_ATTR + "]{letter-spacing:0.02em;}"
-  );
+  parts.push("html[data-cvd='on'] [" + TYPE_ATTR + '],' + "html[data-cvd='on'] [" + STATUS_ATTR + ']{letter-spacing:0.02em;}');
   return parts.join('\n');
 }
 
@@ -225,9 +235,7 @@ function ensureToggle(doc) {
 function resolveType(el) {
   if (!el) return '';
   const style = el.style;
-  const rawBg = style && typeof style.getPropertyValue === 'function'
-    ? style.getPropertyValue('--pk-type-bg')
-    : '';
+  const rawBg = style && typeof style.getPropertyValue === 'function' ? style.getPropertyValue('--pk-type-bg') : '';
   const bg = normalizeBg(rawBg);
   if (bg) {
     const byBg = BG_TO_TYPE.get(bg);

@@ -7,21 +7,62 @@ import * as hooks from '../shared/features/parts/type-font/hooks.js';
 import { REGIONS } from '../shared/regions.js';
 
 const NAMES = [
-  'TYPE_KEYS', 'FONT_R', 'SHOW_R', 'SHOW_CAP', 'ATTUNE_CD', 'OFFSET', 'ORB_DX',
-  'HUMANS_MAX', 'FONT_DONE', 'TXT', 'hash32', 'finite', 'human', 'trainerName',
-  'maskOf', 'attunedCount', 'hasFontBit', 'withFontBit', 'squaredDistance',
-  'withinRadius', 'validFont', 'playerCoords', 'compareFontRegion', 'compareIds',
-  'pushFx', 'pushTxt', 'pushFeed', 'townsForRegion', 'buildFonts', 'stateOf',
-  'init', 'rowOf', 'nearestFont', 'input', 'snapshot',
+  'TYPE_KEYS',
+  'FONT_R',
+  'SHOW_R',
+  'SHOW_CAP',
+  'ATTUNE_CD',
+  'OFFSET',
+  'ORB_DX',
+  'HUMANS_MAX',
+  'FONT_DONE',
+  'TXT',
+  'hash32',
+  'finite',
+  'human',
+  'trainerName',
+  'maskOf',
+  'attunedCount',
+  'hasFontBit',
+  'withFontBit',
+  'squaredDistance',
+  'withinRadius',
+  'validFont',
+  'playerCoords',
+  'compareFontRegion',
+  'compareIds',
+  'pushFx',
+  'pushTxt',
+  'pushFeed',
+  'townsForRegion',
+  'buildFonts',
+  'stateOf',
+  'init',
+  'rowOf',
+  'nearestFont',
+  'input',
+  'snapshot',
 ];
-const CUTS = { geom: [[1, 23], [27, 176], [210, 233]], hooks: [[25, 25], [177, 209], [235, 373]] };
+const CUTS = {
+  geom: [
+    [1, 23],
+    [27, 176],
+    [210, 233],
+  ],
+  hooks: [
+    [25, 25],
+    [177, 209],
+    [235, 373],
+  ],
+};
 
 function cutSet(ranges) {
   const out = new Set();
-  for (const [a, b] of ranges) for (let i = a; i <= b; i++) {
-    assert.ok(!out.has(i), `overlap at ${i}`);
-    out.add(i);
-  }
+  for (const [a, b] of ranges)
+    for (let i = a; i <= b; i++) {
+      assert.ok(!out.has(i), `overlap at ${i}`);
+      out.add(i);
+    }
   return out;
 }
 
@@ -52,10 +93,16 @@ test('parts partition old lines and own STATE / build+nearest', () => {
 
 test('parent re-exports all 35 names once and keeps default hooks', () => {
   assert.equal(NAMES.length, 35);
-  const pNames = Object.keys(parent).filter(k => k !== 'default').sort();
+  const pNames = Object.keys(parent)
+    .filter(k => k !== 'default')
+    .sort();
   assert.deepEqual(pNames, [...NAMES].sort());
-  const g = Object.keys(geom).filter(k => k !== 'default').sort();
-  const h = Object.keys(hooks).filter(k => k !== 'default').sort();
+  const g = Object.keys(geom)
+    .filter(k => k !== 'default')
+    .sort();
+  const h = Object.keys(hooks)
+    .filter(k => k !== 'default')
+    .sort();
   for (const n of g) assert.ok(!h.includes(n), `duplicate ${n}`);
   assert.deepEqual([...g, ...h].sort(), [...NAMES].sort());
   const d = parent.default;
@@ -83,7 +130,13 @@ test('snapshot {f,r} order, SHOW_CAP sort/truncation and undefined branches', ()
   assert.deepEqual(Object.keys(snap), ['f', 'r']);
   assert.equal(geom.SHOW_CAP, 6);
   assert.equal(snap.f.length, Math.min(6, fonts.length));
-  assert.deepEqual(snap.f.map(row => row[0]), fonts.map(f => f.r).sort((a, b) => a - b).slice(0, 6));
+  assert.deepEqual(
+    snap.f.map(row => row[0]),
+    fonts
+      .map(f => f.r)
+      .sort((a, b) => a - b)
+      .slice(0, 6),
+  );
   assert.deepEqual(snap.r, [['p1', 0, first.r, 0, 0]]);
   const empty = makeWorld(7);
   hooks.init(empty);
@@ -106,7 +159,10 @@ test('offer attunes nearest font and pushes text then feed', () => {
   assert.equal(p.fonts, geom.withFontBit(0, 0));
   assert.equal(state.rows.get('p2').attuned, 1);
   assert.equal(state.rows.get('p2').cdUntil, geom.ATTUNE_CD);
-  assert.deepEqual(world.fx.map(e => e.k), ['txt', 'feed']);
+  assert.deepEqual(
+    world.fx.map(e => e.k),
+    ['txt', 'feed'],
+  );
   assert.equal(world.fx[0].s, geom.TXT.attuned(first.type, 1));
   assert.equal(world.fx[1].s, geom.TXT.worldFirst('Misty', first.type));
   assert.deepEqual(Object.keys(parent.snapshot(world)), ['f', 'r']);

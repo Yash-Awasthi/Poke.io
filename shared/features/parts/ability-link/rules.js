@@ -13,19 +13,7 @@ export const LINK = {
 
 export const THORNS = ['contact', 'spiky', 'gooey', 'poisonTouch', 'aftermath', 'stench'];
 export const POWER_SELF = ['atk', 'spa', 'power', 'pinchAll', 'parentalBond'];
-export const POWER_AMP = [
-  'technician',
-  'ironFist',
-  'strongJaw',
-  'sharpness',
-  'toughClaws',
-  'megaLauncher',
-  'reckless',
-  'sniper',
-  'superLuck',
-  'tintedLens',
-  'sheerForce',
-];
+export const POWER_AMP = ['technician', 'ironFist', 'strongJaw', 'sharpness', 'toughClaws', 'megaLauncher', 'reckless', 'sniper', 'superLuck', 'tintedLens', 'sheerForce'];
 export const GUARD_A = ['resist', 'filter', 'multiscale', 'furCoat', 'iceScales', 'fluffy'];
 export const GUARD_B = ['sturdy', 'noCrit', 'magicGuard', 'shortStatus'];
 

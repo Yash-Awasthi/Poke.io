@@ -3,14 +3,7 @@
 // receiving a Rare Candy orb at their feet. Stop positions are always recomputed from world.seed and
 // world.towns; client coordinates and client timers are never trusted. Per-world state lives in a
 // WeakMap and cooldown math uses world.time only: deterministic, no RNG, no clocks, no DOM.
-import {
-  RESEARCH_STOP,
-  RESEARCH_STOP_FEED,
-  researchStops,
-  stopReady,
-  stopCooldownLeft,
-  claimResearchStop,
-} from '../researchStops.js';
+import { RESEARCH_STOP, RESEARCH_STOP_FEED, researchStops, stopReady, stopCooldownLeft, claimResearchStop } from '../researchStops.js';
 
 const NEAR_MAX = 8; // maximum nearest-stop rows exposed in the snapshot
 const NAME_MAX = 20; // maximum town-name length kept per snapshot row
@@ -118,9 +111,7 @@ function isLivingHuman(p) {
 /** The world's player map when it exposes Map-like access, otherwise null. */
 function playerMap(world) {
   const players = world && world.players;
-  return players && typeof players.get === 'function' && typeof players.values === 'function'
-    ? players
-    : null;
+  return players && typeof players.get === 'function' && typeof players.values === 'function' ? players : null;
 }
 
 /** Resolve the authoritative actor record from the live player map, falling back to the passed object. */
@@ -203,9 +194,7 @@ function stopStatus(ledger, stopId, now) {
 
 /** Personal claim confirmation line for a stop. */
 function claimLine(stop) {
-  return typeof RESEARCH_STOP_FEED.claimed === 'function'
-    ? RESEARCH_STOP_FEED.claimed(stop.n)
-    : MSG.claimed(stop.n);
+  return typeof RESEARCH_STOP_FEED.claimed === 'function' ? RESEARCH_STOP_FEED.claimed(stop.n) : MSG.claimed(stop.n);
 }
 
 /** Personal cooling line built from the authoritative remaining seconds. */
@@ -335,14 +324,7 @@ function nearRow(st, q, now) {
   if (!stop) return null;
   const status = stopStatus(ledgerOf(st, q.id), stop.id, now);
   const left = Math.ceil(status.left);
-  return [
-    actorId(q),
-    stop.id | 0,
-    Math.round(stop.x) | 0,
-    Math.round(stop.y) | 0,
-    Math.max(0, Number.isFinite(left) ? left : 0) | 0,
-    String(stop.n).slice(0, NAME_MAX),
-  ];
+  return [actorId(q), stop.id | 0, Math.round(stop.x) | 0, Math.round(stop.y) | 0, Math.max(0, Number.isFinite(left) ? left : 0) | 0, String(stop.n).slice(0, NAME_MAX)];
 }
 
 /** Collect up to NEAR_MAX nearest-stop rows for living humans with finite coordinates. */

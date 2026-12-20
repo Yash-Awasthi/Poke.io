@@ -125,7 +125,7 @@ test('each type ladder is sorted by level, has no duplicate move ids and caps at
   }
 });
 
-test('BR-EARLYDEPTH: every type has a level-1 entry, at least four entries by level 50 and at least four entries by level 5, with 127 entries overall (seven per type, normal eight)', () => {
+test('BR-EARLYDEPTH + tutor tuning: every type has a level-1 entry, at least four entries by level 50 and at least four entries by level 5, with 145 entries overall (eight per type, normal nine)', () => {
   let total = 0;
   for (const type of CANONICAL_TYPES) {
     const list = TYPE_TUTOR[type];
@@ -138,7 +138,7 @@ test('BR-EARLYDEPTH: every type has a level-1 entry, at least four entries by le
     assert.ok(byFifty.length >= 4, `${type} has at least 4 entries at level <= 50 (got ${byFifty.length})`);
     assert.ok(byFive.length >= 4, `${type} has at least 4 entries at level <= ${EARLY_LEVEL} (got ${byFive.length})`);
   }
-  assert.equal(total, 127, `BR-EARLYDEPTH table has 127 entries overall (got ${total})`);
+  assert.equal(total, 145, `BR-EARLYDEPTH + tutor tuning table has 145 entries overall (got ${total})`);
 });
 
 test('BR-EARLYDEPTH: existing anchor rows and levels are preserved', () => {

@@ -39,12 +39,7 @@ export function speciesOf(world, ev) {
 export function isNative(world, x, y, types) {
   const id = biomeIdAt(world, x, y);
   const biome = BIOMES[id];
-  const hit =
-    !!biome &&
-    Array.isArray(biome.types) &&
-    biome.types.length > 0 &&
-    Array.isArray(types) &&
-    types.some((t) => biome.types.includes(t));
+  const hit = !!biome && Array.isArray(biome.types) && biome.types.length > 0 && Array.isArray(types) && types.some(t => biome.types.includes(t));
   return { biome, hit };
 }
 

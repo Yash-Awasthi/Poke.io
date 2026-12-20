@@ -28,16 +28,17 @@ const RULE = `OWN marks moves matching your Pokémon's types; ${TUTOR_LABEL} mar
 const SPECTATE_TEXT = 'Move Tags: spectating';
 const WAITING_TEXT = 'Waiting for move tags...';
 const PANEL_FONT = '12px sans-serif';
-const PANEL_STYLE = [
-  `color: ${COLORS.ink}`,
-  `background: ${COLORS.paper}`,
-  `border: 2px solid ${COLORS.trim}`,
-  'padding: 6px 8px',
-  `font: ${PANEL_FONT}`,
-  'border-radius: 4px',
-  'max-width: 320px',
-  'white-space: pre-line',
-].join('; ') + ';';
+const PANEL_STYLE =
+  [
+    `color: ${COLORS.ink}`,
+    `background: ${COLORS.paper}`,
+    `border: 2px solid ${COLORS.trim}`,
+    'padding: 6px 8px',
+    `font: ${PANEL_FONT}`,
+    'border-radius: 4px',
+    'max-width: 320px',
+    'white-space: pre-line',
+  ].join('; ') + ';';
 
 const UI = { t: -1, id: null, rows: [], html: '', el: null };
 
@@ -109,9 +110,9 @@ function onSnapshot(state, f) {
 }
 
 function counts() {
-  const own = UI.rows.filter((row) => row.own).length;
-  const tutor = UI.rows.filter((row) => row.tutor).length;
-  const off = UI.rows.filter((row) => row.type && !row.own).length;
+  const own = UI.rows.filter(row => row.own).length;
+  const tutor = UI.rows.filter(row => row.tutor).length;
+  const off = UI.rows.filter(row => row.type && !row.own).length;
   return { own, tutor, off };
 }
 

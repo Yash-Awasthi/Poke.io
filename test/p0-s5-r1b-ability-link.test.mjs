@@ -7,10 +7,7 @@ import feature, * as parent from '../shared/features/ability-link.js';
 import * as rules from '../shared/features/parts/ability-link/rules.js';
 import * as hooks from '../shared/features/parts/ability-link/hooks.js';
 
-const NAMES = [
-  'LINK', 'THORNS', 'POWER_SELF', 'POWER_AMP', 'GUARD_A', 'GUARD_B',
-  'linkFor', 'init', 'playerTick', 'input', 'snapshot',
-];
+const NAMES = ['LINK', 'THORNS', 'POWER_SELF', 'POWER_AMP', 'GUARD_A', 'GUARD_B', 'linkFor', 'init', 'playerTick', 'input', 'snapshot'];
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const src = rel => readFileSync(path.join(root, rel), 'utf8');
 const rulesSrc = src('shared/features/parts/ability-link/rules.js');
@@ -18,7 +15,12 @@ const hooksSrc = src('shared/features/parts/ability-link/hooks.js');
 const parentSrc = src('shared/features/ability-link.js');
 
 test('old ranges partition into four disjoint slices covering 1-279', () => {
-  const ranges = [[1, 87], [88, 163], [164, 175], [176, 279]];
+  const ranges = [
+    [1, 87],
+    [88, 163],
+    [164, 175],
+    [176, 279],
+  ];
   const seen = new Set();
   for (const [a, b] of ranges) {
     assert.ok(a <= b);
@@ -30,8 +32,14 @@ test('old ranges partition into four disjoint slices covering 1-279', () => {
   assert.equal(seen.size, 279);
   const ruleRanges = ranges.filter(r => r[0] === 1 || r[0] === 164);
   const hookRanges = ranges.filter(r => r[0] === 88 || r[0] === 176);
-  assert.deepEqual(ruleRanges.flatMap(([a, b]) => [a, b]), [1, 87, 164, 175]);
-  assert.deepEqual(hookRanges.flatMap(([a, b]) => [a, b]), [88, 163, 176, 279]);
+  assert.deepEqual(
+    ruleRanges.flatMap(([a, b]) => [a, b]),
+    [1, 87, 164, 175],
+  );
+  assert.deepEqual(
+    hookRanges.flatMap(([a, b]) => [a, b]),
+    [88, 163, 176, 279],
+  );
 });
 
 test('rules and hooks own their declarations; hooks imports rules; no parent import', () => {
@@ -60,25 +68,29 @@ test('rules and hooks own their declarations; hooks imports rules; no parent imp
 });
 
 test('parent re-exports exactly 11 named exports equal to parts and old values', () => {
-  assert.deepEqual(Object.keys(parent).filter(k => k !== 'default').sort(), [...NAMES].sort());
-  assert.deepEqual(Object.keys(rules).sort(), [
-    'GUARD_A', 'GUARD_B', 'LINK', 'POWER_AMP', 'POWER_SELF', 'THORNS',
-    'applyOverlay', 'linkFor', 'overlayFor',
-  ]);
+  assert.deepEqual(
+    Object.keys(parent)
+      .filter(k => k !== 'default')
+      .sort(),
+    [...NAMES].sort(),
+  );
+  assert.deepEqual(Object.keys(rules).sort(), ['GUARD_A', 'GUARD_B', 'LINK', 'POWER_AMP', 'POWER_SELF', 'THORNS', 'applyOverlay', 'linkFor', 'overlayFor']);
   assert.deepEqual(Object.keys(hooks).sort(), ['init', 'input', 'playerTick', 'snapshot']);
   for (const name of NAMES) {
     const part = name in rules ? rules[name] : hooks[name];
     assert.equal(parent[name], part, name);
   }
   assert.deepEqual(parent.LINK, {
-    cadence: 18, flare: 6, range: 420, power: 1.12, guard: 1.15, fieldPower: 1,
+    cadence: 18,
+    flare: 6,
+    range: 420,
+    power: 1.12,
+    guard: 1.15,
+    fieldPower: 1,
   });
   assert.deepEqual(parent.THORNS, ['contact', 'spiky', 'gooey', 'poisonTouch', 'aftermath', 'stench']);
   assert.deepEqual(parent.POWER_SELF, ['atk', 'spa', 'power', 'pinchAll', 'parentalBond']);
-  assert.deepEqual(parent.POWER_AMP, [
-    'technician', 'ironFist', 'strongJaw', 'sharpness', 'toughClaws', 'megaLauncher',
-    'reckless', 'sniper', 'superLuck', 'tintedLens', 'sheerForce',
-  ]);
+  assert.deepEqual(parent.POWER_AMP, ['technician', 'ironFist', 'strongJaw', 'sharpness', 'toughClaws', 'megaLauncher', 'reckless', 'sniper', 'superLuck', 'tintedLens', 'sheerForce']);
   assert.deepEqual(parent.GUARD_A, ['resist', 'filter', 'multiscale', 'furCoat', 'iceScales', 'fluffy']);
   assert.deepEqual(parent.GUARD_B, ['sturdy', 'noCrit', 'magicGuard', 'shortStatus']);
 });

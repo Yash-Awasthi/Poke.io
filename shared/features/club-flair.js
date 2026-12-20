@@ -12,31 +12,19 @@ import { CLUBS } from '../clubs.js';
 export const CLUB_FLAIR = Object.freeze([
   Object.freeze({
     tint: 'green',
-    rows: Object.freeze([
-      Object.freeze({ id: 'tb-trail', n: 'Trail Pennant', need: 3, glyph: '▲' }),
-      Object.freeze({ id: 'tb-summit', n: 'Summit Banner', need: 8, glyph: '★' }),
-    ]),
+    rows: Object.freeze([Object.freeze({ id: 'tb-trail', n: 'Trail Pennant', need: 3, glyph: '▲' }), Object.freeze({ id: 'tb-summit', n: 'Summit Banner', need: 8, glyph: '★' })]),
   }),
   Object.freeze({
     tint: 'amber',
-    rows: Object.freeze([
-      Object.freeze({ id: 'cc-pouch', n: 'Keepsake Pouch', need: 3, glyph: '◆' }),
-      Object.freeze({ id: 'cc-vault', n: 'Vault Crest', need: 8, glyph: '✦' }),
-    ]),
+    rows: Object.freeze([Object.freeze({ id: 'cc-pouch', n: 'Keepsake Pouch', need: 3, glyph: '◆' }), Object.freeze({ id: 'cc-vault', n: 'Vault Crest', need: 8, glyph: '✦' })]),
   }),
   Object.freeze({
     tint: 'info',
-    rows: Object.freeze([
-      Object.freeze({ id: 'il-gauntlet', n: 'Iron Gauntlet', need: 3, glyph: '✚' }),
-      Object.freeze({ id: 'il-crown', n: 'League Crown', need: 8, glyph: '♛' }),
-    ]),
+    rows: Object.freeze([Object.freeze({ id: 'il-gauntlet', n: 'Iron Gauntlet', need: 3, glyph: '✚' }), Object.freeze({ id: 'il-crown', n: 'League Crown', need: 8, glyph: '♛' })]),
   }),
   Object.freeze({
     tint: 'gold',
-    rows: Object.freeze([
-      Object.freeze({ id: 'hz-ridge', n: 'Ridge Flag', need: 3, glyph: '➤' }),
-      Object.freeze({ id: 'hz-horizon', n: 'Horizon Star', need: 8, glyph: '✧' }),
-    ]),
+    rows: Object.freeze([Object.freeze({ id: 'hz-ridge', n: 'Ridge Flag', need: 3, glyph: '➤' }), Object.freeze({ id: 'hz-horizon', n: 'Horizon Star', need: 8, glyph: '✧' })]),
   }),
 ]);
 
@@ -44,13 +32,12 @@ export const CLUB_FLAIR = Object.freeze([
 const TXT = Object.freeze({
   unknownClub: 'Unknown club.',
   notHuman: 'Club flair is for human trainers only.',
-  pick: (c) => `Club flair set: ${c.n}.`,
-  tokenUnlock: (name) => `Club flair unlocked: ${name}.`,
-  equip: (row) => `Equipped ${row.n}.`,
-  locked: (row) => `Locked: needs ${row.need} tokens.`,
+  pick: c => `Club flair set: ${c.n}.`,
+  tokenUnlock: name => `Club flair unlocked: ${name}.`,
+  equip: row => `Equipped ${row.n}.`,
+  locked: row => `Locked: needs ${row.need} tokens.`,
   cleared: 'Flair cleared.',
-  inspect: (c, tok, count, row) =>
-    `${c.n} flair: ${tok} tokens, unlocked ${count}/2${row ? `, wearing ${row.n}` : ', none equipped'}.`,
+  inspect: (c, tok, count, row) => `${c.n} flair: ${tok} tokens, unlocked ${count}/2${row ? `, wearing ${row.n}` : ', none equipped'}.`,
   inspectNone: 'No club flair chosen.',
   feedUnlock: (who, row) => `${who} unlocked the club flair ${row.n}!`,
   unknownFlair: 'Unknown flair.',
@@ -137,10 +124,7 @@ function equippedRow(table, eq) {
 
 /** Display name for the player owning pid, falling back to an anonymous trainer. */
 function ownerName(world, pid) {
-  const owner =
-    world && world.players && typeof world.players.get === 'function'
-      ? world.players.get(pid)
-      : null;
+  const owner = world && world.players && typeof world.players.get === 'function' ? world.players.get(pid) : null;
   return owner && typeof owner.name === 'string' && owner.name ? owner.name : 'A trainer';
 }
 
@@ -155,7 +139,7 @@ export function init(world) {
 // ---------------------------------------------------------------------------
 
 function opPick(world, me, msg, st) {
-  const ci = CLUBS.findIndex((c) => c.id === msg.club);
+  const ci = CLUBS.findIndex(c => c.id === msg.club);
   if (ci < 0) {
     pushTxt(world, me.id, TXT.unknownClub);
     return;

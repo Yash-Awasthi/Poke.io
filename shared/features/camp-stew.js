@@ -254,14 +254,7 @@ export function snapshot(world) {
     const row = peekRow(st, q.id) || { oran: 0, sitrus: 0, lum: 0, cook: null };
     const cook = row.cook;
     const left = cook ? cookLeft(row) : 0;
-    out.push([
-      q.id,
-      row.oran || 0,
-      row.sitrus || 0,
-      row.lum || 0,
-      clampCups(q.stewCups),
-      left,
-    ]);
+    out.push([q.id, row.oran || 0, row.sitrus || 0, row.lum || 0, clampCups(q.stewCups), left]);
   }
   if (!out.length) return undefined;
   return { p: out };

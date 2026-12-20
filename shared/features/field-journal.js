@@ -89,7 +89,7 @@ function stampBit(region) {
 /** True when the row already carries the stamp bit for `region`. */
 function hasStamp(row, region) {
   const bit = stampBit(region);
-  return !!(row && bit && (row.stamps & bit));
+  return !!(row && bit && row.stamps & bit);
 }
 
 /** Count set bits in the non-negative stamp mask. */
@@ -235,7 +235,7 @@ function checkStamp(world, me, row, region) {
   const set = row.regions.get(region);
   if (!set || set.size < STAMP_NEED) return false;
   const bit = stampBit(region);
-  if (!bit || (row.stamps & bit)) return false;
+  if (!bit || row.stamps & bit) return false;
   row.stamps |= bit;
   world.gainBond(me, 1);
   const sx = Math.round(me.x);
@@ -252,8 +252,7 @@ function checkStamp(world, me, row, region) {
 function inspectText(row) {
   const total = row ? row.total : 0;
   const stamps = row ? row.stamps : 0;
-  const line =
-    'Field journal: ' + total + ' sketches, ' + countBits(stamps) + '/' + REGION_COUNT + ' region stamps.';
+  const line = 'Field journal: ' + total + ' sketches, ' + countBits(stamps) + '/' + REGION_COUNT + ' region stamps.';
   return line;
 }
 

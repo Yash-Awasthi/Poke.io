@@ -29,15 +29,33 @@ const TXT = Object.freeze({
   declined: 'Trade declined.',
   cancelled: 'Offer cancelled.',
   expired: 'The trade offer expired.',
-  coolLeft(s) { return 'Trade cooldown: ' + Math.ceil(s) + 's.'; },
-  busyOther(name) { return name + ' is trading cooldown.'; },
-  declinedBy(name) { return name + ' declined the trade.'; },
-  offerSent(name, what) { return 'Offer sent to ' + name + ': ' + what + ' (' + OFFER_TTL + 's).'; },
-  offerIn(name, label) { return name + ' offers a trade: ' + label + ' — accept or decline.'; },
-  item(label) { return 'held item ' + label; },
-  partner(label) { return 'partner ' + label; },
-  confirmed(name, got, gave) { return 'Confirmed trade with ' + name + ': ' + got + ' for ' + gave + '.'; },
-  feed(a, b) { return a + ' and ' + b + ' confirmed a trade!'; },
+  coolLeft(s) {
+    return 'Trade cooldown: ' + Math.ceil(s) + 's.';
+  },
+  busyOther(name) {
+    return name + ' is trading cooldown.';
+  },
+  declinedBy(name) {
+    return name + ' declined the trade.';
+  },
+  offerSent(name, what) {
+    return 'Offer sent to ' + name + ': ' + what + ' (' + OFFER_TTL + 's).';
+  },
+  offerIn(name, label) {
+    return name + ' offers a trade: ' + label + ' — accept or decline.';
+  },
+  item(label) {
+    return 'held item ' + label;
+  },
+  partner(label) {
+    return 'partner ' + label;
+  },
+  confirmed(name, got, gave) {
+    return 'Confirmed trade with ' + name + ': ' + got + ' for ' + gave + '.';
+  },
+  feed(a, b) {
+    return a + ' and ' + b + ' confirmed a trade!';
+  },
 });
 
 // Per-world feature state, keyed by the world object (never stored on the world).

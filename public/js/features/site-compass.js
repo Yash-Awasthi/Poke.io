@@ -20,16 +20,7 @@ const ARROW_R = 22;
 const ARROW_INSET = 74;
 const DISC_R = ARROW_R - 5;
 
-const DIRS = Object.freeze([
-  'east',
-  'south-east',
-  'south',
-  'south-west',
-  'west',
-  'north-west',
-  'north',
-  'north-east',
-]);
+const DIRS = Object.freeze(['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east']);
 
 const ALL_FOUND = 'All hidden sites discovered.';
 const SPECTATING = 'Site Compass: spectating';

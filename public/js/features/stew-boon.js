@@ -5,7 +5,8 @@ import { COLORS } from '../tokens.js';
 const ID = 'stew-boon';
 const TITLE = 'Stew Boons';
 const PANEL_TITLE = 'Stew Boons — eat at camp, share warmth';
-const RULE = 'Press NumpadDecimal inside your camp with a stew cup: +35% HP, +5 bond and a 30 s boon — Hearty regens 2% HP/s, Lucky drops an EXP orb on your next wild KO or catch; trainers within 130 px share +15% HP and +1 bond.';
+const RULE =
+  'Press NumpadDecimal inside your camp with a stew cup: +35% HP, +5 bond and a 30 s boon — Hearty regens 2% HP/s, Lucky drops an EXP orb on your next wild KO or catch; trainers within 130 px share +15% HP and +1 bond.';
 const BOON_NAMES = Object.freeze(['', 'Hearty', 'Lucky']);
 const KEY_LABEL = 'NumpadDecimal';
 const ROW_CAP = 4;
@@ -17,9 +18,15 @@ const CARD_X = 12;
 const CARD_DY = 140;
 const MIN_W = 260;
 const MAX_COUNT = 1000000;
-const STYLE_TEXT = 'color: ' + COLORS.ink + '; background: ' + COLORS.paper
-  + '; border: 2px solid ' + COLORS.trim + '; padding: 6px 8px; font: 12px sans-serif'
-  + '; border-radius: 4px; max-width: 320px; white-space: pre-line';
+const STYLE_TEXT =
+  'color: ' +
+  COLORS.ink +
+  '; background: ' +
+  COLORS.paper +
+  '; border: 2px solid ' +
+  COLORS.trim +
+  '; padding: 6px 8px; font: 12px sans-serif' +
+  '; border-radius: 4px; max-width: 320px; white-space: pre-line';
 
 const UI = { t: -1, id: null, row: null, html: '', el: null };
 
@@ -267,9 +274,7 @@ function ensurePanel() {
 function rowPanelLines(row) {
   const lines = [];
   lines.push(`Cups: ${row.cups}`);
-  const boon = row.boonIdx
-    ? BOON_NAMES[row.boonIdx] + ' (' + row.boonLeft + 's)'
-    : 'none';
+  const boon = row.boonIdx ? BOON_NAMES[row.boonIdx] + ' (' + row.boonLeft + 's)' : 'none';
   lines.push(`Boon: ${boon}`);
   lines.push(`Eaten: ${row.eaten}`);
   if (row.cups > 0) lines.push(`Press ${KEY_LABEL} inside your camp to eat.`);

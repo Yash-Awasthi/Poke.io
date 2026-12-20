@@ -26,7 +26,7 @@ const UI = {
 
 function resetUI(state) {
   UI.t = -1;
-  UI.id = state ? state.id ?? null : null;
+  UI.id = state ? (state.id ?? null) : null;
   UI.e = null;
   UI.b = [];
   UI.r = null;
@@ -56,9 +56,7 @@ function copyRows(rows) {
 
 function copyFragment(src) {
   const e = src && Array.isArray(src.e) ? src.e : null;
-  UI.e = e
-    ? [e[0], e[1], e[2], e[3], e[4], Array.isArray(e[5]) ? e[5].slice(0, 8) : [], e[6]]
-    : null;
+  UI.e = e ? [e[0], e[1], e[2], e[3], e[4], Array.isArray(e[5]) ? e[5].slice(0, 8) : [], e[6]] : null;
   UI.b = copyRows(src?.b);
   UI.h = copyRows(src?.h);
   const r = src && Array.isArray(src.r) && src.r.length >= 4 ? src.r : null;
@@ -156,7 +154,13 @@ function drawPill(ctx, cx, cy, text, bg, fg, alpha = 1) {
 }
 
 function drawCrown(ctx, cx, cy, s = 10) {
-  const pts = [[-s, s * 0.5], [-s, -s * 0.45], [0, s * 0.05], [s, -s * 0.45], [s, s * 0.5]];
+  const pts = [
+    [-s, s * 0.5],
+    [-s, -s * 0.45],
+    [0, s * 0.05],
+    [s, -s * 0.45],
+    [s, s * 0.5],
+  ];
   ctx.save();
   ctx.beginPath();
   ctx.moveTo(cx + pts[0][0], cy + pts[0][1]);
@@ -258,9 +262,7 @@ function drawHud(ctx, state) {
     if (open) {
       const e = UI.e;
       const joined = e[5].length;
-      const label =
-        `ARENA ${nameOf(state, e[0])} ${joined}/${e[1]} · ${e[4]}s · ` +
-        `${e[2] ? 'fee ' + e[6] + ' item(s)' : 'free'}`;
+      const label = `ARENA ${nameOf(state, e[0])} ${joined}/${e[1]} · ${e[4]}s · ` + `${e[2] ? 'fee ' + e[6] + ' item(s)' : 'free'}`;
       ctx.fillStyle = COLORS.scrim;
       ctx.fillRect(x, y, w, h);
       ctx.strokeStyle = COLORS.gold;
@@ -276,9 +278,7 @@ function drawHud(ctx, state) {
       ctx.fillStyle = COLORS.green;
       ctx.fillRect(x + 2, y + h - 5, Math.max(0, (w - 4) * frac), 3);
     } else {
-      const label =
-        `ARENA RESULT: ${nameOf(state, UI.r[2])} won ` +
-        `(${nameOf(state, UI.r[3])} runner-up)`;
+      const label = `ARENA RESULT: ${nameOf(state, UI.r[2])} won ` + `(${nameOf(state, UI.r[3])} runner-up)`;
       ctx.fillStyle = COLORS.scrim;
       ctx.fillRect(x, y, w, h);
       ctx.strokeStyle = COLORS.gold;
@@ -321,9 +321,7 @@ function panelText(state) {
   if (UI.e) {
     const e = UI.e;
     const joined = Array.isArray(e[5]) ? e[5].length : 0;
-    lines.push(
-      `Open: ${nameOf(state, e[0])} ${joined}/${e[1]}${e[2] ? ' · item fee' : ''} · ${e[4]}s`
-    );
+    lines.push(`Open: ${nameOf(state, e[0])} ${joined}/${e[1]}${e[2] ? ' · item fee' : ''} · ${e[4]}s`);
   }
   lines.push('Board:');
   const board = Array.isArray(UI.b) ? UI.b.slice(0, 8) : [];
@@ -331,9 +329,7 @@ function panelText(state) {
   else {
     for (let i = 0; i < board.length; i++) {
       const row = board[i];
-      lines.push(
-        `${i + 1}. ${nameOf(state, row[0])} — ${row[1]} events, ${row[2]} titles, ${row[3]} pts`
-      );
+      lines.push(`${i + 1}. ${nameOf(state, row[0])} — ${row[1]} events, ${row[2]} titles, ${row[3]} pts`);
     }
   }
   if (UI.r) {
@@ -366,8 +362,7 @@ function ensurePanel() {
     if (typeof el.setAttribute === 'function') el.setAttribute('aria-live', 'polite');
     else el.ariaLive = 'polite';
     stylePanel(el);
-    const hud =
-      typeof document.getElementById === 'function' ? document.getElementById('hud') : null;
+    const hud = typeof document.getElementById === 'function' ? document.getElementById('hud') : null;
     const host = hud || document.body;
     if (host && typeof host.appendChild === 'function') host.appendChild(el);
   }

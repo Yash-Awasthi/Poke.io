@@ -35,7 +35,7 @@ const PANEL_CSS = [
 ].join(';');
 
 function esc(s) {
-  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] || c));
+  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] || c);
 }
 
 function tierOf(v) {
@@ -147,7 +147,7 @@ const mod = {
     ctx.save();
     ctx.translate(row.x || 0, row.y || 0);
     if (ready) {
-      const spin = (((state.now || 0) * 0.0014) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+      const spin = ((((state.now || 0) * 0.0014) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
       ctx.rotate(spin);
       ctx.strokeStyle = GOLD;
       ctx.lineWidth = 2;

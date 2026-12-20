@@ -156,25 +156,43 @@ server.mjs sets `TICK = 50` and drives the room with `setInterval(..., TICK)`, s
 **First action**
 Record the `CPU per tick` line before and after any change, and treat 50 ms as the ceiling. `npm test` covers the per-tick budgets declared in shared/sim.js.
 
+## 8. Health and reconnect
+
+**Symptom**
+The host wants a quick liveness and tick-budget readout without a websocket client, or a player's browser loses the socket for a moment.
+
+**What you see**
+`curl http://localhost:3000/health` returns 200 JSON: `{ ok, uptimeSec, at, tick: { n, window, p50, p99, max }, memoryMB, heapMB, errors, mode, players, viewers, bots, orbs, stats }`. The console also prints a structured one-line `health ok=1 uptime_s=... players=... tick_p50_ms=... tick_p99_ms=... tick_max_ms=... heap_mb=... rss_mb=... errors=...` every 60 seconds (set `HEALTH_LOG_MS` to change the interval; `HEALTH_LOG=0` disables the periodic line). `tick.p50/p99/max` cover the most recent 240 tick durations (12 s at 20 Hz), and `tick.n` is the lifetime count.
+
+**What it means**
+On a player disconnect server/room.mjs holds the player's entity and progress for `RESUME_MS` (default 30000 ms) and logs `~ <name> (<id>) disconnected, holding ...`. The `init` message carries a `session` token; a browser that reconnects inside the grace window presents it and resumes the same player id with a `resumed: true` init (`+ <name> (<id>) resumed`). After the window expires the usual `- <name> (<id>)` leave is broadcast. Set `RESUME_MS=0` to remove immediately on disconnect.
+
+**First action**
+If `tick_p99_ms` sits near or above 50 ms, check `docs/LOAD.md` and run `node tools/load-test.mjs --gate --minutes 1 --no-sweep`. If a player stays away past the grace window their run is removed as designed; the client shows `Disconnected from server. Reconnecting...` and then `Connection lost.` after the window.
+
 ## Environment variables
 
-| Variable  | Effect                                                     |
-| --------- | ---------------------------------------------------------- |
-| `MODE`    | `br` runs Battle Royale; anything else is free-for-all.    |
-| `TEAMS`   | `1` splits the room into two sides with friendly fire off. |
-| `BOTS`    | Bot population target; bots yield seats as humans join.    |
-| `DAILY`   | `1` runs today's daily challenge from the UTC date.        |
-| `QUIET`   | `1` runs the room in explore mode.                         |
-| `PORT`    | Listen port; default 3000.                                 |
-| `DATA`    | Path to the data set; default `data/game.json`.            |
-| `SPRITES` | Path to the sprite directory; default `public/sprites`.    |
+| Variable        | Effect                                                                |
+| --------------- | --------------------------------------------------------------------- |
+| `MODE`          | `br` runs Battle Royale; anything else is free-for-all.               |
+| `TEAMS`         | `1` splits the room into two sides with friendly fire off.            |
+| `BOTS`          | Bot population target; bots yield seats as humans join.               |
+| `DAILY`         | `1` runs today's daily challenge from the UTC date.                   |
+| `QUIET`         | `1` runs the room in explore mode.                                    |
+| `PORT`          | Listen port; default 3000.                                            |
+| `DATA`          | Path to the data set; default `data/game.json`.                       |
+| `SPRITES`       | Path to the sprite directory; default `public/sprites`.               |
+| `RESUME_MS`     | Reconnect grace window in ms; default 30000; 0 removes on disconnect. |
+| `HEALTH_LOG_MS` | Interval for the structured health log line; default 60000.           |
+| `HEALTH_LOG`    | `0` disables the periodic health log line (the endpoint stays on).    |
 
 ## Commands used here
 
-| Command                            | Purpose                                             |
-| ---------------------------------- | --------------------------------------------------- |
-| `npm start`                        | Start the LAN server.                               |
-| `npm run fetch`                    | Download data, sprites and cries from PokeAPI.      |
-| `npm test`                         | Run the suite, including the limit tests.           |
-| `node tools/bench-tick.mjs 30 600` | Measure CPU and wire cost of one full room tick.    |
-| `curl http://localhost:3000/join`  | Print the join URLs derived from the LAN addresses. |
+| Command                             | Purpose                                               |
+| ----------------------------------- | ----------------------------------------------------- |
+| `npm start`                         | Start the LAN server.                                 |
+| `npm run fetch`                     | Download data, sprites and cries from PokeAPI.        |
+| `npm test`                          | Run the suite, including the limit tests.             |
+| `node tools/bench-tick.mjs 30 600`  | Measure CPU and wire cost of one full room tick.      |
+| `curl http://localhost:3000/join`   | Print the join URLs derived from the LAN addresses.   |
+| `curl http://localhost:3000/health` | JSON health snapshot (tick p50/p99, players, memory). |

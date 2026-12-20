@@ -1,3 +1,12 @@
+/* Self-hosted Press Start 2P (OFL, see /fonts/OFL.txt) so LAN/offline runs never depend on Google Fonts. */
+@font-face {
+  font-family: 'Press Start 2P';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/PressStart2P-Regular.ttf') format('truetype');
+}
+
 :root {
   --pk-ink: #2b2338;
   --pk-ink-soft: #4a4159;
@@ -670,6 +679,10 @@ label {
 
 .card .mvRow.known {
   background: var(--pk-sunken);
+}
+
+.card .mvRow.off .mvName {
+  color: var(--pk-muted);
 }
 
 .card .mvRow .mvLvl {
@@ -1930,6 +1943,20 @@ label {
   }
   #settings .setBox .actions {
     grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 901px) and (max-width: 960px) {
+  #spectate,
+  #toast,
+  #brBox {
+    top: 92px;
+  }
+  #hud:has(#spectate:not([hidden])) #brBox {
+    top: 132px;
+  }
+  #areaSign {
+    top: 170px;
   }
 }
 

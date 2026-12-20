@@ -17,10 +17,10 @@ const HUNT = Object.freeze({
 });
 
 const MSG = Object.freeze({
-  point: (pts) => `Hunt streak ${pts}/6.`,
-  candy: (pts) => `Hunt bounty: rare candy! (${pts}/6)`,
-  exp: (amt) => `Hunt bounty: +${amt} EXP! (4/6)`,
-  chain: (pts) => `Hunt chain complete: rare candy! (${pts}/6)`,
+  point: pts => `Hunt streak ${pts}/6.`,
+  candy: pts => `Hunt bounty: rare candy! (${pts}/6)`,
+  exp: amt => `Hunt bounty: +${amt} EXP! (4/6)`,
+  chain: pts => `Hunt chain complete: rare candy! (${pts}/6)`,
 });
 
 function feed(name) {
@@ -74,15 +74,7 @@ function peekRow(st, pid) {
 }
 
 function human(p) {
-  return (
-    !!p &&
-    !p.dead &&
-    !p.wild &&
-    !p.npc &&
-    !p.bot &&
-    Number.isFinite(p.x) &&
-    Number.isFinite(p.y)
-  );
+  return !!p && !p.dead && !p.wild && !p.npc && !p.bot && Number.isFinite(p.x) && Number.isFinite(p.y);
 }
 
 function nowOf(world) {
@@ -328,11 +320,7 @@ function buildRows(st, list) {
     const row = peekRow(st, p.id);
     if (!row) continue;
     if (!(row.total > 0 || row.pts > 0)) continue;
-    const entry = [
-      row.pts | 0,
-      row.total | 0,
-      Number.isFinite(row.last) ? row.last : 0,
-    ];
+    const entry = [row.pts | 0, row.total | 0, Number.isFinite(row.last) ? row.last : 0];
     out[keyOf(p.id)] = entry;
     any = true;
     count++;

@@ -17,16 +17,7 @@ export const NAMES = Object.freeze({
   underwater: 'Underwater Grotto',
   island: 'Secret Island',
 });
-export const DIRS = Object.freeze([
-  'east',
-  'south-east',
-  'south',
-  'south-west',
-  'west',
-  'north-west',
-  'north',
-  'north-east',
-]);
+export const DIRS = Object.freeze(['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east']);
 export const PING_CD = 3;
 export const ROW_CAP = 8;
 export const PACE = 4;
@@ -34,7 +25,7 @@ const FALLBACK_NAME = 'Hidden Site';
 
 export const MSG = Object.freeze({
   none: () => 'All hidden sites discovered.',
-  cool: (sec) => `Compass recalibrating (${sec}s).`,
+  cool: sec => `Compass recalibrating (${sec}s).`,
   ping: (dir, paces, name) => `Nearest ${name}: ${dir}, ${paces} paces.`,
   bad: () => 'The site compass cannot read right now.',
 });
@@ -50,24 +41,12 @@ export function isHuman(p) {
 }
 
 export function alive(world, p) {
-  return (
-    isHuman(p) &&
-    !p.dead &&
-    Number.isFinite(p.x) &&
-    Number.isFinite(p.y) &&
-    p.id != null
-  );
+  return isHuman(p) && !p.dead && Number.isFinite(p.x) && Number.isFinite(p.y) && p.id != null;
 }
 
 // Resolve the authoritative player row when possible; fall back to the passed object.
 export function actor(world, p) {
-  if (
-    p &&
-    p.id != null &&
-    isObj(world) &&
-    world.players &&
-    typeof world.players.get === 'function'
-  ) {
+  if (p && p.id != null && isObj(world) && world.players && typeof world.players.get === 'function') {
     const live = world.players.get(p.id);
     if (live) return live;
   }
@@ -137,12 +116,7 @@ function haveSet(p) {
 }
 
 function siteUsable(row, have) {
-  return (
-    isObj(row) &&
-    Number.isFinite(row.x) &&
-    Number.isFinite(row.y) &&
-    !have.has(row.id)
-  );
+  return isObj(row) && Number.isFinite(row.x) && Number.isFinite(row.y) && !have.has(row.id);
 }
 
 /**
@@ -223,14 +197,7 @@ function playersOf(world) {
 }
 
 function rowOf(p, near) {
-  return [
-    p.id,
-    near.site.id | 0,
-    near.dx | 0,
-    near.dy | 0,
-    Math.round(near.dist) | 0,
-    typeIdx(near.site.type),
-  ];
+  return [p.id, near.site.id | 0, near.dx | 0, near.dy | 0, Math.round(near.dist) | 0, typeIdx(near.site.type)];
 }
 
 // --- input hook -------------------------------------------------------------
@@ -275,15 +242,7 @@ export function input(world, p, msg) {
     pushTxt(world, me.id, MSG.none());
     return;
   }
-  pushTxt(
-    world,
-    me.id,
-    MSG.ping(
-      dirOf(near.dx, near.dy),
-      paceCount(near.dist),
-      siteName(near.site),
-    ),
-  );
+  pushTxt(world, me.id, MSG.ping(dirOf(near.dx, near.dy), paceCount(near.dist), siteName(near.site)));
 }
 
 // --- init and tick hooks ----------------------------------------------------

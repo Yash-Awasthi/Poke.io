@@ -13,6 +13,7 @@ Scope read: `World/` (maps, events, movement, encounters, time), `Script/` + `As
 Ranked by fit with pokeio's real-time tick, effort and player payoff. Effort: S, M, L. Priority: P1 do first, P2 next, P3 optional.
 
 ### 1. Active-partner field traits - P1, S
+
 - **Source:** `World/EncounterMaker.cs` (`GetAffectedChance`, `GetAffectedEncounter`, `ShouldCancelEncounter`, `GetAffectedLevel/Gender/Nature`).
 - **Behavior:** the lead party member's ability/item quietly rewrites wild encounters: a 50% chance to bias the roll toward one type, copy the partner's nature at 50%, flip encounter gender at 2/3, force the top level at 50%, double or halve encounter frequency, reduce it in matching weather, or cancel an encounter when the partner is 5+ levels above.
 - **Why pokeio:** `ability-link` only matters in battle and `lure-module` is an item; no walking-time payoff exists for the active partner. This makes party choice felt between fights. Pair with a HUD chip naming the active trait whenever it fires so it never reads as a bug.
@@ -20,6 +21,7 @@ Ranked by fit with pokeio's real-time tick, effort and player payoff. Effort: S,
 - **Trigger:** automatic while walking; trait chip lights when a roll is modified.
 
 ### 2. Individual coat markings - P1, S
+
 - **Source:** `Render/Images/SpindaSpotRenderer.cs`, `Render/Images/PokemonImageLoader.cs`.
 - **Behavior:** a 32-bit per-individual personality value is split into four bytes; each byte picks one spot, with its low nibble shifting X and high nibble shifting Y around an anchor for that sprite (value 8 means centre). Marks are composited over the cached sprite, so two members of one species look different forever without storing art.
 - **Why pokeio:** every same-species partner currently looks identical. A derived pattern gives each catch, hatch and trade a visible identity and makes LAN trading/duels personal. Pure client display, zero simulation risk. Distinguish shapes (blobs, bands, leaf-cuts) rather than colour alone so the marks survive colour-blind palettes.
@@ -27,6 +29,7 @@ Ranked by fit with pokeio's real-time tick, effort and player payoff. Effort: S,
 - **Trigger:** automatic on every wild, partner and camp-PC portrait; shown enlarged in the party/summary card.
 
 ### 3. Field-move permits - P1, M
+
 - **Source:** `Assets/Script/FieldMoves.txt` (`Surf_Interaction`: `CheckPartyHasMove`, `YesNoChoice`, `BufferPartyMonNickname`), `World/Overworld.cs` (`GetBlockBehaviorScript`), `World/WorldConstants.cs` (`BlocksetBlockBehavior.Surf`, `Ledge_*`, `Stair_*`).
 - **Behavior:** overworld obstacles and terrain are permissioned by a move known by a party member, with a yes/no prompt that names that member, then a short traversal state with its own movement rules and exit handling.
 - **Why pokeio:** moves currently matter only in combat. Letting a partner's known move open a crossing or clear an obstacle ties team building to exploration. pokeio's Fly costs an upgrade point; it has no party-move-gated terrain (verified by grep).
@@ -34,6 +37,7 @@ Ranked by fit with pokeio's real-time tick, effort and player payoff. Effort: S,
 - **Trigger:** stand on the shore/bramble tile and press interact (or panel button); confirm prompt with partner nickname.
 
 ### 4. Ranch hand-off with FIFO move learning - P2, M
+
 - **Source:** `Pkmn/DaycarePokemon.cs`, `Pkmn/BoxMoveset.cs` (`ShiftMovesUp`), `Pkmn/BoxPokemon.cs`.
 - **Behavior:** a deposited creature gains EXP per step and levels without prompts while tracking `LevelsGained`. On level-up it learns the newest moves: empty slots fill first; when full, the oldest move is dropped and new ones append at the bottom. Stored records omit current HP and PP, so the returned creature comes back fresh.
 - **Why pokeio:** its Day-Care (`eggs.js`) only produces eggs; the camp PC only stores. A camp ranch that progresses one benched partner through world time gives a reason to visit camp and returns a report ("+3 levels, learned X, forgot Y"), and it makes moveset maintenance part of planning.
@@ -41,6 +45,7 @@ Ranked by fit with pokeio's real-time tick, effort and player payoff. Effort: S,
 - **Trigger:** stand in your camp and press the panel action to hand off or collect.
 
 ### 5. Scene-direction scripts for staged moments - P2, L
+
 - **Source:** `Script/ScriptContext.cs` (call stack, awaits on delay/message/movement/battle-return), `Script/ScriptCommands_Field.cs` (`LockAllObjs`, `LookLastTalkedTowardsPlayer`, `MoveObj`, `AwaitObjMovement`), `Script/ScriptMovement.cs`, `World/Objs/CameraObj.cs`.
 - **Behavior:** a triggered script serialises its own steps and yields until each finishes: lock actors, walk or face them along a path, pan the camera to any object, print lines, then resume exactly where it paused.
 - **Why pokeio:** its world events are mostly instant text/fx; a tiny await-style stage lets a relic uncover, NPC greeting or boss entrance breathe without new engine architecture. Run it as a per-viewer vignette so nobody else is frozen in a shared room.
@@ -48,6 +53,7 @@ Ranked by fit with pokeio's real-time tick, effort and player payoff. Effort: S,
 - **Trigger:** talk to a marked town NPC or step on a stage tile once per day.
 
 ### 6. Sight-cone ace trainers - P2, M
+
 - **Source:** `World/Maps/MapEvents.cs` (`ObjEvent.TrainerType`, `TrainerSight`, `Flag`, `Script`), `Script/ScriptCommands_Trainer.cs` (`IsTrainerDefeated`, `DisableEventObjMovement`), `Trainer/TrainerCore.cs`; `TODO.txt` still lists trainer sight as unfinished, so treat this as a data-model idea, not a proven loop.
 - **Behavior:** fixed trainers carry a facing and a sight length; spotting the player raises an alert, faces them and starts a challenge; winning sets a defeat flag that quiets the NPC.
 - **Why pokeio:** travelling NPC trainers are wanderers; static gatekeepers at route chokepoints and town gates give places a memory and a skill check, and a win flag stops repeat ambushes.
@@ -55,6 +61,7 @@ Ranked by fit with pokeio's real-time tick, effort and player payoff. Effort: S,
 - **Trigger:** walk into the cone; rematch only after leaving and returning if the flag allows.
 
 ### 7. Training vigour (contagious, step-decayed buff) - P2, S
+
 - **Source:** `Pkmn/Pokerus.cs` (strain and days remaining packed into one byte: high nibble strain 1-15, low nibble duration `strain % 4 + 1`; infection roll 3/65536; spreads on a 1/3 roll only to immediate party neighbours, never back to the one that just passed it; expired carriers keep the strain mark as "cured" and cannot be reinfected).
 - **Behavior:** a rare, log-silent condition that boosts training gain, spreads among neighbours in the party list, and decays over time; different strains last different windows and cured individuals remember the strain.
 - **Why pokeio:** pokeio has no EV-style training, so translate the boost to level-chunk/bond gain. It rewards having a freshly caught partner in an active slot and makes party order matter. Tune the rarity far above 3/65536 for a short LAN session (for example 1/1024 per credited wild KO) and show the window clearly.
@@ -62,6 +69,7 @@ Ranked by fit with pokeio's real-time tick, effort and player payoff. Effort: S,
 - **Trigger:** random on KO; then automatic walking; shown in the party card and camp PC.
 
 ### 8. Pending evolution choice - P2, M
+
 - **Source:** `Pkmn/Evolution.cs` (static queue of `(pkmn, evoData, canCancel)`, only level-up evolutions cancelable, held Everstone check), `Render/Pkmn/EvolutionGUI.cs` (move-learning queue after evolving).
 - **Behavior:** evolution is queued instead of applied immediately; a held item blocks it; eligible evolutions can be declined and re-offer later; newly learned moves queue behind the evolution.
 - **Why pokeio:** `shared/world/progression.js` evolves automatically at level (`evolve(p, to)`). A confirm step lets players keep a form they prefer for its move pool or sprite, and a held-item block adds a use for held items. Mid-battle evolution should resolve at the next safe moment, never inside a hit.
@@ -69,6 +77,7 @@ Ranked by fit with pokeio's real-time tick, effort and player payoff. Effort: S,
 - **Trigger:** level-up that would evolve; modal or panel prompt.
 
 ### 9. Partner passport with home-ground bond nudge - P2, S
+
 - **Source:** `Core/OTInfo.cs` (original trainer name, female flag, trainer ID, secret ID, language enum), `Pkmn/PartyPokemon.cs` (`OT`, `MetLocation`, `MetLevel`, `MetDate`, `CaughtBall`), `Pkmn/Friendship.cs` (`GetAdjustedFriendship`: +1 when the current map equals the met map, +1 from Luxury Ball, x1.5 from Soothe Bell), `Player/Save.cs`, `Render/Pkmn/SummaryGUI.cs`.
 - **Behavior:** each creature records original trainer identity plus where, at what level and when it was met, and its ball. Positive bond gains get small bumps for fighting on home ground or holding a comfort item.
 - **Why pokeio:** `trade-offers.js` moves partners between players, but a traded mon carries no story. A passport gives caught, hatched and traded partners distinct provenance, travels through trades, and the home-ground nudge is a positive-only reason to take a partner back to its origin region. Keep the modifiers small and never penalise traded creatures.
@@ -76,6 +85,7 @@ Ranked by fit with pokeio's real-time tick, effort and player payoff. Effort: S,
 - **Trigger:** automatic on catch/hatch/trade; opened from the party card.
 
 ### 10. Paged dialogue reader with hold-to-accelerate - P2, S
+
 - **Source:** `Script/ScriptContext.cs` and `Script/ScriptCommands_Messages.cs` (`AwaitMessageRead` vs `AwaitMessageComplete`, `MessageScale`), `Render/GUIs/StringPrinter.cs` (about 10 chars/s normally, 70 while a button is held; `\f` waits for a press, clears the page and continues; `\v` waits and resumes on the same page), `Render/Battle/BattleGUI_Tasks.cs`.
 - **Behavior:** text reveals glyph by glyph, holding the confirm input accelerates it, one tap finishes the reveal and a second advances; control codes either clear the page or keep the current page for a short pause; the final press acknowledges.
 - **Why pokeio:** narrative already exists across relics, couriers, rivals and hunt boards, but it arrives as toasts/feed lines. A single client-only reader makes multi-line story moments readable on phone and gamepad, with a fast-forward for repeat readers and a skip preference.
@@ -83,6 +93,7 @@ Ranked by fit with pokeio's real-time tick, effort and player payoff. Effort: S,
 - **Trigger:** push of any multi-line story fx; reader auto-opens and dismisses on the last page.
 
 ### 11. Adaptive audio hand-off and positioned priority cues - P2, S
+
 - **Source:** `Sound/MusicPlayer.cs` (`BeginNewMusicAndBackupCurrentMusic`, `FadeToBackupMusic`), `Sound/SoundChannel.cs` (`Panpot`, `GetLeftVol`/`GetRightVol`, `Priority`, `GetState`), `Sound/SoundMixer.cs` (priority-sorted channel list), `Core/BackTask.cs` (fades retargeted, not stacked).
 - **Behavior:** starting a special track snapshots the current music (asset, sample offset, loop offsets, pitch, pan, priority), cuts to the special track, then restores the snapshot and fades it back in. Each one-shot voice carries volume, linear pan, pitch and priority; higher priority voices mix first and fades run per sample.
 - **Why pokeio:** `docs/AUDIO.md` describes one static 16-bar 25.6 s loop, and cues are distance-gated only and stay centred. A boss/duel/league hand-off that resumes route music at the same bar keeps the scene's energy, while panning nearby fight cues by horizontal screen offset and quietening far or lower-priority sounds makes LAN fights easier to read. Keep UI, personal and cry cues centred and offer a mono option.
@@ -90,6 +101,7 @@ Ranked by fit with pokeio's real-time tick, effort and player payoff. Effort: S,
 - **Trigger:** boss, duel, league or special music windows; every spatial cue drawn for a fight.
 
 ### 12. Condition-driven idle cadence - P3, S
+
 - **Source:** `Render/Battle/BattlePokemon.cs` (`UpdateAnimationSpeed`, `UpdateMaskColor`), `Render/Images/AnimatedImage.cs` (`SpeedModifier`, `IsPaused`).
 - **Behavior:** frozen pauses idle frames; paralysis, sleep or HP at 25% or lower halves animation speed; status tints pulse except frozen, which stays static; a substitute swaps the sprite.
 - **Why pokeio:** status is currently shown by rings and tint (`sprite-style.js` `modulationFor`, `cvd-glyphs`). Cadence adds a non-colour cue: a sleeping or badly hurt partner visibly breathes or bobs slower, and a frozen one stops entirely.

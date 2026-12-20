@@ -28,7 +28,7 @@ Flags:
 
 - `--json`: print the JSON result object only on stdout.
 - `--plain`: request plain (unstyled) sprites: sets `renderer.opts.spriteStyle = 'plain'` (and `renderer.spriteStyle = 'plain'` when that property exists). No-op on renderers that do not expose `spriteStyle`; recorded in `config.plain`.
-- `--scenario <base|night|rain|heavy>`: default `base`. Non-base mutates the harness snapshot: `night` sets `day = 0.15`; `rain` sets `day = 0.9` and all region skies to `'rain'`; `heavy` applies night plus rain. Experimental and optional; recorded in `config.scenario`; `base` is the comparable default. Unknown scenario exits 2.
+- `--scenario <base|night|rain|heavy|cave>`: default `base`. Non-base mutates the harness snapshot: `night` sets `day = 0.15`; `rain` sets `day = 0.9` and all region skies to `'rain'`; `heavy` applies night plus rain plus the Cave biome vignette; `cave` sets the Cave biome vignette in daylight (orb clear discs). Recorded in `config.scenario`; `base` is the comparable default. Every scenario is gated on the same 16 ms frame p95. Unknown scenario exits 2.
 - `--save <file>`: write the same JSON result object (UTF-8, 2-space indent, trailing newline) to `<file>`, with or without `--json`. Relative paths resolve from the repo cwd; parent directories are created.
 - `--compare <file>`: read a saved baseline JSON before launching the browser (UTF-8 or UTF-16 with BOM; `.cache/v1/frame-before.json` is UTF-16LE with BOM). Unreadable or invalid baseline prints to stderr and exits 2. Adds the `compare` object to the JSON, gates the exit code on it, and in text mode prints a `PERF-COMPARE` line after `excludes`.
 - `--gate`: explicit gate flag, recorded in `config.gate`. Exit-code gating applies to every normal run whether or not this flag is passed.
@@ -228,7 +228,30 @@ The first-frame crash documented in the earlier revision (`$('#dodgeBtn').lastCh
 - Baseline decoding: `--compare` reads a saved baseline as UTF-8 or as UTF-16 with a BOM. `.cache/v1/frame-before.json` is UTF-16LE with a BOM (`FF FE`, from PowerShell redirection) and is decoded as-is; unreadable or invalid baseline input prints to stderr and exits 2 before the browser starts.
 - Optional renderer hooks: `prepStats()` and `stats()` are read only when the renderer exposes them. The pre-V1 renderer exposes neither, so `prepStats` and `terrainStats` are `null` in the JSON and the `SPRITES` line is omitted. When `prepStats()` exists, the tool prints `SPRITES prepared=<n> variants=<n> bytes=<n> hits=<n> builds=<n> max_variants=<n> max_bytes=<n>` right after the `sprites ...` line and stores the result under `prepStats` (expected shape `{ prepared, variants, bytes, hits, builds, maxVariants, maxBytes }`).
 - `--plain`: sets `renderer.opts.spriteStyle = 'plain'` and, when that property exists, `renderer.spriteStyle = 'plain'` on the page renderer. On a renderer without `spriteStyle` it is a harmless no-op and is still recorded in `config.plain`.
-- `--scenario`: experimental and optional; default `base` leaves the harness snapshot unchanged. Non-base snapshots (`night`: `day = 0.15`; `rain`: `day = 0.9` and all region skies `'rain'`; `heavy`: night plus rain) are recorded in `config.scenario`, are not the comparable default, and unknown values exit 2.
+- `--scenario`: default `base` leaves the harness snapshot unchanged. Non-base snapshots (`night`: `day = 0.15`; `rain`: `day = 0.9` and all region skies `'rain'`; `heavy`: night plus rain plus Cave vignette; `cave`: Cave vignette in daylight) are recorded in `config.scenario`, are not the comparable default, and unknown values exit 2. Every scenario uses the same gate.
 - `--gate`: explicit gate flag recorded in `config.gate`; exit-code gating applies to every normal run regardless of the flag.
 - `--save <file>`: writes the same JSON result object as `--json` (UTF-8, 2-space indent, trailing newline), independent of `--json`; relative paths resolve from the repo cwd and parent directories are created.
 - `--self-test`: runs pure self-checks without a browser or server and prints `SELF-TEST pass=<n> fail=<n> verdict=<PASS|FAIL>`, exiting 0 on PASS and 1 on FAIL. `--help` prints usage and exits 0.
+
+## Night, cave and heavy-scenario pass (2026-12-20)
+
+`--scenario` now covers `base | night | rain | heavy | cave`; `heavy` combines night tint, rain and the Cave biome vignette, and `cave` isolates the Cave vignette in daylight. Every scenario runs the same 16 ms harness gate.
+
+Renderer changes measured by this pass:
+
+- Night tint and Cave/Haunted vignette are composed on half-resolution offscreen canvases and upscaled once, with one cached radial light sprite reused for player, town, projectile and pickup light pools (no per-light gradients).
+- Visible pickup orbs add light pools to the night canvas and punch clear discs through the Cave/Haunted vignette so orbs stay readable in dark modes.
+- `refreshLocalMini` now computes 24-row slices per frame instead of one synchronous 14400-tile refresh every 700 ms, removing the cold minimap hitch.
+- `renderer.imgs` is an LRU capped at 512 decoded images (oldest entry and its box entry evicted; active lookups refresh recency).
+
+Measured harness `frame.p95` on the authoring host (1280x800 dpr 1, 30 entities, 24 orbs, 360 timed frames):
+
+| Scenario                    | frame p95 | Result |
+| --------------------------- | --------: | ------ |
+| base                        |    5.2 ms | PASS   |
+| night                       |   11.1 ms | PASS   |
+| rain                        |    4.8 ms | PASS   |
+| heavy (night + rain + cave) |   11.8 ms | PASS   |
+| cave                        |    6.3 ms | PASS   |
+
+The live-loop `work.p95` check is host-sensitive; see `docs/NIGHTLY.md` for the scheduled gate and baseline notes.

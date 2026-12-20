@@ -11,9 +11,9 @@ const NAME_MAX = 14;
 
 const TXT = Object.freeze({
   extended: (name, n, best) => `${name} chain ${n} (best ${best}).`,
-  started: (name) => `${name} chain started.`,
+  started: name => `${name} chain started.`,
   milestone: (name, n, kind) => `Chain milestone x${n} ${name}: ${kind === 'rare-candy' ? 'Rare Candy' : 'EXP orb'} dropped!`,
-  broken: (best) => `Chain broken by a knockout — best x${best}.`,
+  broken: best => `Chain broken by a knockout — best x${best}.`,
   inspect: (n, name, best) => `Chain x${n} ${name} — best x${best}; reward every ${CHAIN_STEP}, Rare Candy every ${RARE_EVERY}.`,
   inspectEmpty: () => 'No active chain — KO or catch the same species repeatedly.',
   feed: (who, name) => `${who} chained ${FEED_AT} ${name}!`,

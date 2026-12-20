@@ -24,29 +24,38 @@ function makePlayer(id, bench = 0, extra = {}) {
   return { id, hp: 20, mh: 20, hots: [], party, ...extra };
 }
 
-test('line partition 1-124 / 126-204 and thin parent shell', () => {
-  assert.equal(eLines.length, 124);
-  assert.equal(tLines.length, 80);
+test('line partition 1-122 / 124-200 and thin parent shell', () => {
+  assert.equal(eLines.length, 122);
+  assert.equal(tLines.length, 77);
   assert.match(eLines[0], /^import \{ HOT, OWN_AOE \} from '\.\.\/\.\.\/\.\.\/rules\.js';$/);
   assert.match(eLines[2], /^export const SUSTAIN = Object\.freeze\(\{$/);
-  assert.match(eLines[83], /^export function init\(world\) \{$/);
-  assert.match(eLines[87], /^export function onEvent\(world, ev\) \{$/);
-  assert.equal(eLines[123], '}');
+  assert.match(eLines[81], /^export function init\(world\) \{$/);
+  assert.match(eLines[85], /^export function onEvent\(world, ev\) \{$/);
+  assert.equal(eLines[121], '}');
   assert.match(tLines[0], /^import \{ SUSTAIN, stateOf, benchOf, now, isHuman, isLiveHuman, pushEvent \} from '\.\/events\.js';$/);
   assert.match(tLines[2], /^export function playerTick\(world, p, dt\) \{$/);
   assert.match(tLines[18], /^export function input\(world, p, msg\) \{$/);
-  assert.match(tLines[36], /^export function snapshot\(world, p\) \{$/);
-  assert.equal(tLines[79], '}');
+  assert.match(tLines[33], /^export function snapshot\(world, p\) \{$/);
+  assert.equal(tLines[76], '}');
   assert.ok(pLines.length <= 16);
   assert.doesNotMatch(tLines.join('\n'), /function (init|onEvent)\(/);
   assert.doesNotMatch(eLines.join('\n'), /function (playerTick|input|snapshot)\(/);
 });
 
 test('SUSTAIN, exported hooks and default shape parity', () => {
-  assert.deepEqual({ ...SUSTAIN }, {
-    spillHl: 4, spillCd: 6, braceHl: 3, braceCd: 8,
-    windShield: 1.2, windCd: 10, stackCap: HOT.maxStacks, announceCd: 3,
-  });
+  assert.deepEqual(
+    { ...SUSTAIN },
+    {
+      spillHl: 4,
+      spillCd: 6,
+      braceHl: 3,
+      braceCd: 8,
+      windShield: 1.2,
+      windCd: 10,
+      stackCap: HOT.maxStacks,
+      announceCd: 3,
+    },
+  );
   assert.equal(Object.isFrozen(SUSTAIN), true);
   assert.deepEqual(Object.keys(mod).sort(), ['SUSTAIN', 'default']);
   assert.equal(mod.default.id, 'sustain-aura');
@@ -62,7 +71,9 @@ test('SUSTAIN, exported hooks and default shape parity', () => {
 test('init and onEvent spill/brace fixture parity', () => {
   assert.doesNotThrow(() => init(null));
   const world = {
-    time: 10, fx: [], players: new Map(),
+    time: 10,
+    fx: [],
+    players: new Map(),
     d: { moves: { a1: { c: 'aoe' }, s1: { c: 'status' }, q1: { c: 'quake' } } },
   };
   const a = makePlayer('a', 2);
@@ -99,7 +110,8 @@ test('playerTick second wind and input info quirk parity', () => {
   assert.equal(world.fx.length, 2);
   input(world, p, { f: 'sustain-aura', act: 'info' });
   assert.deepEqual(world.fx[2], {
-    k: 'txt', id: 'p',
+    k: 'txt',
+    id: 'p',
     s: 'Sustain: HoT ' + SUSTAIN.stackCap + '/' + SUSTAIN.stackCap + ', Spillover in 0s, Brace in 0s',
   });
 });
@@ -127,9 +139,11 @@ test('snapshot {v} empty branch, key order, dedupe and cap', () => {
   assert.deepEqual(Object.keys(snap.v.p1), ['h', 'b', 'w', 's']);
   assert.equal(
     JSON.stringify(snap),
-    '{"v":{"p1":{"h":' + h + ',"b":1,"w":10,"s":1},' +
+    '{"v":{"p1":{"h":' +
+      h +
+      ',"b":1,"w":10,"s":1},' +
       '"p4":{"h":0,"b":0,"w":0,"s":0},' +
       '"h1":{"h":1,"b":0,"w":0,"s":0},"h2":{"h":1,"b":0,"w":0,"s":0},' +
-      '"h3":{"h":1,"b":0,"w":0,"s":0},"h4":{"h":1,"b":0,"w":0,"s":0}}}'
+      '"h3":{"h":1,"b":0,"w":0,"s":0},"h4":{"h":1,"b":0,"w":0,"s":0}}}',
   );
 });

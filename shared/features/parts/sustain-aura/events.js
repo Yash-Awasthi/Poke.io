@@ -41,9 +41,7 @@ export function stateOf(world, p) {
 }
 
 export function benchOf(p) {
-  return Array.isArray(p?.party)
-    ? p.party.filter(m => m && !m.fainted && (m.hp ?? m.mh) > 0 && (m.mh || 0) > 0)
-    : [];
+  return Array.isArray(p?.party) ? p.party.filter(m => m && !m.fainted && (m.hp ?? m.mh) > 0 && (m.mh || 0) > 0) : [];
 }
 
 export function now(world) {

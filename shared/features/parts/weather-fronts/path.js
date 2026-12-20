@@ -26,7 +26,7 @@ export const MAX_SNAPSHOT_PLAYERS = 6;
 /** Wrap a world coordinate along the drift axis into the playable interior, modulo the map span. */
 function wrap(v) {
   if (!Number.isFinite(v) || SPAN <= 0) return clamp(Number.isFinite(v) ? v : EDGE, EDGE, WORLD - EDGE);
-  const m = ((v - EDGE) % SPAN + SPAN) % SPAN;
+  const m = (((v - EDGE) % SPAN) + SPAN) % SPAN;
   return clamp(EDGE + m, EDGE, WORLD - EDGE);
 }
 
@@ -54,13 +54,15 @@ export function frontsAt(seed, time) {
     const y0 = hash01(seed, 'front-y', i) * WORLD;
     const x = wrap(x0 + Math.cos(heading) * spd * t);
     const y = wrap(y0 + Math.sin(heading) * spd * t);
-    out.push(Object.freeze({
-      i,
-      k: kind,
-      x: Math.round(x),
-      y: Math.round(y),
-      r: Math.round(r),
-    }));
+    out.push(
+      Object.freeze({
+        i,
+        k: kind,
+        x: Math.round(x),
+        y: Math.round(y),
+        r: Math.round(r),
+      }),
+    );
   }
   return Object.freeze(out);
 }

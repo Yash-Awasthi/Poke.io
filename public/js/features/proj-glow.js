@@ -31,7 +31,7 @@ const COLORS = Object.freeze({
 
 const ALPHA = Object.freeze({
   outer: 0.07,
-  middle: 0.10,
+  middle: 0.1,
   inner: 0.16,
   calmOuter: 0.06,
   calmMiddle: 0.08,

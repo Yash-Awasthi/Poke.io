@@ -20,8 +20,20 @@ const STARTS = {
 };
 const CUTS = [
   { file: 'ai-util.js', ranges: [[1, 33]] },
-  { file: 'ai-spawn.js', ranges: [[34, 204], [722, 747]] },
-  { file: 'ai-behave.js', ranges: [[205, 391], [474, 587]] },
+  {
+    file: 'ai-spawn.js',
+    ranges: [
+      [34, 204],
+      [722, 747],
+    ],
+  },
+  {
+    file: 'ai-behave.js',
+    ranges: [
+      [205, 391],
+      [474, 587],
+    ],
+  },
   { file: 'ai-boss.js', ranges: [[392, 473]] },
   { file: 'ai-herd.js', ranges: [[588, 721]] },
   { file: 'ai-leader.js', ranges: [[748, 885]] },
@@ -51,7 +63,10 @@ test('P0-w2 slices partition legacy ai.js with no gaps or overlaps', () => {
   }
   for (let line = 1; line <= lines.length; line++) assert.notEqual(owner[line], null, `line ${line} has no owner`);
   const behave = CUTS.find(cut => cut.file === 'ai-behave.js');
-  assert.deepEqual(behave.ranges, [[205, 391], [474, 587]]);
+  assert.deepEqual(behave.ranges, [
+    [205, 391],
+    [474, 587],
+  ]);
   for (const [name, line] of Object.entries(STARTS)) {
     assert.match(lines[line - 1], new RegExp(`^    ${name}\\(`), `${name} starts at legacy line ${line}`);
   }
@@ -78,7 +93,14 @@ test('ai-behave imports resolve only to ai-util and existing modules', () => {
   }
 });
 test('steer parity with legacy WorldAi', () => {
-  for (const [dx, dy] of [[3, 4], [0, 0], [-2, 7], [1e-9, -3.5], [100, 0], [-0.4, 0.8]]) {
+  for (const [dx, dy] of [
+    [3, 4],
+    [0, 0],
+    [-2, 7],
+    [1e-9, -3.5],
+    [100, 0],
+    [-0.4, 0.8],
+  ]) {
     const [legacy, mine] = pair();
     const a = {};
     const b = {};

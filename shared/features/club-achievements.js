@@ -43,17 +43,17 @@ const MSG = Object.freeze({
   unknown: 'Unknown club.',
   dead: 'Not while you are down.',
   notInClub: 'You are not in a club.',
-  join: (c) => `LAN club: joined ${c.n} — ${c.motto}`,
-  already: (c) => `Already in ${c.n}.`,
+  join: c => `LAN club: joined ${c.n} — ${c.motto}`,
+  already: c => `Already in ${c.n}.`,
   joinFeed: (who, c) => `${who} joined ${c.n}!`,
-  left: (c) => `Left ${c.n}.`,
+  left: c => `Left ${c.n}.`,
   tierFeed: (c, row, need) => `${c.n} club achievement: ${row.label} ${need}!`,
   tierTxt: (c, row, need) => `${c.n} ${row.label} ${need} unlocked!`,
   inspect: (c, row, count, tierN, next, members) =>
     next > 0
       ? `LAN club ${c.n}: ${count} ${row.label} lifetime, next tier ${next}, ${tierN}/${TIER_BITS} tiers, ${members} members.`
       : `LAN club ${c.n}: ${count} ${row.label} lifetime, all tiers earned, ${tierN}/${TIER_BITS} tiers, ${members} members.`,
-  inspectNone: (parts) => `No LAN club joined. Club achievements: ${parts.join(', ')}.`,
+  inspectNone: parts => `No LAN club joined. Club achievements: ${parts.join(', ')}.`,
   clubTier: (c, tierN) => `${c.n} ${tierN}/${TIER_BITS}`,
 });
 
@@ -268,7 +268,7 @@ function onEvent(world, ev) {
 
 /** Join a club or switch to another one; announces the join on success. */
 function joinClub(world, st, me, msg) {
-  const ci = CLUBS.findIndex((c) => c.id === msg.club);
+  const ci = CLUBS.findIndex(c => c.id === msg.club);
   if (ci < 0) {
     pushTxt(world, me.id, MSG.unknown);
     return;

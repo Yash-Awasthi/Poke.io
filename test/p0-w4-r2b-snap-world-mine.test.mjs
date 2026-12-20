@@ -55,7 +55,10 @@ test('p0-w4 snapshot slice partition tiles 1-284 without gaps or overlaps', () =
   assert.equal((worldSrc.match(/^ {4}snapshot\(\) \{$/gm) || []).length, 1, 'snapshot() stays one method');
   assert.equal((mineSrc.match(/^ {4}mine\(p\) \{$/gm) || []).length, 1, 'mine(p) stays one method');
 
-  for (const [file, src, body] of [['snap-world.js', worldSrc, worldBody], ['snap-mine.js', mineSrc, mineBody]]) {
+  for (const [file, src, body] of [
+    ['snap-world.js', worldSrc, worldBody],
+    ['snap-mine.js', mineSrc, mineBody],
+  ]) {
     assert.ok(!/from\s+['"]\.\/(snapshot|snap-world|snap-mine)\.js['"]/.test(src), `${file} must not import legacy or sibling chunks`);
     assert.ok(!/\bconstructor\s*\(/.test(src), `${file} mixin omits constructors`);
     const imports = [...src.matchAll(/^import\s+\{([^}]+)\}\s+from\s+['"]([^'"]+)['"];$/gm)];
@@ -72,7 +75,11 @@ test('p0-w4 snapshot slice partition tiles 1-284 without gaps or overlaps', () =
 });
 
 test('WorldSnapWorld and WorldSnapMine prototypes own only their slice methods and compose over Base', () => {
-  class Base { baseMarker() { return 'base'; } }
+  class Base {
+    baseMarker() {
+      return 'base';
+    }
+  }
   const WorldMixed = WorldSnapWorld(Base);
   const MineMixed = WorldSnapMine(Base);
   assert.deepStrictEqual(Object.getOwnPropertyNames(WorldMixed.prototype), ['constructor', 'snapshot']);
@@ -140,7 +147,10 @@ test('split mixins match legacy WorldSnapshot snapshot() and mine(p) JSON, keys 
   assert.deepStrictEqual(Object.keys(bSnap), Object.keys(aSnap));
   assert.equal(bSnap.p.length, 1);
   assert.equal(bSnap.p.length, a.w.players.size);
-  assert.ok(bSnap.p.some(row => row.id === a.p.id), 'starter row present');
+  assert.ok(
+    bSnap.p.some(row => row.id === a.p.id),
+    'starter row present',
+  );
   assert.deepStrictEqual(Object.keys(bSnap.p[0]), Object.keys(aSnap.p[0]));
   assert.equal(aSnapRun.draws, bSnapRun.draws, 'snapshot() draws the same number of RNG values');
 

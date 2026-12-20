@@ -5,24 +5,27 @@ on:
     branches: [master]
   pull_request:
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
 jobs:
-  test:
-    name: test (${{ matrix.os }}, node ${{ matrix.node }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-        node: ['20.x', '24.x']
+  static:
+    name: static checks (ubuntu, node 24)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
 
       - uses: actions/setup-node@v7
         with:
-          node-version: ${{ matrix.node }}
+          node-version: '24.x'
           cache: npm
 
-      - name: 'Install (no data download: the tests use the committed fixture)'
+      - name: 'Install (no data download: tests use the committed fixture)'
         run: npm ci
 
       - name: Generate feature indexes
@@ -42,6 +45,29 @@ jobs:
 
       - name: Smoke feature registry
         run: node tools/smoke-features.mjs
+
+  test:
+    name: test (${{ matrix.os }}, node ${{ matrix.node }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: ['20.x', '24.x']
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+
+      - name: 'Install (no data download: tests use the committed fixture)'
+        run: npm ci
+
+      - name: Generate feature indexes
+        run: node tools/gen-features.mjs
 
       - name: Test (10 s message fuzz included)
         run: npm test

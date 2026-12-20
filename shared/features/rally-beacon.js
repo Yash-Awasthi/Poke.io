@@ -344,14 +344,7 @@ export function tick(world, dt) {
 function beaconRow(st) {
   const cur = st.cur;
   if (!cur) return null;
-  return [
-    cur.ph | 0,
-    cur.x | 0,
-    cur.y | 0,
-    Math.ceil(Math.max(0, num(cur.t, 0))),
-    Math.min(NEED, Math.floor(Math.max(0, num(st.charge, 0)))),
-    NEED,
-  ];
+  return [cur.ph | 0, cur.x | 0, cur.y | 0, Math.ceil(Math.max(0, num(cur.t, 0))), Math.min(NEED, Math.floor(Math.max(0, num(st.charge, 0)))), NEED];
 }
 
 /** Compact history rows, newest last, already capped at HIST_MAX. */

@@ -19,16 +19,13 @@ const normRoll = src => src.replace(/this\.roll\('[^']*', '[^']*', '[^']*'\)/g, 
 // P2-B adds a cast fx row and P1-F1 adds heal/spawn bus seams; normalize declared seams for slice parity.
 const normCast = src => {
   let out = normRoll(src);
-  out = out.replace(
-    /      this\.fx\.push\(\{\n        k: 'cast',\n(?:        [^\n]*\n)+      \}\);\n/,
-    ''
-  );
+  out = out.replace(/      this\.fx\.push\(\{\n        k: 'cast',\n(?:        [^\n]*\n)+      \}\);\n/, '');
   out = out.replace(
     `        const res = busEmit(this, 'heal', { id: p.id, v: m.hl, by: p.id, kind: 'move', move: name });
         const rv = res.payload?.v;
         const hl = Number.isFinite(rv) && rv > 0 ? rv : m.hl;
         if (!res.vetoed) for (const t of targets) this.applyHot(t, name, hl, p);`,
-    '        for (const t of targets) this.applyHot(t, name, m.hl, p);'
+    '        for (const t of targets) this.applyHot(t, name, m.hl, p);',
   );
   out = out.replace(
     `      for (const p of ts) {
@@ -41,7 +38,7 @@ const normCast = src => {
         if (busEmit(this, 'spawn', { id: p.id, round: this.round, bot: !!p.bot }).vetoed) continue;
         this.spawnTiered(p);
       }`,
-    '      for (const p of ts) if (!p.bot) this.reset(p, p.pref);\n      for (const p of ts) if (p.bot) this.spawnTiered(p);'
+    '      for (const p of ts) if (!p.bot) this.reset(p, p.pref);\n      for (const p of ts) if (p.bot) this.spawnTiered(p);',
   );
   return out;
 };
@@ -66,7 +63,10 @@ const castNormLines = splitLines(normCast(castSource));
 
 test('combat.js slice partition covers lines 1-1080 with no gaps or overlaps', () => {
   assert.equal(oldLines.length, 1080, 'combat.js baseline is 1080 lines');
-  assert.deepEqual(METHOD_SLICES, [...METHOD_SLICES].sort((a, b) => a.from - b.from));
+  assert.deepEqual(
+    METHOD_SLICES,
+    [...METHOD_SLICES].sort((a, b) => a.from - b.from),
+  );
   let next = 1;
   for (const s of METHOD_SLICES) {
     assert.equal(s.from, next, `${s.file} starts at ${s.from}, expected ${next} (gap/overlap)`);
@@ -112,7 +112,13 @@ test('factory wrapper contract, imports and method set', () => {
   const seen = new Map();
   for (const [, names, from] of castSource.matchAll(importRe)) {
     assert.ok(allowed.has(from), `unexpected import source ${from}`);
-    seen.set(from, names.split(',').map(s => s.trim()).filter(Boolean));
+    seen.set(
+      from,
+      names
+        .split(',')
+        .map(s => s.trim())
+        .filter(Boolean),
+    );
   }
   assert.deepEqual([...seen.keys()].sort(), [...allowed.keys()].sort());
   for (const [from, names] of allowed) {
@@ -130,7 +136,10 @@ test('slice method names are disjoint from the other combat.js partitions', () =
   const outside = new Set(all.filter(n => !castSet.has(n)));
   for (const n of EXPECTED) assert.ok(!outside.has(n), `${n} appears outside 280-668`);
   const outsideSource = oldLines.filter((_, i) => i < CAST_FROM - 1 || i >= CAST_TO).join('\n');
-  assert.deepEqual(methodNames(outsideSource).filter(n => castSet.has(n)), []);
+  assert.deepEqual(
+    methodNames(outsideSource).filter(n => castSet.has(n)),
+    [],
+  );
 });
 
 test('import check and mixin parity with legacy WorldCombat', async () => {
@@ -151,7 +160,9 @@ test('import check and mixin parity with legacy WorldCombat', async () => {
   assert.equal(inst.baseMarker, 1, 'Base constructor runs');
   assert.equal(Object.getPrototypeOf(Cast.prototype), Base.prototype, 'prototype chain preserved');
 
-  const castNames = Object.getOwnPropertyNames(Cast.prototype).filter(n => n !== 'constructor').sort();
+  const castNames = Object.getOwnPropertyNames(Cast.prototype)
+    .filter(n => n !== 'constructor')
+    .sort();
   assert.deepEqual(castNames, [...EXPECTED].sort());
   const legacyNames = new Set(Object.getOwnPropertyNames(WorldCombat(Base).prototype));
   for (const n of EXPECTED) {

@@ -14,8 +14,20 @@ const herdSrc = src('ai-herd.js');
 // Cut map from .loop/notes/p0-cuts.md "shared/world/ai.js (885) -> 6 files".
 const CUTS = [
   ['ai-util.js', [[1, 33]]],
-  ['ai-spawn.js', [[34, 204], [722, 747]]],
-  ['ai-behave.js', [[205, 391], [474, 587]]],
+  [
+    'ai-spawn.js',
+    [
+      [34, 204],
+      [722, 747],
+    ],
+  ],
+  [
+    'ai-behave.js',
+    [
+      [205, 391],
+      [474, 587],
+    ],
+  ],
   ['ai-boss.js', [[392, 473]]],
   ['ai-herd.js', [[588, 721]]],
   ['ai-leader.js', [[748, 885]]],
@@ -84,14 +96,23 @@ test('ai-util exports the herd notice helpers with original behavior', () => {
 });
 
 test('factory contract: outer mixins have no constructor and expose exact prototype method sets', () => {
-  for (const [name, file] of [['WorldAiBoss', bossSrc], ['WorldAiHerd', herdSrc]]) {
+  for (const [name, file] of [
+    ['WorldAiBoss', bossSrc],
+    ['WorldAiHerd', herdSrc],
+  ]) {
     assert.doesNotMatch(file, /\bconstructor\s*\(/, `${name} has no constructor`);
     assert.match(file, new RegExp(`export function ${name}\\(Base\\) \\{\\n  return class extends Base \\{\\n`));
   }
   const B = WorldAiBoss(class {});
   const H = WorldAiHerd(class {});
-  assert.deepEqual(Object.getOwnPropertyNames(B.prototype).filter(k => k !== 'constructor'), BOSS_METHODS);
-  assert.deepEqual(Object.getOwnPropertyNames(H.prototype).filter(k => k !== 'constructor'), HERD_METHODS);
+  assert.deepEqual(
+    Object.getOwnPropertyNames(B.prototype).filter(k => k !== 'constructor'),
+    BOSS_METHODS,
+  );
+  assert.deepEqual(
+    Object.getOwnPropertyNames(H.prototype).filter(k => k !== 'constructor'),
+    HERD_METHODS,
+  );
   const overlap = BOSS_METHODS.filter(m => HERD_METHODS.includes(m));
   assert.deepEqual(overlap, [], 'no duplicate methods across boss and herd chunks');
 });

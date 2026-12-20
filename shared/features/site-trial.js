@@ -64,7 +64,7 @@ export function siteOf(world, id) {
 
 export function busy(world, me) {
   if (!me) return true;
-  return !!(world && (world.over || world.mode === 'br') || me.duel || me.race);
+  return !!((world && (world.over || world.mode === 'br')) || me.duel || me.race);
 }
 
 export function sigils(world, site) {
@@ -320,21 +320,7 @@ export function snapshot(world) {
     const s2 = run.sig[2] || { x: 0, y: 0 };
     const pidNum = Number.isFinite(Number(pid)) ? Number(pid) : 0;
     const siteNum = Number.isFinite(Number(run.site)) ? Number(run.site) : 0;
-    rows.push([
-      pidNum,
-      siteNum,
-      run.x,
-      run.y,
-      run.step,
-      Math.max(0, Math.ceil(run.end - now)),
-      takenMask,
-      s0.x,
-      s0.y,
-      s1.x,
-      s1.y,
-      s2.x,
-      s2.y,
-    ]);
+    rows.push([pidNum, siteNum, run.x, run.y, run.step, Math.max(0, Math.ceil(run.end - now)), takenMask, s0.x, s0.y, s1.x, s1.y, s2.x, s2.y]);
   }
   return { r: rows };
 }

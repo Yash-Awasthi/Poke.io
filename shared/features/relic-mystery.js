@@ -24,7 +24,7 @@ const REGION_COUNT = Number.isInteger(RELIC.count) && RELIC.count > 0 ? RELIC.co
 export const MSG = Object.freeze({
   noHuman: 'Only a living human trainer can hear a relic echo.',
   busy: () => 'The relic is quiet while you are busy - finish your duel, race or battle first.',
-  notReady: r => r >= 0 && MYSTERIES[r]?.title ? `Finish the ${MYSTERIES[r].title} chain before calling its echo.` : "Complete a region's three-step mystery chain before calling its echo.",
+  notReady: r => (r >= 0 && MYSTERIES[r]?.title ? `Finish the ${MYSTERIES[r].title} chain before calling its echo.` : "Complete a region's three-step mystery chain before calling its echo."),
   far: () => "Move within 90 px of a completed region's relic to call its echo.",
   proof: () => 'The echo needs proof: return in its matching season, or win a travelling-trainer challenge first.',
   done: () => "This region's relic echo is already complete.",
@@ -306,14 +306,7 @@ function nearestCandidates(world, p, st) {
 
 function echoRow(world, p, r, row, dist, season) {
   const ready = dist <= ECHO_RANGE && proof(world, p, r) ? 1 : 0;
-  return [
-    r,
-    Math.round(row.x),
-    Math.round(row.y),
-    ready,
-    season,
-    String(MYSTERIES[r]?.title || 'Mystery').slice(0, MAX_TITLE),
-  ];
+  return [r, Math.round(row.x), Math.round(row.y), ready, season, String(MYSTERIES[r]?.title || 'Mystery').slice(0, MAX_TITLE)];
 }
 
 function utf8Bytes(text) {

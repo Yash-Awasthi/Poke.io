@@ -36,16 +36,34 @@ function makeFixture(world) {
     this.rngLog.push(value);
     return value;
   };
-  world.pick = function pick(list) { return list[(this.rand() * list.length) | 0]; };
+  world.pick = function pick(list) {
+    return list[(this.rand() * list.length) | 0];
+  };
   // Legacy draws directly on rand; the split chunk uses roll seams, so route them to the same stream in this fixture.
-  world.roll = function roll() { return this.rand(); };
-  world.expAt = function expAt(sp, lvl) { return lvl * lvl * 13 + sp.length; };
-  world.startMoves = function startMoves(form, lvl) { return ['tackle', lvl >= 10 && form !== 'sprout' ? 'spark' : 'growl']; };
-  world.recalc = function recalc(p) { p.recalcStamp = (p.recalcStamp || 0) + 1; };
-  world.freeSpot = function freeSpot(p, near, region) { return [region === 'kanto' ? 11 : 21, 31]; };
-  world.speciesRegion = function speciesRegion(sp) { return sp === 'sprout' ? 'kanto' : 'paldea'; };
-  world.formFor = function formFor(sp, rf) { return sp === 'volt' && rf === 'alt' ? 'volt-alt' : sp; };
-  world.resetEggTrack = function resetEggTrack(p) { p.eggTrackResets = (p.eggTrackResets || 0) + 1; };
+  world.roll = function roll() {
+    return this.rand();
+  };
+  world.expAt = function expAt(sp, lvl) {
+    return lvl * lvl * 13 + sp.length;
+  };
+  world.startMoves = function startMoves(form, lvl) {
+    return ['tackle', lvl >= 10 && form !== 'sprout' ? 'spark' : 'growl'];
+  };
+  world.recalc = function recalc(p) {
+    p.recalcStamp = (p.recalcStamp || 0) + 1;
+  };
+  world.freeSpot = function freeSpot(p, near, region) {
+    return [region === 'kanto' ? 11 : 21, 31];
+  };
+  world.speciesRegion = function speciesRegion(sp) {
+    return sp === 'sprout' ? 'kanto' : 'paldea';
+  };
+  world.formFor = function formFor(sp, rf) {
+    return sp === 'volt' && rf === 'alt' ? 'volt-alt' : sp;
+  };
+  world.resetEggTrack = function resetEggTrack(p) {
+    p.eggTrackResets = (p.eggTrackResets || 0) + 1;
+  };
   return world;
 }
 
@@ -101,7 +119,31 @@ test('WorldProgCreate prototype exposes only reset, makeMon and giveMon', () => 
 
 test('reset parity with legacy WorldProgression, including 8-draw RNG sequence', () => {
   const cases = [
-    { args: ['sprout', 5, null], p: { id: 42, bot: false, wild: false, npc: false, opts: { start: 3, mastery: 1, title: 'champ', shiny: true }, disc: [1, 2], relics: ['r1'], myst: [5], camp: { level: 2 }, eggs: ['e1'], incubator: { n: 1 }, hatched: 4, bd: 3, bdDist: 12, pc: [{ sp: 'ember' }], trail: [{ x: 1 }], party: ['old'], race: { n: 1 }, raceCd: 3 }, draws: 8 },
+    {
+      args: ['sprout', 5, null],
+      p: {
+        id: 42,
+        bot: false,
+        wild: false,
+        npc: false,
+        opts: { start: 3, mastery: 1, title: 'champ', shiny: true },
+        disc: [1, 2],
+        relics: ['r1'],
+        myst: [5],
+        camp: { level: 2 },
+        eggs: ['e1'],
+        incubator: { n: 1 },
+        hatched: 4,
+        bd: 3,
+        bdDist: 12,
+        pc: [{ sp: 'ember' }],
+        trail: [{ x: 1 }],
+        party: ['old'],
+        race: { n: 1 },
+        raceCd: 3,
+      },
+      draws: 8,
+    },
     { args: ['volt', 12], p: { id: 7, bot: true, wild: false, npc: false, opts: { start: 9, mastery: 4, shiny: true }, pc: [], hatched: -1 }, draws: 9 },
     { args: ['ember', 5, [9, 10]], p: { id: 9, bot: false, wild: true, npc: false, opts: { start: 9, shiny: true }, disc: null, relics: 'bad', myst: null }, draws: 8 },
     { args: ['volt', 30], p: { id: 11, bot: false, wild: false, npc: false, opts: { start: 0, title: 'ace' }, bd: undefined }, draws: 8 },
@@ -125,7 +167,14 @@ test('makeMon parity with legacy WorldProgression and unchanged RNG draw counts'
   const cases = [
     { args: ['sprout', 7], draws: 7 },
     { args: ['unknown', 0], draws: 7 },
-    { args: ['volt', 100.6, { rf: 'alt', iv: [31, 0, 15, 7, 29, 3], nat: 24, up: [1, 2, 3, 4, 5, 6], moves: ['spark', 'missing', 'growl', 'tackle', 'leaf'], hp: 5, shiny: true, bd: 12, id: 9, form: 'volt-alt' }], draws: 0 },
+    {
+      args: [
+        'volt',
+        100.6,
+        { rf: 'alt', iv: [31, 0, 15, 7, 29, 3], nat: 24, up: [1, 2, 3, 4, 5, 6], moves: ['spark', 'missing', 'growl', 'tackle', 'leaf'], hp: 5, shiny: true, bd: 12, id: 9, form: 'volt-alt' },
+      ],
+      draws: 0,
+    },
     { args: ['ember', 5, { bd: 999, tr: 'not-a-real-trait', iv: 'bad', nat: 99, up: [1, 2] }], draws: 7 },
   ];
   for (const scenario of cases) {

@@ -20,9 +20,9 @@ export const WARMUP = 24;
 const ENTITIES = 30;
 const TARGET = 16;
 const VERSION = 2;
-const SCENARIOS = ['base', 'night', 'rain', 'heavy'];
+const SCENARIOS = ['base', 'night', 'rain', 'heavy', 'cave'];
 const LIMITS = { frameP95: 16, frameP95Delta: 4, workP95: 16, workP95Delta: 5 };
-const USAGE = 'usage: node tools/frame-budget.mjs [--json] [--plain] [--save <file>] [--compare <file>] [--gate] [--scenario base|night|rain|heavy] [--self-test] [--help]';
+const USAGE = 'usage: node tools/frame-budget.mjs [--json] [--plain] [--save <file>] [--compare <file>] [--gate] [--scenario base|night|rain|heavy|cave] [--self-test] [--help]';
 const HELP = [
   USAGE,
   '',
@@ -31,7 +31,7 @@ const HELP = [
   '  --save <file>       write the JSON result to <file>, relative to the current directory',
   '  --compare <file>    compare frame and work p95 against a baseline JSON (UTF-8 or UTF-16 with BOM)',
   '  --gate              record gate mode in config (the exit code always reflects the gate)',
-  '  --scenario <name>   base | night | rain | heavy (default: base)',
+  '  --scenario <name>   base | night | rain | heavy | cave (default: base)',
   '  --self-test         run pure helper assertions without launching the server or browser',
   '  --help              show this help and exit',
 ].join('\n');
@@ -138,7 +138,11 @@ async function measure(frames, entities, warmup, plain, scenario) {
     if (Array.isArray(snap.sky)) snap.sky = snap.sky.map(() => 'rain');
   } else if (scenario === 'heavy') {
     snap.day = 0.15;
+    mine.biome = 5; // Cave vignette + night overlay + rain at once
     if (Array.isArray(snap.sky)) snap.sky = snap.sky.map(() => 'rain');
+  } else if (scenario === 'cave') {
+    snap.day = 0.95;
+    mine.biome = 5; // Cave vignette with orb clear discs in daylight
   }
 
   const load = img =>

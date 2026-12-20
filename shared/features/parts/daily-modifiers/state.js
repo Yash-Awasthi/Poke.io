@@ -1,6 +1,4 @@
-import {
-  MODS, MOD_HUNTER, MOD_LIGHT, MOD_SCAVENGER, MOD_SCHOLAR, MOD_TRAIL, goalText, planFor,
-} from './plan.js';
+import { MODS, MOD_HUNTER, MOD_LIGHT, MOD_SCAVENGER, MOD_SCHOLAR, MOD_TRAIL, goalText, planFor } from './plan.js';
 
 // Per-world runtime state, keyed by world. Never touches world.featureState.
 export const S = new WeakMap();

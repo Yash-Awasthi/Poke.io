@@ -1,12 +1,4 @@
-import {
-  AUDIT_CD,
-  MSG,
-  SNAP_MAX,
-  SNAP_COV,
-  SNAP_WEAK,
-  SNAP_BYTES,
-  auditOf,
-} from './cover.js';
+import { AUDIT_CD, MSG, SNAP_MAX, SNAP_COV, SNAP_WEAK, SNAP_BYTES, auditOf } from './cover.js';
 
 // ---------------------------------------------------------------------------
 // Per-world state

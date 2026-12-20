@@ -13,7 +13,11 @@ const METHOD = /^ {4}(?! )(?:async\s+)?(?:static\s+)?(?:get\s+|set\s+)?([A-Za-z_
 const methods = ls => [...ls.join('\n').matchAll(METHOD)].map(m => m[1]).filter(n => n !== 'constructor');
 const HIT = ['hit', 'absorb', 'contact', 'reactHit', 'stage', 'applyStatus', 'effects', 'damage'];
 const REWARD = ['raidReward', 'dropExp', 'ko'];
-const OTHER = [['combat-duel.js', 1, 279], ['combat-cast.js', 280, 668], ['combat-math.js', 669, 770]];
+const OTHER = [
+  ['combat-duel.js', 1, 279],
+  ['combat-cast.js', 280, 668],
+  ['combat-math.js', 669, 770],
+];
 const hitSrc = lines('combat-hit.js');
 const rewardSrc = lines('combat-reward.js');
 const { WorldCombatHit } = await import(pathToFileURL(path.join(dir, 'combat-hit.js')).href);
@@ -39,7 +43,10 @@ test('source partition: hit 771-991, reward 992-1080, no gaps or overlaps', () =
 });
 
 test('prototype method sets equal slices', () => {
-  const proto = C => Object.getOwnPropertyNames(C.prototype).filter(n => n !== 'constructor').sort();
+  const proto = C =>
+    Object.getOwnPropertyNames(C.prototype)
+      .filter(n => n !== 'constructor')
+      .sort();
   assert.deepEqual(proto(WorldCombatHit(Base)), [...HIT].sort());
   assert.deepEqual(proto(WorldCombatReward(Base)), [...REWARD].sort());
   const legacyProto = WorldCombat(Base).prototype;
@@ -64,8 +71,10 @@ test('no duplicate method names across six chunks', () => {
 });
 
 function runKoSample(Mixin) {
-  const calls = [], fx = [];
-  let seed = 0x9e3779b9, draws = 0;
+  const calls = [],
+    fx = [];
+  let seed = 0x9e3779b9,
+    draws = 0;
   const rand = () => {
     draws++;
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -73,30 +82,88 @@ function runKoSample(Mixin) {
   };
   const w = Object.create(Mixin.prototype);
   Object.assign(w, {
-    fx, rand, calls, mode: 'normal', tc: true, staleT: 7, staleN: 2, teamsOn: false,
-    roll(_label, _source) { return rand(); },
+    fx,
+    rand,
+    calls,
+    mode: 'normal',
+    tc: true,
+    staleT: 7,
+    staleN: 2,
+    teamsOn: false,
+    roll(_label, _source) {
+      return rand();
+    },
     players: new Map(),
-    gain(q, exp) { calls.push(['gain', q.id, exp]); },
-    spawnOrb(...args) { calls.push(['spawnOrb', ...args]); },
-    pick(list) { calls.push(['pick', list.length]); return list[0]; },
-    giveEgg(q, from) { calls.push(['giveEgg', q.id, from]); },
-    gainBond(q, amt) { calls.push(['gainBond', q.id, amt]); },
-    label(p) { return p.name; },
-    spName(p) { return p.name; },
-    expeditionFoeDefeated(p, killer) { calls.push(['expeditionFoeDefeated', p.id, killer?.id]); },
-    defenseFoeDefeated(p, killer) { calls.push(['defenseFoeDefeated', p.id, killer?.id]); },
-    scoreTeamChallenge(killer) { calls.push(['scoreTeamChallenge', killer.id]); },
+    gain(q, exp) {
+      calls.push(['gain', q.id, exp]);
+    },
+    spawnOrb(...args) {
+      calls.push(['spawnOrb', ...args]);
+    },
+    pick(list) {
+      calls.push(['pick', list.length]);
+      return list[0];
+    },
+    giveEgg(q, from) {
+      calls.push(['giveEgg', q.id, from]);
+    },
+    gainBond(q, amt) {
+      calls.push(['gainBond', q.id, amt]);
+    },
+    label(p) {
+      return p.name;
+    },
+    spName(p) {
+      return p.name;
+    },
+    expeditionFoeDefeated(p, killer) {
+      calls.push(['expeditionFoeDefeated', p.id, killer?.id]);
+    },
+    defenseFoeDefeated(p, killer) {
+      calls.push(['defenseFoeDefeated', p.id, killer?.id]);
+    },
+    scoreTeamChallenge(killer) {
+      calls.push(['scoreTeamChallenge', killer.id]);
+    },
   });
   const killer = {
-    id: 1, name: 'Red', wild: false, bot: false, dead: false, x: 100, y: 100, r: 12, mh: 200, hp: 200,
-    kills: 0, streak: 0, stat: [10, 20, 30, 40, 50, 60], st: [0, 0, 0, 0, 0, 0],
+    id: 1,
+    name: 'Red',
+    wild: false,
+    bot: false,
+    dead: false,
+    x: 100,
+    y: 100,
+    r: 12,
+    mh: 200,
+    hp: 200,
+    kills: 0,
+    streak: 0,
+    stat: [10, 20, 30, 40, 50, 60],
+    st: [0, 0, 0, 0, 0, 0],
     A: { moxie: true, moxieSpa: true, beastBoost: true, magicGuard: false },
   };
   const ally = { id: 2, name: 'Blue', wild: false, bot: false, dead: false, x: 60, y: 60, r: 12 };
   const boss = {
-    id: 10, name: 'Bossmon', wild: true, boss: true, npc: false, dead: false, x: 100, y: 100,
-    r: 20, mh: 500, hp: 10, exp: 400, sp: 25, shiny: false, streak: 0,
-    expedition: true, defense: true, raid: { 1: 100, 2: 30 }, A: { aftermath: true },
+    id: 10,
+    name: 'Bossmon',
+    wild: true,
+    boss: true,
+    npc: false,
+    dead: false,
+    x: 100,
+    y: 100,
+    r: 20,
+    mh: 500,
+    hp: 10,
+    exp: 400,
+    sp: 25,
+    shiny: false,
+    streak: 0,
+    expedition: true,
+    defense: true,
+    raid: { 1: 100, 2: 30 },
+    A: { aftermath: true },
   };
   w.players.set(killer.id, killer);
   w.players.set(ally.id, ally);

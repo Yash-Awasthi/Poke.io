@@ -103,14 +103,14 @@ test('moved tick/recycle methods are source-identical and setInput covers the le
         featureOnEvent(this, this.fx[i]);
         busEmitFx(this, this.fx[i]);
       }`,
-        '      for (let i = fx0; i < this.fx.length; i++) featureOnEvent(this, this.fx[i]);'
+        '      for (let i = fx0; i < this.fx.length; i++) featureOnEvent(this, this.fx[i]);',
       )
       .replace(
         `      impactStopAdvance(this, dt);
       const scale = impactStopScale(this);
       const sdt = scale === 1 ? dt : Number.isFinite(dt) && dt > 0 ? dt * scale : 0;
 `,
-        ''
+        '',
       )
       .replace(/\bsdt\b/g, 'dt')
       .replace(
@@ -123,7 +123,7 @@ test('moved tick/recycle methods are source-identical and setInput covers the le
         `      const want = Math.min(ORBS, 1000 * Math.max(1, this.anchors().length));
       for (let i = 0; i < 40 && this.ambient < want; i++) this.spawnOrb();
       this.recycle();
-      this.upkeepWild(dt);`
+      this.upkeepWild(dt);`,
       );
   assert.equal(normTick(tickProto.tick.toString()), normTick(LegacyWorldCore.prototype.tick.toString()));
   assert.equal(tickProto.recycle.toString(), LegacyWorldCore.prototype.recycle.toString());

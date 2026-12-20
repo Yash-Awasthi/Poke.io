@@ -36,6 +36,31 @@ test('every row carries a type, a kind, the power from the data and the real coo
   }
 });
 
+test('rows mark own-type and tutor moves for the current form types', () => {
+  const form = Object.keys(data.pokemon).find(f => (data.pokemon[f].m || []).length > 4);
+  const types = data.pokemon[form].t || [];
+  const rows = moveRows(data, form);
+  for (const r of rows) {
+    assert.equal(r.ownType, types.includes(r.type), `${r.name} ownType matches form types`);
+    assert.equal(typeof r.tutor, 'boolean');
+    if (r.tutor) assert.equal(r.ownType, true, 'only own-type moves are marked tutor');
+  }
+  const own = rows.filter(r => r.ownType);
+  const filtered = moveRows(data, form, { ownOnly: true });
+  assert.deepEqual(filtered, own, 'ownOnly keeps just the own-type rows');
+  // A form with off-type learnset rows shows both marked shapes when present in the dataset.
+  const mixed = Object.keys(data.pokemon).find(f => {
+    const p = data.pokemon[f];
+    const rs = moveRows(data, f);
+    return rs.some(r => !r.ownType) && rs.some(r => r.ownType);
+  });
+  if (mixed) {
+    const rs = moveRows(data, mixed);
+    assert.ok(rs.some(r => r.ownType) && rs.some(r => !r.ownType), `${mixed} mixes own and off-type rows`);
+    assert.ok(moveRows(data, mixed, { ownOnly: true }).every(r => r.ownType));
+  }
+});
+
 test('the limit keeps the earliest moves and an unknown form gives an empty list', () => {
   const form = Object.keys(data.pokemon).find(f => (data.pokemon[f].m || []).length > 4);
   const all = moveRows(data, form);

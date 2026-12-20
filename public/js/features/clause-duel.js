@@ -251,26 +251,18 @@ function panelParts(state) {
     `<div style="${ST.buttons}">` +
       `<button type="button" data-duel-op="toggle" style="${ST.btn}">Clauses: ${toggleLabel}</button>` +
       `<button type="button" data-duel-op="check" style="${ST.btn}">Check team</button>` +
-      `</div>`
+      `</div>`,
   );
   for (let i = 0; i < CLAUSES.length; i++) {
     const c = CLAUSES[i];
     const ok = check[c.code] !== false;
     const mark = ok ? '\u2713' : '\u2717';
     const markColor = ok ? COLORS.green : COLORS.amber;
-    const suffix = violationFor(row, c)
-      ? ` <span style="${ST.bad}">current violation</span>`
-      : '';
-    parts.push(
-      `<div data-clause="${c.code}" style="${ST.line}">` +
-        `<span style="color:${markColor};font-weight:700">${mark}</span> ` +
-        `<b>${c.n}</b> — ${c.d}${suffix}</div>`
-    );
+    const suffix = violationFor(row, c) ? ` <span style="${ST.bad}">current violation</span>` : '';
+    parts.push(`<div data-clause="${c.code}" style="${ST.line}">` + `<span style="color:${markColor};font-weight:700">${mark}</span> ` + `<b>${c.n}</b> — ${c.d}${suffix}</div>`);
   }
   if (row && row.on && !row.ok) {
-    parts.push(
-      `<div style="${ST.summary}">Blocking friendly duels: ${MODES[row.code] || 'rule'}</div>`
-    );
+    parts.push(`<div style="${ST.summary}">Blocking friendly duels: ${MODES[row.code] || 'rule'}</div>`);
   }
   return parts;
 }

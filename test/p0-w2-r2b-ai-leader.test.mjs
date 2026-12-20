@@ -14,8 +14,14 @@ const LEADER_METHODS = ['rootOf', 'leaderInfo', 'spawnLeaders', 'idle', 'challen
 // P0-w2 cut map (.loop/notes/p0-cuts.md): shared/world/ai.js (885 lines) -> 6 files.
 const SLICES = {
   'ai-util.js': [[1, 33]],
-  'ai-spawn.js': [[34, 204], [722, 747]],
-  'ai-behave.js': [[205, 391], [474, 587]],
+  'ai-spawn.js': [
+    [34, 204],
+    [722, 747],
+  ],
+  'ai-behave.js': [
+    [205, 391],
+    [474, 587],
+  ],
   'ai-boss.js': [[392, 473]],
   'ai-herd.js': [[588, 721]],
   'ai-leader.js': [[748, 885]],

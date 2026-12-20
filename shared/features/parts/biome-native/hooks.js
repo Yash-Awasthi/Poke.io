@@ -47,24 +47,11 @@ function nowOf(world) {
 }
 
 function isHuman(p) {
-  return (
-    !!p &&
-    !p.wild &&
-    !p.npc &&
-    !p.bot &&
-    !p.dead &&
-    (p.hp === undefined || p.hp > 0)
-  );
+  return !!p && !p.wild && !p.npc && !p.bot && !p.dead && (p.hp === undefined || p.hp > 0);
 }
 
 function hasCoords(p) {
-  return (
-    !!p &&
-    typeof p.x === 'number' &&
-    typeof p.y === 'number' &&
-    Number.isFinite(p.x) &&
-    Number.isFinite(p.y)
-  );
+  return !!p && typeof p.x === 'number' && typeof p.y === 'number' && Number.isFinite(p.x) && Number.isFinite(p.y);
 }
 
 function emit(world, ev) {
@@ -115,9 +102,7 @@ export function input(world, p, msg) {
   }
 
   const starters = Array.isArray(world.starters) ? world.starters : [];
-  const candidates = starters.filter((sp) =>
-    speciesTypesFor(world, sp, p.rf).some((t) => biome.types.includes(t))
-  );
+  const candidates = starters.filter(sp => speciesTypesFor(world, sp, p.rf).some(t => biome.types.includes(t)));
 
   if (!candidates.length) return pushTxt(world, p, 'No native species available');
 

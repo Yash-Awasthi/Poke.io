@@ -27,14 +27,11 @@ const TXT = Object.freeze({
   busy: 'Finish the current activity first.',
   cool: s => `Activity cooldown: ${Math.max(0, Math.ceil(s))}s left.`,
   calm: 'Wait a moment before starting a Field Safari.',
-  start: (rival, shots = SHOTS, time = TIME) =>
-    `Field Safari started! Beat ${rival} points with ${shots} shots in ${time} s - press F2 to snap a subject.`,
+  start: (rival, shots = SHOTS, time = TIME) => `Field Safari started! Beat ${rival} points with ${shots} shots in ${time} s - press F2 to snap a subject.`,
   noActive: 'Start a safari first.',
   noSubject: 'No subject in frame.',
-  snap: (label, pts, shots, total, rival) =>
-    `${label}: +${pts} (${shots}/${SHOTS}, ${total}/${rival}).`,
-  repeat: (label, pts, shots, total, rival) =>
-    `${label} repeated: +${pts} (${shots}/${SHOTS}, ${total}/${rival}).`,
+  snap: (label, pts, shots, total, rival) => `${label}: +${pts} (${shots}/${SHOTS}, ${total}/${rival}).`,
+  repeat: (label, pts, shots, total, rival) => `${label} repeated: +${pts} (${shots}/${SHOTS}, ${total}/${rival}).`,
   win: (pts, rival) => `Field Safari won ${pts}-${rival}!`,
   lose: (pts, rival) => `Field Safari lost ${pts}-${rival}.`,
   timeout: (pts, rival) => `Field Safari timed out ${pts}-${rival}.`,
@@ -57,16 +54,7 @@ function stateOf(world) {
 
 function ready(world, p) {
   if (typeof world.activityReady === 'function') return !!world.activityReady(p);
-  return (
-    !!p &&
-    !p.dead &&
-    !p.wild &&
-    !p.npc &&
-    !p.bot &&
-    world.mode !== 'br' &&
-    !world.over &&
-    !p.duel
-  );
+  return !!p && !p.dead && !p.wild && !p.npc && !p.bot && world.mode !== 'br' && !world.over && !p.duel;
 }
 
 function busy(world, p) {
@@ -105,12 +93,7 @@ function targetOf(world, a, p) {
       if (!(dist <= RANGE_WILD)) continue;
       if (bestW && (dist > bestW.dist || (dist === bestW.dist && !(q.id < bestW.id)))) continue;
       const lvl = Number.isFinite(q.lvl) ? q.lvl : 5;
-      const score =
-        2 +
-        Math.floor(lvl / 5) +
-        (q.shiny ? 3 : 0) +
-        (q.boss ? 4 : 0) +
-        Math.max(0, Math.floor(((RANGE_WILD - dist) / RANGE_WILD) * 4));
+      const score = 2 + Math.floor(lvl / 5) + (q.shiny ? 3 : 0) + (q.boss ? 4 : 0) + Math.max(0, Math.floor(((RANGE_WILD - dist) / RANGE_WILD) * 4));
       bestW = {
         dist,
         id: q.id,
@@ -131,10 +114,7 @@ function targetOf(world, a, p) {
     if (!Number.isFinite(s.x) || !Number.isFinite(s.y)) continue;
     const dist = Math.hypot(s.x - p.x, s.y - p.y);
     if (!(dist <= RANGE_SITE)) continue;
-    const score =
-      2 +
-      (hash32(world.seed, 'safari-site', s.id, reg) % 3) +
-      Math.max(0, Math.floor(((RANGE_SITE - dist) / RANGE_SITE) * 3));
+    const score = 2 + (hash32(world.seed, 'safari-site', s.id, reg) % 3) + Math.max(0, Math.floor(((RANGE_SITE - dist) / RANGE_SITE) * 3));
     if (bestS && !(score > bestS.score || (score === bestS.score && dist < bestS.dist))) continue;
     bestS = {
       dist,
@@ -270,9 +250,7 @@ function snap(me, world, st) {
   a.last = t.label;
   a.lastPts = pts;
   a.lastAt = a.t;
-  const line = repeat
-    ? TXT.repeat(t.label, pts, a.shots, a.pts, a.rival)
-    : TXT.snap(t.label, pts, a.shots, a.pts, a.rival);
+  const line = repeat ? TXT.repeat(t.label, pts, a.shots, a.pts, a.rival) : TXT.snap(t.label, pts, a.shots, a.pts, a.rival);
   pushTxt(world, me.id, line);
   if (a.shots >= SHOTS) finish(world, st, me, a);
 }
@@ -303,19 +281,7 @@ function tick(world, dt) {
       st.act.delete(pid);
       continue;
     }
-    if (
-      q.dead ||
-      q.wild ||
-      q.npc ||
-      q.bot ||
-      world.over ||
-      world.mode === 'br' ||
-      q.duel ||
-      q.race ||
-      q.fish ||
-      q.contest ||
-      q.bracket
-    ) {
+    if (q.dead || q.wild || q.npc || q.bot || world.over || world.mode === 'br' || q.duel || q.race || q.fish || q.contest || q.bracket) {
       finish(world, st, q, a, 'cancel');
       continue;
     }

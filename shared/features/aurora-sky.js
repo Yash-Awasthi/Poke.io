@@ -82,13 +82,7 @@ function regionName(r) {
 }
 
 function regionMatch(world, q, region) {
-  return !!(
-    q &&
-    Number.isFinite(q.x) &&
-    Number.isFinite(q.y) &&
-    typeof world.regionOf === 'function' &&
-    world.regionOf(q.x, q.y) === region
-  );
+  return !!(q && Number.isFinite(q.x) && Number.isFinite(q.y) && typeof world.regionOf === 'function' && world.regionOf(q.x, q.y) === region);
 }
 
 function playerPos(q) {
@@ -166,7 +160,7 @@ function goLive(world, st, cur) {
   cur.t = ACTIVE;
   cur.live = true;
   pushFeed(world, MSG.live(regionName(cur.region)));
-  forEachHuman(world, (q) => {
+  forEachHuman(world, q => {
     if (!isHuman(q) || !regionMatch(world, q, cur.region) || st.gifted.has(q.id)) return;
     st.gifted.add(q.id);
     startOrb(world, q);
@@ -176,7 +170,7 @@ function goLive(world, st, cur) {
 
 // Accumulates live seconds under the aurora and pays out one bond per BOND_EVERY seconds.
 function liveStep(world, st, cur, safeDt) {
-  forEachHuman(world, (q) => {
+  forEachHuman(world, q => {
     if (!isHuman(q) || !regionMatch(world, q, cur.region)) return;
     const prev = st.inside.get(q.id) || 0;
     let acc = prev + safeDt;

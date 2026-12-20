@@ -134,7 +134,7 @@ const OLD_ROWS = {
   ],
 };
 
-test('BR-EARLYDEPTH table structure: TYPE_TUTOR has exactly the 18 TYPE_NAMES keys, 127 rows (normal 8, others 7), ascending [level, moveId] ladders with unique move ids', () => {
+test('BR-EARLYDEPTH table structure: TYPE_TUTOR has exactly the 18 TYPE_NAMES keys, 145 rows (normal 9, others 8), ascending [level, moveId] ladders with unique move ids', () => {
   const PROTO_KEYS = ['__proto__', 'constructor', 'hasOwnProperty', 'toString', 'valueOf'];
 
   assert.ok(Array.isArray(TYPE_NAMES), 'TYPE_NAMES is an array');
@@ -169,12 +169,12 @@ test('BR-EARLYDEPTH table structure: TYPE_TUTOR has exactly the 18 TYPE_NAMES ke
       seenIds.add(moveId);
       rowsChecked++;
     }
-    assert.equal(rows.length, type === 'normal' ? 8 : 7, `${type} has ${type === 'normal' ? 8 : 7} rows (normal 8, every other type 7), got ${rows.length}`);
+    assert.equal(rows.length, type === 'normal' ? 9 : 8, `${type} has ${type === 'normal' ? 9 : 8} rows (normal 9, every other type 8), got ${rows.length}`);
     typesChecked++;
   }
 
   assert.equal(typesChecked, 18, `checked all 18 types (got ${typesChecked})`);
-  assert.equal(rowsChecked, 127, `TYPE_TUTOR has 127 rows (got ${rowsChecked})`);
+  assert.equal(rowsChecked, 145, `TYPE_TUTOR has 145 rows (got ${rowsChecked})`);
 });
 
 test(
@@ -230,7 +230,7 @@ test(
     }
 
     assert.equal(typesChecked, 18, `checked all 18 types (got ${typesChecked})`);
-    assert.equal(rowsChecked, 127, `checked all 127 tutor rows (got ${rowsChecked})`);
+    assert.equal(rowsChecked, 145, `checked all 145 tutor rows (got ${rowsChecked})`);
     assert.ok(earlyRowsChecked >= 72, `checked at least 4 early rows per type = 72 early rows (got ${earlyRowsChecked})`);
     assert.ok(levelOneRowsChecked >= 18, `checked at least one level-1 row per type = 18 level-1 rows (got ${levelOneRowsChecked})`);
   },
@@ -288,7 +288,7 @@ test(
 );
 
 test(
-  'BR-EARLYDEPTH table/data consistency: every tutor row exists with the row type, growl is the only status row and every other row is damaging',
+  'BR-EARLYDEPTH table/data consistency: every tutor row exists with the row type, each type teaches one implemented status move at Lv24 plus growl, all other rows are damaging',
   { skip: !HAS_FULL && 'data/game.json absent' },
   () => {
     const EARLY_MAX_LEVEL = 5;
@@ -299,23 +299,36 @@ test(
     let nonEarlyRowsChecked = 0;
     const statusRows = [];
     for (const type of TYPE_NAMES) {
+      let statusCount = 0;
       for (const [level, moveId] of TYPE_TUTOR[type]) {
         const where = `${type} tutor move ${moveId} (level ${level})`;
         assert.ok(Object.hasOwn(moves, moveId), `${where} exists in data.moves`);
         const move = moves[moveId];
         assert.equal(move.t, type, `${where} has data type ${String(move.t)}`);
         rowsChecked++;
-        if (move.c === 'status') statusRows.push([type, level, moveId]);
-        if (level > EARLY_MAX_LEVEL && !(type === 'normal' && level === 8 && moveId === 'growl')) {
-          assert.notEqual(move.c, 'status', `${where} is non-early and must be damaging, got c=${String(move.c)}`);
+        if (move.c === 'status') {
+          statusRows.push([type, level, moveId]);
+          statusCount++;
+          assert.ok(level > EARLY_MAX_LEVEL, `${where} status rows are post-early only`);
+        } else if (level > EARLY_MAX_LEVEL) {
           nonEarlyRowsChecked++;
         }
       }
+      assert.equal(statusCount, type === 'normal' ? 2 : 1, `${type} has one status tutor entry (+growl for normal)`);
     }
 
-    assert.equal(rowsChecked, 127, `checked all 127 tutor rows against data.moves (got ${rowsChecked})`);
+    assert.equal(rowsChecked, 145, `checked all 145 tutor rows against data.moves (got ${rowsChecked})`);
     assert.ok(nonEarlyRowsChecked > 0, `non-early damaging check is non-vacuous (got ${nonEarlyRowsChecked})`);
-    assert.deepEqual(statusRows, [['normal', 8, 'growl']], `the only status row in TYPE_TUTOR must be normal [8, 'growl'], got ${JSON.stringify(statusRows)}`);
+    assert.equal(statusRows.length, 19, `expected 19 status rows, got ${JSON.stringify(statusRows)}`);
+    assert.ok(
+      statusRows.some(([type, level, moveId]) => type === 'normal' && level === 8 && moveId === 'growl'),
+      'growl stays at normal Lv8',
+    );
+    for (const type of TYPE_NAMES) {
+      const row = statusRows.find(([t, level]) => t === type && level === 24);
+      assert.ok(row, `${type} has a Lv24 status tutor row`);
+      assert.notEqual(row[2], 'growl');
+    }
     assert.ok(Object.hasOwn(moves, 'growl'), 'growl exists in data.moves');
     assert.equal(moves.growl.c, 'status', `data.moves.growl must be a status move, got c=${String(moves.growl.c)}`);
     assert.equal(moves.growl.t, 'normal', `data.moves.growl must be a normal move, got t=${String(moves.growl.t)}`);

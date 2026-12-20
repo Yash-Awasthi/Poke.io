@@ -2,9 +2,26 @@ import { hash32 } from '../../../worldevents.js';
 import { TILE, WORLD } from '../../../map.js';
 import { clamp } from '../../../world/util.js';
 import {
-  KINDS, MAX_CHARGES, CHARGE_DIST, LURE_TIME, SPAWN_EVERY, COOL, SPAWN_MIN, SPAWN_MAX,
-  MAX_SPAWNS, JUMP_IGNORE, WILD_HEADROOM, SNAP_CAP, TXT, S, state, getRow, say, realHuman,
-  inNoLure, kindIndex,
+  KINDS,
+  MAX_CHARGES,
+  CHARGE_DIST,
+  LURE_TIME,
+  SPAWN_EVERY,
+  COOL,
+  SPAWN_MIN,
+  SPAWN_MAX,
+  MAX_SPAWNS,
+  JUMP_IGNORE,
+  WILD_HEADROOM,
+  SNAP_CAP,
+  TXT,
+  S,
+  state,
+  getRow,
+  say,
+  realHuman,
+  inNoLure,
+  kindIndex,
 } from './shared.js';
 import { poolFor } from './pool.js';
 
@@ -117,11 +134,7 @@ function handleInspect(world, p, row) {
   } else {
     tail = ', none burning';
   }
-  say(
-    world,
-    p,
-    'Lures: ' + row.charges + '/' + MAX_CHARGES + ' charges (next in ' + nextIn + ' px)' + tail + '.',
-  );
+  say(world, p, 'Lures: ' + row.charges + '/' + MAX_CHARGES + ' charges (next in ' + nextIn + ' px)' + tail + '.');
   return true;
 }
 

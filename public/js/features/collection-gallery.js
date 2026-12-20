@@ -344,7 +344,7 @@ function panelLines(state) {
     const n = Math.min(ROW_CAP, UI.b.length);
     for (let i = 0; i < n; i++) {
       const row = UI.b[i];
-      lines.push((i + 1) + '. ' + nameOf(st, row[0]) + ' — ' + row[1] + '/5 stamps, progress ' + row[2]);
+      lines.push(i + 1 + '. ' + nameOf(st, row[0]) + ' — ' + row[1] + '/5 stamps, progress ' + row[2]);
     }
   }
   if (st.now - UI.flashAt < FLASH_MS && UI.flash) lines.push(UI.flash);

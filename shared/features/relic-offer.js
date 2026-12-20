@@ -11,17 +11,17 @@ export const MSG = Object.freeze({
   far: () => 'No trainer close enough for a relic trade.',
   self: () => 'You cannot trade relics with yourself.',
   none: () => 'No new relic pairs to trade.',
-  cool: (sec) => 'Relic trade cooldown: ' + sec + 's.',
+  cool: sec => 'Relic trade cooldown: ' + sec + 's.',
   busy: () => 'Not now.',
   pending: () => 'You already have a pending relic offer.',
   offered: (ng, nw) => 'Relic offer sent: ' + ng + ' offered, ' + nw + ' requested (30s).',
   gotOffer: (name, ng, nw) => name + ' offers a relic trade: ' + ng + ' offered, ' + nw + ' requested.',
   accepted: (ng, nw) => 'Relic trade complete: ' + ng + ' for ' + nw + '.',
-  declined: (name) => name + ' declined the relic trade.',
+  declined: name => name + ' declined the relic trade.',
   cancelled: () => 'Relic offer cancelled.',
   gone: () => 'That relic offer is gone.',
   feed: (who, name) => who + ' and ' + name + ' traded relics.',
-  names: (ids) => (Array.isArray(ids) ? ids : []).map((id) => RELICS[id]?.n || ('Relic #' + id)).join(', '),
+  names: ids => (Array.isArray(ids) ? ids : []).map(id => RELICS[id]?.n || 'Relic #' + id).join(', '),
 });
 
 const O = new WeakMap();
@@ -94,8 +94,8 @@ export function pickPairs(a, b) {
   const relicsB = relicsOf(b);
   const setA = new Set(relicsA);
   const setB = new Set(relicsB);
-  const give = relicsA.filter((r) => !setB.has(r)).slice(0, MAX_PAIRS);
-  const want = relicsB.filter((r) => !setA.has(r)).slice(0, MAX_PAIRS);
+  const give = relicsA.filter(r => !setB.has(r)).slice(0, MAX_PAIRS);
+  const want = relicsB.filter(r => !setA.has(r)).slice(0, MAX_PAIRS);
   const n = Math.min(give.length, want.length);
   if (n < 1) return null;
   return { g: give.slice(0, n), w: want.slice(0, n) };
@@ -260,7 +260,7 @@ function doOffer(world, p, msg, st, now) {
     return;
   }
   if (blockedByCooldown(world, st, me, q, now)) return;
-  const hasPending = st.offers.some((o) => o && o.from === me.id && Number.isFinite(o.t) && o.t > now);
+  const hasPending = st.offers.some(o => o && o.from === me.id && Number.isFinite(o.t) && o.t > now);
   if (hasPending) {
     txt(world, me, MSG.pending());
     return;
@@ -270,7 +270,7 @@ function doOffer(world, p, msg, st, now) {
     txt(world, me, MSG.none());
     return;
   }
-  st.offers = st.offers.filter((o) => o && o.from !== me.id);
+  st.offers = st.offers.filter(o => o && o.from !== me.id);
   st.offers.push({
     id: st.next++,
     from: me.id,
@@ -292,7 +292,7 @@ function doOffer(world, p, msg, st, now) {
 function doAccept(world, p, msg, st, now) {
   const me = actor(world, p);
   if (!me) return;
-  const idx = st.offers.findIndex((o) => o && o.from === msg.from && o.to === me.id);
+  const idx = st.offers.findIndex(o => o && o.from === msg.from && o.to === me.id);
   if (idx < 0) {
     txt(world, me, MSG.gone());
     return;
@@ -347,7 +347,7 @@ function doAccept(world, p, msg, st, now) {
 function doDecline(world, p, msg, st) {
   const me = actor(world, p);
   if (!me) return;
-  const idx = st.offers.findIndex((o) => o && o.from === msg.from && o.to === me.id);
+  const idx = st.offers.findIndex(o => o && o.from === msg.from && o.to === me.id);
   if (idx < 0) {
     txt(world, me, MSG.gone());
     return;
@@ -363,7 +363,7 @@ function doDecline(world, p, msg, st) {
 function doCancel(world, p, st) {
   const me = actor(world, p);
   if (!me) return;
-  st.offers = st.offers.filter((o) => o && o.from !== me.id);
+  st.offers = st.offers.filter(o => o && o.from !== me.id);
   txt(world, me, MSG.cancelled());
 }
 
@@ -387,7 +387,7 @@ export function tick(world, dt) {
   const now = nowOf(world);
   const players = world.players;
   if (!Array.isArray(st.offers)) st.offers = [];
-  st.offers = st.offers.filter((o) => {
+  st.offers = st.offers.filter(o => {
     if (!o || !Number.isFinite(o.t) || o.t <= now) return false;
     const fromP = playerById(world, o.from);
     const toP = playerById(world, o.to);

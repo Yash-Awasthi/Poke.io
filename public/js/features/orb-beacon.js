@@ -4,8 +4,7 @@ const ID = 'orb-beacon';
 const PANEL_ID = 'feat-orb-beacon';
 const PANEL_ARIA = 'polite';
 const TITLE = 'Orb Beacon \u2014 dark-mode readability';
-const RULE =
-  'Up to eight nearby orbs within 420 px glow in night and cave darkness so you can see pickups.';
+const RULE = 'Up to eight nearby orbs within 420 px glow in night and cave darkness so you can see pickups.';
 const SPECTATING = 'Orb Beacon: spectating';
 const EMPTY_TEXT = 'No orbs within 420 px.';
 const POOL_R = 58;
@@ -21,14 +20,7 @@ const CHIP_Y_BASE = 44;
 const HUD_MIN_W = 220;
 const TAU = Math.PI * 2;
 
-const WORLD_METHODS = Object.freeze([
-  'save',
-  'restore',
-  'beginPath',
-  'arc',
-  'fill',
-  'stroke',
-]);
+const WORLD_METHODS = Object.freeze(['save', 'restore', 'beginPath', 'arc', 'fill', 'stroke']);
 const HUD_METHODS = Object.freeze(['save', 'restore', 'fillRect', 'strokeRect', 'fillText']);
 
 const UI = { t: -1, id: null, rows: [], html: '', el: null, open: true };
@@ -117,8 +109,7 @@ function drawPool(ctx, x, y, radius, fill, alpha) {
 }
 
 function drawLightPool(ctx, x, y, fill, zoom, now) {
-  const r =
-    (POOL_R / zoom) * (1 + 0.08 * Math.sin(now / PULSE + x * 0.01));
+  const r = (POOL_R / zoom) * (1 + 0.08 * Math.sin(now / PULSE + x * 0.01));
   drawPool(ctx, x, y, r, fill, 0.1);
   drawPool(ctx, x, y, r * 0.62, fill, 0.14);
   drawPool(ctx, x, y, r * 0.34, fill, 0.18);
@@ -262,8 +253,7 @@ function ensurePanel() {
       el.setAttribute('id', PANEL_ID);
       el.setAttribute('aria-live', PANEL_ARIA);
     }
-    const parent =
-      (typeof doc.getElementById === 'function' && doc.getElementById('hud')) || doc.body;
+    const parent = (typeof doc.getElementById === 'function' && doc.getElementById('hud')) || doc.body;
     if (!parent || typeof parent.appendChild !== 'function') return null;
     parent.appendChild(el);
   } else if (typeof el.setAttribute === 'function') {

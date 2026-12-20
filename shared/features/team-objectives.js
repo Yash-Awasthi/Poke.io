@@ -321,7 +321,7 @@ function finish(world, st, winner) {
   let feedX = 0;
   let feedY = 0;
   let haveFeedCoord = false;
-  const noteCoord = (q) => {
+  const noteCoord = q => {
     if (haveFeedCoord) return;
     const c = coordOf(q);
     if (c) {
@@ -359,13 +359,9 @@ function finish(world, st, winner) {
 export function snapshot(world) {
   const st = stateOf(world);
   const a = st.active;
-  const act = a
-    ? [a.mode, Math.ceil(Math.max(0, a.t)), a.score[0] | 0, a.score[1] | 0, a.need | 0]
-    : null;
-  const r = a
-    ? [...a.roster.entries()].slice(0, ROSTER_MAX).map(([id, bit]) => [id | 0, bit | 0])
-    : [];
-  const h = st.hist.slice(-HIST_MAX).map((row) => [row[0], row[1] | 0, row[2] | 0, row[3] | 0]);
+  const act = a ? [a.mode, Math.ceil(Math.max(0, a.t)), a.score[0] | 0, a.score[1] | 0, a.need | 0] : null;
+  const r = a ? [...a.roster.entries()].slice(0, ROSTER_MAX).map(([id, bit]) => [id | 0, bit | 0]) : [];
+  const h = st.hist.slice(-HIST_MAX).map(row => [row[0], row[1] | 0, row[2] | 0, row[3] | 0]);
   const cd = Math.ceil(Math.max(0, st.cd));
   return { a: act, cd, r, h };
 }

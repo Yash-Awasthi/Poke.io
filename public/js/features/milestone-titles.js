@@ -146,7 +146,7 @@ function onSnapshot(state, f) {
   UI.tick = snapTick;
 
   const prevId = st.id == null ? undefined : UI.t[st.id];
-  const source = f && typeof f === 'object' ? f : (st.f && typeof st.f === 'object' ? st.f : {});
+  const source = f && typeof f === 'object' ? f : st.f && typeof st.f === 'object' ? st.f : {};
   const frag = source['milestone-titles'];
   const parts = frag && typeof frag === 'object' ? frag : {};
 
@@ -166,9 +166,7 @@ function onSnapshot(state, f) {
 function drawWorld(ctx, cam, state) {
   if (!ctx || !state || state.id == null || !state.snap || !state.snap.p) return;
   if (typeof ctx.save !== 'function' || typeof ctx.restore !== 'function' || typeof ctx.fillText !== 'function') return;
-  const list = Array.isArray(state.snap.p)
-    ? state.snap.p
-    : (state.snap.p && typeof state.snap.p === 'object' ? Object.values(state.snap.p) : []);
+  const list = Array.isArray(state.snap.p) ? state.snap.p : state.snap.p && typeof state.snap.p === 'object' ? Object.values(state.snap.p) : [];
 
   ctx.save();
   try {
@@ -252,9 +250,7 @@ function drawHud(ctx, state) {
       const h = 22;
       const cap = H > 0 ? Math.max(0, H - 22) : 0;
       const x = W < 520 ? Math.max(4, W - w - 12) : 12;
-      const y = W < 520
-        ? (H > 0 ? Math.min(44, cap) : 44)
-        : (H > 0 ? Math.min(78, cap) : 78);
+      const y = W < 520 ? (H > 0 ? Math.min(44, cap) : 44) : H > 0 ? Math.min(78, cap) : 78;
       drawStrip(ctx, text, x, y, w, h, COLORS.gold, COLORS.trim);
     }
     const now = Number.isFinite(state.now) ? state.now : 0;
@@ -282,9 +278,7 @@ function onKey(state) {
   }
   const current = UI.t[state.id] || '';
   const next = cycle[(cycle.indexOf(current) + 1) % cycle.length];
-  const msg = next === ''
-    ? { f: 'milestone-titles', op: 'unequip' }
-    : { f: 'milestone-titles', op: 'title', id: next };
+  const msg = next === '' ? { f: 'milestone-titles', op: 'unequip' } : { f: 'milestone-titles', op: 'title', id: next };
   try {
     state.send(msg);
   } catch {

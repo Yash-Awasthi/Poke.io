@@ -128,7 +128,7 @@ export class Predict {
 }
 
 export class Net {
-  constructor(onChat) {
+  constructor(onChat, opts = {}) {
     this.onChat = onChat;
     this.orbs = new Map();
     this.buf = [];
@@ -143,59 +143,176 @@ export class Net {
     this.epoch = 0; // input epoch; bumped on respawn or a scene change
     this.errors = []; // last ERR_CAP typed server errors
     this.lastErr = null;
+    // N1 reconnect resilience: keep the session token and rejoin within the grace window.
+    this.session = null;
+    this.join = null;
+    this.reconnectMs = Number.isFinite(opts.reconnectMs) ? Math.max(0, opts.reconnectMs) : 30000;
+    this.retryMs = Number.isFinite(opts.retryMs) ? Math.max(1, opts.retryMs) : 250;
+    this.maxRetryMs = Number.isFinite(opts.maxRetryMs) ? Math.max(1, opts.maxRetryMs) : 3000;
+    this._everInited = false;
+    this._resolve = null;
+    this._reject = null;
+    this._retry = 0;
+    this._downSince = 0;
+    this._reconnectTimer = null;
+    this._closedByUser = false;
   }
 
   connect(name, sp, opts) {
+    this.join = { name, sp, opts };
+    this._closedByUser = false;
     return new Promise((resolve, reject) => {
-      const ws = (this.ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`));
-      ws.onopen = () => ws.send(JSON.stringify({ t: 'join', name, sp, opts, spectate: !!opts?.spectate }));
-      ws.onerror = () => reject(new Error('Could not reach the LAN server.'));
-      ws.onclose = e => {
-        if (!this.map) reject(new Error(e.reason || 'Server closed the connection.'));
-        else this.onChat({ s: 'Disconnected from server.' });
-      };
-      ws.onmessage = ev => {
-        const m = JSON.parse(ev.data);
-        if (m.t === 'init') {
-          this.id = m.id;
-          this.map = genMap(m.seed);
-          this.towns = this.map.towns;
-          this.mode = m.mode;
-          this.epoch = Number.isInteger(m.epoch) && m.epoch >= 0 ? m.epoch : 0;
-          for (const o of m.orbs) this.orbs.set(o.id, o);
-          resolve();
-        } else if (m.t === 's') {
-          // A jump in the tick numbers means a snapshot never arrived, so its orb deltas would be lost for good.
-          // this.tick only moves when the run is unbroken, so a lost answer is asked for again on the next one.
-          if (this.tick !== undefined && m.c.n > this.tick + 1) this.send({ t: 'orbs', from: this.tick + 1 });
-          if (this.tick === undefined || m.c.n === this.tick + 1) this.tick = m.c.n;
-          this.seen = m.c.n;
-          for (const o of m.oa) this.orbs.set(o.id, o);
-          for (const id of m.or) this.orbs.delete(id);
-          if (m.c.fx.length) {
-            this.fx.push(...m.c.fx);
-            if (this.fx.length > BACKLOG) this.fx.splice(0, this.fx.length - BACKLOG);
-          }
-          this.meState = m.me;
-          const me = m.c.p.find(q => q.id === this.id);
-          this.predict.snapshot(me, m.c.t, performance.now());
-          this.lastCorrection = this.predict.lastCorrection;
-          this.buf.push({ at: performance.now(), s: m.c });
-          if (this.buf.length > 10) this.buf.shift();
-        } else if (m.t === 'orbs') {
-          // The room's answer to a catch-up request: a delta range, or the whole set when the gap was too old.
-          if (m.all) {
-            this.orbs.clear();
-            for (const o of m.all) this.orbs.set(o.id, o);
-          }
-          for (const o of m.a || []) this.orbs.set(o.id, o);
-          for (const id of m.r || []) this.orbs.delete(id);
-          this.tick = this.seen;
-        } else if (m.t === 'err') {
-          this.handleErr(m);
-        } else if (m.t === 'chat') this.onChat(m);
-      };
+      this._resolve = resolve;
+      this._reject = reject;
+      this._open();
     });
+  }
+
+  _rejectOnce(err) {
+    const rej = this._reject;
+    this._resolve = this._reject = null;
+    if (rej) rej(err);
+  }
+
+  _notice(text) {
+    try {
+      if (typeof this.onChat === 'function') this.onChat({ s: text });
+    } catch {
+      // A broken chat sink must not break the socket lifecycle.
+    }
+  }
+
+  _scheduleReconnect() {
+    if (this._closedByUser || !this.join || !this.reconnectMs) return;
+    const now = Date.now();
+    if (!this._downSince) this._downSince = now;
+    const left = this.reconnectMs - (now - this._downSince);
+    if (left <= 0) {
+      this._downSince = 0;
+      this._notice('Connection lost.');
+      return;
+    }
+    if (this._retry === 0) this._notice('Disconnected from server. Reconnecting...');
+    const delay = Math.min(left, Math.min(this.maxRetryMs, this.retryMs * 2 ** this._retry));
+    this._retry++;
+    if (this._reconnectTimer != null) clearTimeout(this._reconnectTimer);
+    this._reconnectTimer = setTimeout(() => {
+      this._reconnectTimer = null;
+      if (this._closedByUser) return;
+      if (Date.now() - this._downSince >= this.reconnectMs) {
+        this._downSince = 0;
+        this._notice('Connection lost.');
+        return;
+      }
+      this._open();
+    }, delay);
+  }
+
+  _open() {
+    if (typeof WebSocket !== 'function') {
+      this._rejectOnce(new Error('Could not reach the LAN server.'));
+      return;
+    }
+    let ws;
+    try {
+      ws = this.ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`);
+    } catch {
+      if (!this._everInited) this._rejectOnce(new Error('Could not reach the LAN server.'));
+      else this._scheduleReconnect();
+      return;
+    }
+    ws.onopen = () => {
+      if (this.ws !== ws) return;
+      const j = this.join || { name: '', sp: '', opts: {} };
+      const join = { t: 'join', name: j.name, sp: j.sp, opts: j.opts, spectate: !!j.opts?.spectate };
+      if (this.session) join.session = this.session;
+      ws.send(JSON.stringify(join));
+    };
+    ws.onerror = () => {
+      if (this.ws !== ws) return;
+      if (!this._everInited) this._rejectOnce(new Error('Could not reach the LAN server.'));
+    };
+    ws.onclose = e => {
+      if (this.ws !== ws) return;
+      if (!this._everInited) {
+        this._rejectOnce(new Error(e.reason || 'Server closed the connection.'));
+        return;
+      }
+      if (this._closedByUser) return;
+      this._scheduleReconnect();
+    };
+    ws.onmessage = ev => {
+      if (this.ws !== ws) return;
+      this._onMessage(ev);
+    };
+  }
+
+  _onMessage(ev) {
+    let m;
+    try {
+      m = JSON.parse(ev.data);
+    } catch {
+      return;
+    }
+    if (m.t === 'init') {
+      const wasInited = this._everInited,
+        resumed = wasInited && m.resumed === true;
+      this._everInited = true;
+      if (this._reconnectTimer != null) {
+        clearTimeout(this._reconnectTimer);
+        this._reconnectTimer = null;
+      }
+      this._retry = 0;
+      this._downSince = 0;
+      if (typeof m.session === 'string' && m.session) this.session = m.session;
+      this.id = m.id;
+      this.map = genMap(m.seed);
+      this.towns = this.map.towns;
+      this.mode = m.mode;
+      this.epoch = Number.isInteger(m.epoch) && m.epoch >= 0 ? m.epoch : 0;
+      // A resumed init carries the full orb set again: drop stale buffers and rebuild the mirror.
+      this.orbs.clear();
+      this.buf.length = 0;
+      this.fx.length = 0;
+      this.tick = undefined;
+      this.seen = 0;
+      for (const o of m.orbs) this.orbs.set(o.id, o);
+      const res = this._resolve;
+      this._resolve = this._reject = null;
+      if (res) res();
+      if (resumed) this._notice('Reconnected to server.');
+      return;
+    }
+    if (m.t === 's') {
+      // A jump in the tick numbers means a snapshot never arrived, so its orb deltas would be lost for good.
+      // this.tick only moves when the run is unbroken, so a lost answer is asked for again on the next one.
+      if (this.tick !== undefined && m.c.n > this.tick + 1) this.send({ t: 'orbs', from: this.tick + 1 });
+      if (this.tick === undefined || m.c.n === this.tick + 1) this.tick = m.c.n;
+      this.seen = m.c.n;
+      for (const o of m.oa) this.orbs.set(o.id, o);
+      for (const id of m.or) this.orbs.delete(id);
+      if (m.c.fx.length) {
+        this.fx.push(...m.c.fx);
+        if (this.fx.length > BACKLOG) this.fx.splice(0, this.fx.length - BACKLOG);
+      }
+      this.meState = m.me;
+      const me = m.c.p.find(q => q.id === this.id);
+      this.predict.snapshot(me, m.c.t, performance.now());
+      this.lastCorrection = this.predict.lastCorrection;
+      this.buf.push({ at: performance.now(), s: m.c });
+      if (this.buf.length > 10) this.buf.shift();
+    } else if (m.t === 'orbs') {
+      // The room's answer to a catch-up request: a delta range, or the whole set when the gap was too old.
+      if (m.all) {
+        this.orbs.clear();
+        for (const o of m.all) this.orbs.set(o.id, o);
+      }
+      for (const o of m.a || []) this.orbs.set(o.id, o);
+      for (const id of m.r || []) this.orbs.delete(id);
+      this.tick = this.seen;
+    } else if (m.t === 'err') {
+      this.handleErr(m);
+    } else if (m.t === 'chat') this.onChat(m);
   }
 
   handleErr(m) {
@@ -217,7 +334,7 @@ export class Net {
   }
 
   send(o) {
-    if (this.ws.readyState === 1) this.ws.send(JSON.stringify(o));
+    if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(o));
   }
 
   input(i) {

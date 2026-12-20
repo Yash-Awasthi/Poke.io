@@ -194,7 +194,7 @@ function hasStamp(mask, idx) {
 
 /** Return a stamp mask with the set at index `idx` added to it. */
 function withStamp(mask, idx) {
-  return (mask | 0) | bitOf(idx);
+  return mask | 0 | bitOf(idx);
 }
 
 /** Progress for a set row clamped to its need so snapshot numbers stay small. */
@@ -400,7 +400,10 @@ function compareEntries(a, b) {
 
 /** Rank leaderboard entries and trim them to the top eight triplets. */
 function rankEntries(entries) {
-  return entries.sort(compareEntries).slice(0, 8).map(e => [e.id, e.count, e.sum]);
+  return entries
+    .sort(compareEntries)
+    .slice(0, 8)
+    .map(e => [e.id, e.count, e.sum]);
 }
 
 /**

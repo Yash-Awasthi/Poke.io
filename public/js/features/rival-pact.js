@@ -95,7 +95,7 @@ function parseFragment(state) {
     if (!prev || meets > prev.meets) best.set(key, { a, b, meets, winsA, winsB });
   }
   const rows = Array.from(best.values());
-  rows.sort((x, y) => (y.meets - x.meets) || (x.a - y.a) || (x.b - y.b));
+  rows.sort((x, y) => y.meets - x.meets || x.a - y.a || x.b - y.b);
   UI.r = rows.slice(0, RIVAL_UI.maxRows);
   UI.my = findLocal(state && state.id != null ? state.id : null, UI.r);
   const now = nowOf(state);
@@ -128,9 +128,7 @@ function head(state) {
 function nameOf(state, id) {
   const fallback = 'Trainer ' + id;
   try {
-    const rows = state && state.snap && typeof state.snap === 'object' && Array.isArray(state.snap.p)
-      ? state.snap.p
-      : null;
+    const rows = state && state.snap && typeof state.snap === 'object' && Array.isArray(state.snap.p) ? state.snap.p : null;
     if (!rows) return fallback;
     for (const row of rows) {
       if (!row || typeof row !== 'object' || row.id !== id) continue;
@@ -146,10 +144,7 @@ function nameOf(state, id) {
 
 function prefersReduced() {
   try {
-    return typeof window !== 'undefined'
-      && window
-      && typeof window.matchMedia === 'function'
-      && !!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    return typeof window !== 'undefined' && window && typeof window.matchMedia === 'function' && !!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   } catch (_) {
     return false;
   }
@@ -207,9 +202,7 @@ export function drawHud(ctx, state) {
       if (!reduced) scale = 1 + 0.05 * Math.sin(Math.min(1, Math.max(0, age) / 300) * Math.PI);
       const cx = W / 2;
       const cy = BANNER_Y;
-      const canTransform = canSave
-        && typeof ctx.translate === 'function'
-        && typeof ctx.scale === 'function';
+      const canTransform = canSave && typeof ctx.translate === 'function' && typeof ctx.scale === 'function';
       if (canTransform) {
         ctx.translate(cx, cy);
         if (scale !== 1) ctx.scale(scale, scale);
@@ -377,9 +370,7 @@ export function panel(state) {
     }
     if (UI.headBtn) {
       UI.headBtn.disabled = !canHead;
-      setStyle(UI.headBtn, canHead
-        ? { background: COLORS.gold, color: COLORS.ink, cursor: 'pointer' }
-        : { background: COLORS.sunken, color: COLORS.muted, cursor: 'default' });
+      setStyle(UI.headBtn, canHead ? { background: COLORS.gold, color: COLORS.ink, cursor: 'pointer' } : { background: COLORS.sunken, color: COLORS.muted, cursor: 'default' });
     }
   } catch (_) {
     // never throw from a panel hook

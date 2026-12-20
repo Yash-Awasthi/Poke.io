@@ -11,6 +11,9 @@ export const MIME = {
   '.css': 'text/css',
   '.mp3': 'audio/mpeg',
   '.ogg': 'audio/ogg',
+  '.ttf': 'font/ttf',
+  '.woff2': 'font/woff2',
+  '.txt': 'text/plain',
 };
 
 // Text goes out gzipped: the browser is the only reader and the CPU is paid once per file version.

@@ -46,7 +46,7 @@ function closeBrace(src, open) {
 // Counting rule-body declarations only (the text inside the innermost `{ ... }`) skips selectors entirely.
 const declarationText = css => [...css.matchAll(/\{([^{}]*)\}/g)].map(m => m[1]).join('\n');
 
-test('token block and font loading: one :root, no @import, monospace fallback and Google Fonts display=swap', () => {
+test('token block and font loading: one :root, no @import, monospace fallback and self-hosted Press Start 2P', () => {
   const css = stripComments(CSS);
 
   // Count token-block selectors (`:root {` or `:root, ... {`). An attribute selector such as `:root[data-motion='reduce']`
@@ -75,12 +75,27 @@ test('token block and font loading: one :root, no @import, monospace fallback an
   assert.ok(bodyRule, 'public/css/app.css must keep an html/body base rule');
   assert.match(bodyRule[1], /(?:^|;)\s*(?:font|font-family)\s*:[^;]*var\(--pk-font\)/, `the body font must use var(--pk-font) (got ${JSON.stringify(bodyRule[1].trim().slice(0, 160))})`);
 
-  const fontLink = /<link\b[^>]*fonts\.googleapis\.com\/css2\?family=Press\+Start\+2P(?:&|&amp;)display=swap[^>]*>/.exec(HTML);
-  assert.ok(fontLink, 'public/index.html must keep the Press Start 2P Google Fonts link with display=swap');
-  assert.match(fontLink[0], /\brel="stylesheet"/, `the Google Fonts link must be a stylesheet (got ${JSON.stringify(fontLink[0])})`);
+  // V1 follow-up: self-hosted OFL font; no external font network dependency.
+  const face = /@font-face\s*\{([^}]*)\}/.exec(css);
+  assert.ok(face, 'public/css/app.css must declare @font-face for the self-hosted font');
+  assert.match(face[1], /font-family\s*:\s*'Press Start 2P'/, 'the @font-face family is Press Start 2P');
+  assert.match(face[1], /src\s*:\s*url\('\/fonts\/PressStart2P-Regular\.ttf'\)\s*format\('truetype'\)/, 'the @font-face points at the local TTF');
+  assert.match(face[1], /font-display\s*:\s*swap/, 'the local font keeps font-display: swap');
+  assert.ok(fs.existsSync(path.join(ROOT, 'public/fonts/PressStart2P-Regular.ttf')), 'the local font file is committed');
+  assert.ok(fs.existsSync(path.join(ROOT, 'public/fonts/OFL.txt')), 'the OFL licence ships beside the font');
+  assert.equal(/fonts\.googleapis\.com|fonts\.gstatic\.com/.test(HTML), false, 'public/index.html must not depend on Google Fonts');
   assert.ok(HTML.includes('<link rel="stylesheet" href="/css/app.css" />'), 'public/index.html must keep the exact <link rel="stylesheet" href="/css/app.css" /> tag');
-  assert.match(HTML, /<link\s+rel="preconnect"\s+href="https:\/\/fonts\.gstatic\.com"\s+crossorigin\s*\/?>/, 'public/index.html must preconnect to https://fonts.gstatic.com with crossorigin');
   assert.equal(HTML.includes('<style'), false, 'public/index.html must not contain a <style block');
+
+  const replay = read('public/replay.html');
+  assert.equal(/fonts\.googleapis\.com|fonts\.gstatic\.com/.test(replay), false, 'the replay page must not depend on Google Fonts');
+  assert.ok(replay.includes('<link rel="stylesheet" href="/css/app.css" />'), 'the replay page loads the shared token stylesheet');
+  const replayStyle = /<style>([\s\S]*?)<\/style>/.exec(replay);
+  assert.ok(replayStyle, 'the replay page keeps its inline layout rules');
+  const replayDecls = [...replayStyle[1].matchAll(/\{([^{}]*)\}/g)].map(m => m[1]).join('\n');
+  assert.equal(count(replayDecls, HEX), 0, 'replay inline CSS must carry no raw hex colours, only var(--pk-*) tokens');
+  assert.equal(count(replayDecls, RGB), 0, 'replay inline CSS must carry no raw rgb/rgba colours');
+  assert.ok(replayStyle[1].includes('var(--pk-paper)') || replayStyle[1].includes('var(--pk-feed-bg)'), 'replay chrome uses shared palette tokens');
 });
 
 test('module imports: main.js imports tokens.js, render.js imports it or stays pre-integration, no getPropertyValue("--") reads', () => {

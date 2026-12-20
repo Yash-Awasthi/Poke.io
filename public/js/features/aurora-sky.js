@@ -80,9 +80,7 @@ function localInside(state) {
   const region = UI.a[1];
   const r = state?.me?.region ?? state?.me?.r;
   if (Number.isFinite(r)) return r === region;
-  const row = Array.isArray(state?.snap?.p)
-    ? state.snap.p.find((p) => p && p.id === state.id)
-    : null;
+  const row = Array.isArray(state?.snap?.p) ? state.snap.p.find(p => p && p.id === state.id) : null;
   return !!(row && Number.isFinite(row.r) && row.r === region);
 }
 
@@ -92,9 +90,7 @@ function localInside(state) {
  * oscillates at a slightly different speed and phase so the three ribbons never move in lockstep.
  */
 function ribbonTop(x, i, t, W, H) {
-  return H * (0.055 + i * 0.045)
-    + Math.sin(x / (W / 3.2) + t * (0.6 + i * 0.17) + i * 1.7) * H * 0.018
-    + Math.sin(x / (W / 7) - t * 0.4 + i) * H * 0.006;
+  return H * (0.055 + i * 0.045) + Math.sin(x / (W / 3.2) + t * (0.6 + i * 0.17) + i * 1.7) * H * 0.018 + Math.sin(x / (W / 7) - t * 0.4 + i) * H * 0.006;
 }
 
 /**
@@ -112,8 +108,7 @@ function traceBand(ctx, i, t, W, H) {
   for (let s = SAMPLES; s >= 0; s--) {
     const x = (W * s) / SAMPLES;
     const top = ribbonTop(x, i, t, W, H);
-    const bottom = top + H * (0.012 + i * 0.004)
-      + Math.sin(x / (W / 5) + t * 0.5) * H * 0.008;
+    const bottom = top + H * (0.012 + i * 0.004) + Math.sin(x / (W / 5) + t * 0.5) * H * 0.008;
     ctx.lineTo(x, bottom);
   }
   ctx.closePath();
@@ -158,9 +153,7 @@ export function drawWorld(ctx, cam, state) {
  * Banner wording: inside the live aurora, live but elsewhere, or the watch telegraph.
  */
 function bannerText(live, inside, name, left) {
-  const head = live
-    ? (inside ? 'IN AURORA — +1 bond every 8s' : `AURORA ${name} — elsewhere`)
-    : `AURORA WATCH ${name}`;
+  const head = live ? (inside ? 'IN AURORA — +1 bond every 8s' : `AURORA ${name} — elsewhere`) : `AURORA WATCH ${name}`;
   return `${head} · ${left}s`;
 }
 
@@ -252,15 +245,12 @@ function ensurePanel() {
   if (typeof document === 'undefined' || !document) return null;
   let el = UI.el;
   if (el) return el;
-  el = typeof document.getElementById === 'function'
-    ? document.getElementById('feat-aurora-sky')
-    : null;
+  el = typeof document.getElementById === 'function' ? document.getElementById('feat-aurora-sky') : null;
   if (!el) {
     el = document.createElement('div');
     el.id = 'feat-aurora-sky';
     if (typeof el.setAttribute === 'function') el.setAttribute('aria-live', 'polite');
-    const host = (typeof document.getElementById === 'function'
-      && document.getElementById('hud')) || document.body;
+    const host = (typeof document.getElementById === 'function' && document.getElementById('hud')) || document.body;
     if (!host) return null;
     host.appendChild(el);
   }
@@ -283,9 +273,7 @@ function panelText(state) {
     lines.push(`Phase: ${live ? 'LIVE' : 'Watch (telegraph)'}`);
     lines.push(`Region: ${regionName(UI.a[1])}`);
     lines.push(`Remaining: ${UI.a[2]}s`);
-    const where = live
-      ? (localInside(state) ? 'inside the aurora' : 'outside its region')
-      : 'waiting for ribbons';
+    const where = live ? (localInside(state) ? 'inside the aurora' : 'outside its region') : 'waiting for ribbons';
     lines.push(`You: ${where}`);
   }
   return lines.join('\n');

@@ -50,15 +50,7 @@ import {
   relicDiscovered,
   relicIsDiscovered,
 } from './render-world-art.js';
-import {
-  drawRelicMarker,
-  drawRelicMapMarker,
-  drawRelicMiniMarker,
-  drawSiteMarker,
-  drawAssistMark,
-  emitSparks,
-  drawRaceGate,
-} from './render-world-art-markers.js';
+import { drawRelicMarker, drawRelicMapMarker, drawRelicMiniMarker, drawSiteMarker, drawAssistMark, emitSparks, drawRaceGate } from './render-world-art-markers.js';
 import { drawFishBobber, drawBaseMarker, drawDefenseMarker, drawExpeditionMarker } from './render-world-art-bases.js';
 
 const FONT = THEME.type.font;
@@ -145,6 +137,7 @@ class RendererBase {
     this.mons = createPrep({ mk });
     this.spriteStyle = 'full';
     this.imgs = new Map();
+    this.imgsMax = 512; // decoded image cache cap (LRU): evicts the oldest sprite, not the raw file
     this.boxes = new Map();
     this.tailBoxes = new Map();
     this.tails = new Map();
@@ -170,6 +163,10 @@ class RendererBase {
     this._now = 0;
     this._emitFrame = 0;
     this.night = document.createElement('canvas');
+    this.vignette = document.createElement('canvas');
+    this.lightSprite = null;
+    this._miniJob = null;
+    this._miniStart = false;
     const dr = rng(0x5eed);
     this.drops = Array.from({ length: 160 }, () => ({ x: dr(), y: dr(), s: 0.6 + dr() * 0.8 }));
     // BR-CLIMATE-S3: deterministic climate ambient particles, separate from sky weather drops.
@@ -224,6 +221,9 @@ class RendererBase {
     g.putImageData(img, 0, 0);
     this.miniBg = c;
     this.localMini = document.createElement('canvas');
+    this.localOrigin = null;
+    this._miniJob = null;
+    this._miniStart = false;
   }
 
   // BR-STORY-S2: deterministic relic positions rebuilt client-side from the world seed (snapshots never carry coordinates).
@@ -240,29 +240,60 @@ class RendererBase {
   }
 
   // Local minimap: 360×360 tiles around the camera, sampled every 3 tiles, each tinted by its tile climate.
+  // Refreshes in 24-row slices across frames so the old 20.8 ms cold hitch spreads into sub-millisecond slices.
   refreshLocalMini(time = 0) {
     const W = 120,
       STEP = 3,
       c = this.localMini,
       g = c.getContext('2d');
     if (c.width !== W) c.width = c.height = W;
-    const img = g.createImageData(W, W),
-      cx = ((this.cam.x / TILE) | 0) - (W * STEP) / 2,
-      cy = ((this.cam.y / TILE) | 0) - (W * STEP) / 2,
-      w = this.world,
-      seed = w?.seed,
-      useClimate = Number.isFinite(seed) && typeof w.biome === 'function',
-      season = seasonPhase(Number.isFinite(time) ? time : 0);
-    for (let y = 0; y < W; y++)
-      for (let x = 0; x < W; x++) {
-        const tx = cx + x * STEP,
-          ty = cy + y * STEP;
-        let n = MINI_RGB[w.tile(tx, ty)] ?? MINI_RGB[T.GRASS];
-        if (useClimate) n = climateTintRgb(n, climateForTile(seed, tx, ty, w.biome(tx, ty), season).id);
-        img.data.set([n >> 16, (n >> 8) & 255, n & 255, 255], (y * W + x) * 4);
-      }
-    g.putImageData(img, 0, 0);
-    this.localOrigin = [cx * TILE, cy * TILE, W * STEP * TILE];
+    if (!this._miniJob || this._miniStart) {
+      const w = this.world,
+        seed = w?.seed,
+        useClimate = Number.isFinite(seed) && typeof w.biome === 'function',
+        cx = ((this.cam.x / TILE) | 0) - (W * STEP) / 2,
+        cy = ((this.cam.y / TILE) | 0) - (W * STEP) / 2;
+      this._miniJob = {
+        g,
+        W,
+        STEP,
+        cx,
+        cy,
+        w,
+        seed,
+        useClimate,
+        season: seasonPhase(Number.isFinite(time) ? time : 0),
+        next: 0,
+        img: g.createImageData(W, W),
+      };
+      this._miniStart = false;
+    }
+    const job = this._miniJob,
+      W1 = job.W,
+      data = job.img.data,
+      sync = !this._miniSlice;
+    for (;;) {
+      const end = Math.min(W1, job.next + (sync ? W1 : 24));
+      for (let y = job.next; y < end; y++)
+        for (let x = 0; x < W1; x++) {
+          const tx = job.cx + x * job.STEP,
+            ty = job.cy + y * job.STEP;
+          let n = MINI_RGB[job.w.tile(tx, ty)] ?? MINI_RGB[T.GRASS];
+          if (job.useClimate) n = climateTintRgb(n, climateForTile(job.seed, tx, ty, job.w.biome(tx, ty), job.season).id);
+          const i = (y * W1 + x) * 4;
+          data[i] = n >> 16;
+          data[i + 1] = (n >> 8) & 255;
+          data[i + 2] = n & 255;
+          data[i + 3] = 255;
+        }
+      job.next = end;
+      if (job.next >= W1 || !sync) break;
+    }
+    if (job.next >= W1) {
+      job.g.putImageData(job.img, 0, 0);
+      this.localOrigin = [job.cx * TILE, job.cy * TILE, job.W * job.STEP * TILE];
+      this._miniJob = null;
+    }
   }
 
   resize() {
@@ -274,11 +305,21 @@ class RendererBase {
 
   img(src) {
     let i = this.imgs.get(src);
-    if (!i) {
-      i = new Image();
-      i.src = src;
+    if (i) {
+      // Refresh recency so the LRU cap evicts the oldest unused sprite instead of an active one.
+      this.imgs.delete(src);
       this.imgs.set(src, i);
+      return i;
     }
+    i = new Image();
+    i.src = src;
+    if (this.imgs.size >= this.imgsMax) {
+      const oldSrc = this.imgs.keys().next().value;
+      const old = this.imgs.get(oldSrc);
+      this.imgs.delete(oldSrc);
+      if (old) this.boxes.delete(old);
+    }
+    this.imgs.set(src, i);
     return i;
   }
 
@@ -785,13 +826,42 @@ class RendererBase {
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     const dark = VIGNETTE[BIOMES[me?.biome]?.n];
     if (dark) {
-      const grd = g.createRadialGradient(W / 2, H / 2, 120, W / 2, H / 2, Math.max(W, H) * 0.6);
-      grd.addColorStop(0, rgbaCss('#000000', 0));
+      // Draw the vignette offscreen at half resolution so pickup discs can be cut out of it cheaply; the cached
+      // night overlay then adds orb light pools on top. Both paths reuse one cached radial light sprite.
+      const q = 0.5,
+        VW = Math.max(1, Math.ceil(W * q)),
+        VH = Math.max(1, Math.ceil(H * q)),
+        vc = this.vignette,
+        vg = vc.getContext('2d');
+      if (vc.width !== VW || vc.height !== VH) {
+        vc.width = VW;
+        vc.height = VH;
+      }
+      vg.globalCompositeOperation = 'copy';
+      const grd = vg.createRadialGradient(VW / 2, VH / 2, 60, VW / 2, VH / 2, Math.max(VW, VH) * 0.6);
+      grd.addColorStop(0, rgbaCss(OUTLINE.color, 0));
       grd.addColorStop(1, dark);
-      g.fillStyle = grd;
-      g.fillRect(0, 0, W, H);
+      vg.fillStyle = grd;
+      vg.fillRect(0, 0, VW, VH);
+      if (orbs && typeof orbs.values === 'function') {
+        vg.globalCompositeOperation = 'destination-out';
+        vg.fillStyle = OUTLINE.color;
+        let punched = 0;
+        for (const o of orbs.values()) {
+          if (punched >= FX_CAPS.drawnOrbs) break;
+          if (!vis(o.x, o.y)) continue;
+          const lx = (o.x - cx) * z + W / 2 + sx,
+            ly = (o.y - cy) * z + H / 2 + sy,
+            rr = Math.max(5, 12 * z);
+          vg.beginPath();
+          vg.arc(lx * q, ly * q, rr * q, 0, TWO_PI);
+          vg.fill();
+          punched++;
+        }
+      }
+      g.drawImage(vc, 0, 0, W, H);
     }
-    this.drawSky(snap, me, mp, now, dt, M);
+    this.drawSky(snap, me, mp, now, dt, M, orbs);
 
     // 10. World FX shapes and particles, after overlays.
     camSet();
@@ -1313,33 +1383,45 @@ class RendererBase {
   }
 
   // Continuous time-of-day tint, night light pools and weather, drawn over the world in screen space.
-  drawSky(snap, me, mp, now, dt, M) {
+  drawSky(snap, me, mp, now, dt, M, orbs) {
     const g = this.g,
       { W, H } = this,
       tint = dayTint(snap.day ?? 1);
     if (tint.nightA > 0.01) {
-      const n = this.night,
+      const q = 0.5,
+        NW = Math.max(1, Math.ceil(W * q)),
+        NH = Math.max(1, Math.ceil(H * q)),
+        n = this.night,
         ng = n.getContext('2d');
-      if (n.width !== W || n.height !== H) {
-        n.width = W;
-        n.height = H;
+      if (n.width !== NW || n.height !== NH) {
+        n.width = NW;
+        n.height = NH;
       }
-      ng.globalCompositeOperation = 'source-over';
-      ng.clearRect(0, 0, W, H);
+      ng.globalCompositeOperation = 'copy';
       ng.fillStyle = tint.night;
-      ng.fillRect(0, 0, W, H);
+      ng.fillRect(0, 0, NW, NH);
       ng.globalCompositeOperation = 'destination-out';
-      const { x: cx, y: cy, z } = this.cam;
+      if (!this.lightSprite) {
+        const s = document.createElement('canvas');
+        s.width = s.height = 128;
+        const sg = s.getContext('2d'),
+          rad = sg.createRadialGradient(64, 64, 0, 64, 64, 64);
+        rad.addColorStop(0, rgbaCss(OUTLINE.color, 1));
+        rad.addColorStop(1, rgbaCss(OUTLINE.color, 0));
+        sg.fillStyle = rad;
+        sg.fillRect(0, 0, 128, 128);
+        this.lightSprite = s;
+      }
+      const sprite = this.lightSprite,
+        { x: cx, y: cy, z } = this.cam;
       const light = (wx, wy, r, a = 1) => {
         const lx = (wx - cx) * z + W / 2,
           ly = (wy - cy) * z + H / 2,
           R = r * z;
         if (lx < -R || ly < -R || lx > W + R || ly > H + R) return;
-        const grd = ng.createRadialGradient(lx, ly, 0, lx, ly, R);
-        grd.addColorStop(0, `rgba(0,0,0,${a})`);
-        grd.addColorStop(1, 'rgba(0,0,0,0)');
-        ng.fillStyle = grd;
-        ng.fillRect(lx - R, ly - R, R * 2, R * 2);
+        ng.globalAlpha = a;
+        ng.drawImage(sprite, (lx - R) * q, (ly - R) * q, R * 2 * q, R * 2 * q);
+        ng.globalAlpha = 1;
       };
       let lit = 0;
       const cap = FX_CAPS.nightLights;
@@ -1360,7 +1442,19 @@ class RendererBase {
         light(b.x, b.y, 70, 0.8);
         lit++;
       }
-      g.drawImage(n, 0, 0);
+      // V1 follow-up: small pickup light pools keep orbs readable through the night tint.
+      if (orbs && typeof orbs.values === 'function') {
+        let orbLit = 0;
+        for (const o of orbs.values()) {
+          if (orbLit >= FX_CAPS.drawnOrbs) break;
+          const lx = (o.x - cx) * z + W / 2,
+            ly = (o.y - cy) * z + H / 2;
+          if (lx < -120 || ly < -120 || lx > W + 120 || ly > H + 120) continue;
+          light(o.x, o.y, o.v ? 62 : 46, 0.9);
+          orbLit++;
+        }
+      }
+      g.drawImage(n, 0, 0, W, H);
     }
     if (tint.warmA > 0.01) {
       g.fillStyle = tint.warm;
@@ -1667,15 +1761,22 @@ class RendererBase {
 
   drawMini(snap, me) {
     const now = performance.now();
-    if (now - (this.miniAt || 0) > 700) {
+    if (!this._miniJob && now - (this.miniAt || 0) > 700) {
       this.miniAt = now;
+      this._miniStart = true;
+    }
+    if (this._miniStart || this._miniJob) {
+      this._miniSlice = true;
       this.refreshLocalMini(snap?.t ?? 0);
+      this._miniSlice = false;
     }
     const m = this.mini,
-      g = m.getContext('2d'),
-      [ox, oy, span] = this.localOrigin,
-      s = m.width / span;
+      g = m.getContext('2d');
+    const origin = this.localOrigin;
     g.imageSmoothingEnabled = false;
+    if (!origin) return;
+    const [ox, oy, span] = origin,
+      s = m.width / span;
     g.drawImage(this.localMini, 0, 0, m.width, m.height);
     const inside = (x, y) => x >= ox && y >= oy && x < ox + span && y < oy + span;
     for (const t of this.towns) {

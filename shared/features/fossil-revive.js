@@ -15,12 +15,10 @@ const DEFAULT_NAME = 'Fossil';
 const TXT = Object.freeze({
   noTown: 'Take your fossils to a town to revive them.',
   noFossil: 'No fossils in your pouch — dig on rock, cave, sand or ash first.',
-  cool: (s) => `Revive cooldown: ${s}s`,
-  started: (name) => `Revived ${name}! Joined your party.`,
+  cool: s => `Revive cooldown: ${s}s`,
+  started: name => `Revived ${name}! Joined your party.`,
   toPc: (name, box) => `Revived ${name}! Sent to PC box ${box}.`,
-  bad: (which) => (which === 'fail'
-    ? 'That fossil cannot be revived.'
-    : 'That fossil is unrecognisable.'),
+  bad: which => (which === 'fail' ? 'That fossil cannot be revived.' : 'That fossil is unrecognisable.'),
 });
 
 // WeakMap world -> { rows: Map<pid, { cdUntil, revived }> }.

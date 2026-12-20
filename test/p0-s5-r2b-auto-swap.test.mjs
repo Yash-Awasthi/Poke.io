@@ -4,20 +4,51 @@ import * as mod from '../shared/features/auto-swap.js';
 import feature, { SWAP, MSG, init, input, playerTick, snapshot } from '../shared/features/auto-swap.js';
 
 const RANGES = {
-  parent: [[1, 4], [346, 347]],
+  parent: [
+    [1, 4],
+    [346, 347],
+  ],
   shared: [[5, 131]],
-  pick: [[132, 179], [180, 180], [188, 192], [240, 247], [248, 273]],
-  panel: [[181, 187], [193, 239]],
+  pick: [
+    [132, 179],
+    [180, 180],
+    [188, 192],
+    [240, 247],
+    [248, 273],
+  ],
+  panel: [
+    [181, 187],
+    [193, 239],
+  ],
   snapshot: [[274, 345]],
 };
 
 function makeWorld() {
   const players = new Map();
-  const p = { id: 1, hp: 20, mh: 100, bot: false, wild: false, npc: false,
-    party: [{ hp: 20, mh: 100 }, { hp: 90, mh: 100 }], sp: 0, swapCd: 0 };
+  const p = {
+    id: 1,
+    hp: 20,
+    mh: 100,
+    bot: false,
+    wild: false,
+    npc: false,
+    party: [
+      { hp: 20, mh: 100 },
+      { hp: 90, mh: 100 },
+    ],
+    sp: 0,
+    swapCd: 0,
+  };
   players.set(p.id, p);
   const fx = [];
-  const world = { players, fx, swapTo(pl, idx) { pl.sp = idx; return true; } };
+  const world = {
+    players,
+    fx,
+    swapTo(pl, idx) {
+      pl.sp = idx;
+      return true;
+    },
+  };
   return { world, p, fx };
 }
 
@@ -25,17 +56,30 @@ test('range partition 1-347 with synthetic gaps in pick', () => {
   const seen = new Set();
   for (const ranges of Object.values(RANGES)) {
     for (const [a, b] of ranges) {
-      for (let i = a; i <= b; i++) { assert.ok(!seen.has(i), `overlap ${i}`); seen.add(i); }
+      for (let i = a; i <= b; i++) {
+        assert.ok(!seen.has(i), `overlap ${i}`);
+        seen.add(i);
+      }
     }
   }
   assert.equal(seen.size, 347);
   for (let i = 1; i <= 347; i++) assert.ok(seen.has(i), `gap ${i}`);
-  assert.deepEqual(RANGES.pick.filter(([a]) => a === 180 || a === 240), [[180, 180], [240, 247]]);
+  assert.deepEqual(
+    RANGES.pick.filter(([a]) => a === 180 || a === 240),
+    [
+      [180, 180],
+      [240, 247],
+    ],
+  );
 });
 
 test('parent export surface and default shell', () => {
-  assert.deepEqual(Object.keys(mod).filter(k => k !== 'default').sort(),
-    ['MSG', 'SWAP', 'bestCounter', 'init', 'input', 'playerTick', 'snapshot']);
+  assert.deepEqual(
+    Object.keys(mod)
+      .filter(k => k !== 'default')
+      .sort(),
+    ['MSG', 'SWAP', 'bestCounter', 'init', 'input', 'playerTick', 'snapshot'],
+  );
   assert.equal(feature.id, 'auto-swap');
   assert.equal(feature.on, true);
   for (const hook of ['init', 'input', 'playerTick', 'snapshot']) {

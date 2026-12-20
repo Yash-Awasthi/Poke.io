@@ -166,7 +166,7 @@ function findLocalRow(state) {
 export function onSnapshot(state, f) {
   const st = syncUI(state);
   UI.lastState = st;
-  const bag = f && typeof f === 'object' ? f : (st.f && typeof st.f === 'object' ? st.f : null);
+  const bag = f && typeof f === 'object' ? f : st.f && typeof st.f === 'object' ? st.f : null;
   const frag = bag ? bag[FRAGMENT] : null;
   const raw = frag && frag.o && typeof frag.o === 'object' && st.id != null ? frag.o[st.id] : null;
   if (!Array.isArray(raw)) {

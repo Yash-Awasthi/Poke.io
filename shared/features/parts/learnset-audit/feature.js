@@ -35,8 +35,18 @@ function playerIssues(d, p) {
 function lineFor(audit, issues) {
   if (issues.length) return 'Data audit: ' + issues.length + ' illegal move(s) - ' + issues[0];
   const gaps = audit && isRecord(audit.gaps) ? audit.gaps : {};
-  return 'Data audit: ' + ((audit && audit.moves) | 0) + ' moves, ' + ((audit && audit.pokemon) | 0) +
-    ' learnsets, 0 bad refs; megas ' + (gaps.megas | 0) + ', gmax ' + (gaps.gmax | 0) + ', forms ' + (gaps.forms | 0);
+  return (
+    'Data audit: ' +
+    ((audit && audit.moves) | 0) +
+    ' moves, ' +
+    ((audit && audit.pokemon) | 0) +
+    ' learnsets, 0 bad refs; megas ' +
+    (gaps.megas | 0) +
+    ', gmax ' +
+    (gaps.gmax | 0) +
+    ', forms ' +
+    (gaps.forms | 0)
+  );
 }
 function pushFx(world, row) {
   if (!world || !world.fx || typeof world.fx.push !== 'function') return;
@@ -58,7 +68,9 @@ export function playerTick(world, p, dt) {
   if (!isHuman(p)) return;
   const st = stateOf(world);
   if (!st) return;
-  const audit = ensureAudit(world, st), key = playerKey(p), prev = st.seen.get(p.id);
+  const audit = ensureAudit(world, st),
+    key = playerKey(p),
+    prev = st.seen.get(p.id);
   if (prev && prev.key === key) return;
   const issues = playerIssues(world.d, p);
   const fed = prev && prev.fed instanceof Set ? prev.fed : new Set();
@@ -74,7 +86,9 @@ export function input(world, p, msg) {
     if (!isHuman(me) || me.dead || msg.op !== 'audit') return;
     const st = stateOf(world);
     if (!st) return;
-    const audit = ensureAudit(world, st), key = playerKey(me), issues = playerIssues(world.d, me);
+    const audit = ensureAudit(world, st),
+      key = playerKey(me),
+      issues = playerIssues(world.d, me);
     const prev = st.seen.get(me.id);
     const fed = prev && prev.fed instanceof Set ? prev.fed : new Set();
     st.seen.set(me.id, { key, issues, fed });
@@ -88,11 +102,15 @@ export function snapshot(world, p) {
   if (!world || (typeof world !== 'object' && typeof world !== 'function')) return undefined;
   const st = STATE.get(world);
   if (!st || !st.audit) return undefined;
-  const a = st.audit, gaps = isRecord(a.gaps) ? a.gaps : {};
+  const a = st.audit,
+    gaps = isRecord(a.gaps) ? a.gaps : {};
   let totalIssues = 0;
   for (const entry of st.seen.values()) {
     totalIssues += entry && Array.isArray(entry.issues) ? entry.issues.length : 0;
-    if (totalIssues >= 99) { totalIssues = 99; break; }
+    if (totalIssues >= 99) {
+      totalIssues = 99;
+      break;
+    }
   }
   return {
     ok: a.ok ? 1 : 0,

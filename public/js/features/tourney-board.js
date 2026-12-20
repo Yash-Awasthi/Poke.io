@@ -154,13 +154,7 @@ export function drawWorld(ctx, cam, state) {
     ctx.font = 'bold 12px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    outlineText(
-      ctx,
-      `TOURNEY ${UI.w[3]}s · ${UI.w[5].length}/${MAX_SHOW}`,
-      cx,
-      cy - 84,
-      COLORS.paper
-    );
+    outlineText(ctx, `TOURNEY ${UI.w[3]}s · ${UI.w[5].length}/${MAX_SHOW}`, cx, cy - 84, COLORS.paper);
     outlineText(ctx, `fee ${UI.w[4]} bond`, cx, cy - 68, COLORS.gold);
   } finally {
     ctx.restore();
@@ -194,11 +188,7 @@ export function drawHud(ctx, state) {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = COLORS.paper;
-      ctx.fillText(
-        `TOURNEY ${UI.w[3]}s · ${UI.w[5].length}/${MAX_SHOW} · fee ${UI.w[4]}`,
-        bx + bw / 2,
-        by + 12
-      );
+      ctx.fillText(`TOURNEY ${UI.w[3]}s · ${UI.w[5].length}/${MAX_SHOW} · fee ${UI.w[4]}`, bx + bw / 2, by + 12);
     } else if (UI.c > 0) {
       ctx.font = '12px sans-serif';
       ctx.textAlign = 'left';
@@ -296,9 +286,7 @@ export function panel(state) {
     lines.push('Tourney Board: spectating');
   } else if (UI.w) {
     lines.push('Host: ' + nameOf(s, UI.w[0]));
-    lines.push(
-      `Fee: ${UI.w[4]} bond · entrants ${UI.w[5].length}/${MAX_SHOW} · ${UI.w[3]}s left`
-    );
+    lines.push(`Fee: ${UI.w[4]} bond · entrants ${UI.w[5].length}/${MAX_SHOW} · ${UI.w[3]}s left`);
     lines.push('Entrants: ' + fmtList(s, UI.w[5]));
   } else {
     lines.push('No open board.');
@@ -308,9 +296,7 @@ export function panel(state) {
   if (UI.h.length) {
     for (let i = 0; i < UI.h.length; i++) {
       const row = UI.h[i];
-      lines.push(
-        `${nameOf(s, row[0])} — purse ${row[1]} bond · ${row[2]} entrants`
-      );
+      lines.push(`${nameOf(s, row[0])} — purse ${row[1]} bond · ${row[2]} entrants`);
     }
   } else {
     lines.push('None yet.');

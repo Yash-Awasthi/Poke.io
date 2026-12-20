@@ -22,7 +22,7 @@ test('parts partition module, imports acyclic, parent thin default', () => {
   const seen = new Set();
   for (const [g, names] of Object.entries(groups)) {
     assert.deepEqual(decls(src[g]).sort(), [...names].sort());
-    for (const n of names) assert.ok(!seen.has(n), n), seen.add(n);
+    for (const n of names) (assert.ok(!seen.has(n), n), seen.add(n));
   }
   assert.doesNotMatch(src.path, /\bfrom\s+['"]/);
   assert.match(src.state, /from\s+'\.\/path\.js'/);
@@ -99,10 +99,16 @@ test('snapshot caps at RUN.rowCap 16, sorts by id and prunes missing players', (
   for (let id = 1; id <= 20; id++) feature.input(w, add(w, { id }), { op: 'start' });
   let snap = feature.snapshot(w);
   assert.equal(snap.r.length, 16);
-  assert.deepEqual(snap.r.map(r => r[0]), Array.from({ length: 16 }, (_, i) => i + 1));
-  for (const r of snap.r) assert.equal(r.length, 10), assert.equal(r[1], 3), assert.equal(r[3], -1);
+  assert.deepEqual(
+    snap.r.map(r => r[0]),
+    Array.from({ length: 16 }, (_, i) => i + 1),
+  );
+  for (const r of snap.r) (assert.equal(r.length, 10), assert.equal(r[1], 3), assert.equal(r[3], -1));
   w.players.delete(5);
   snap = feature.snapshot(w);
   assert.equal(snap.r.length, 16);
-  assert.deepEqual(snap.r.map(r => r[0]), [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]);
+  assert.deepEqual(
+    snap.r.map(r => r[0]),
+    [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17],
+  );
 });

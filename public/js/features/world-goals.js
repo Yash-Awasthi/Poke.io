@@ -32,17 +32,42 @@ const P = Object.freeze({
 });
 
 const UI = {
-  t: -1, id: null, g: null, d: 0, c: 0, h: [], x: null, y: null,
-  flashAt: -1e9, lastKey: '', open: true, html: '', el: null,
+  t: -1,
+  id: null,
+  g: null,
+  d: 0,
+  c: 0,
+  h: [],
+  x: null,
+  y: null,
+  flashAt: -1e9,
+  lastKey: '',
+  open: true,
+  html: '',
+  el: null,
 };
 
 function resetUI(sid, snapT) {
-  UI.t = snapT; UI.id = sid; UI.g = null; UI.d = 0; UI.c = 0; UI.h = [];
-  UI.x = null; UI.y = null; UI.flashAt = -1e9; UI.lastKey = '';
+  UI.t = snapT;
+  UI.id = sid;
+  UI.g = null;
+  UI.d = 0;
+  UI.c = 0;
+  UI.h = [];
+  UI.x = null;
+  UI.y = null;
+  UI.flashAt = -1e9;
+  UI.lastKey = '';
 }
 
 function clearGoal() {
-  UI.g = null; UI.d = 0; UI.c = 0; UI.h = []; UI.x = null; UI.y = null; UI.lastKey = '';
+  UI.g = null;
+  UI.d = 0;
+  UI.c = 0;
+  UI.h = [];
+  UI.x = null;
+  UI.y = null;
+  UI.lastKey = '';
 }
 
 function hasKind(kind) {
@@ -81,7 +106,9 @@ function readHistory(raw) {
   const rows = [];
   for (const row of raw) {
     if (!Array.isArray(row) || row.length < 3) continue;
-    const tier = row[0], kind = row[1], need = row[2];
+    const tier = row[0],
+      kind = row[1],
+      need = row[2];
     if (!isPrimitive(tier) || !isPrimitive(kind) || !isPrimitive(need)) continue;
     rows.push([tier, kind, need]);
   }
@@ -96,7 +123,7 @@ function pct() {
 }
 
 function labelOf() {
-  return UI.g ? (KIND_SHORT[UI.g[0]] || UI.g[0]) : '';
+  return UI.g ? KIND_SHORT[UI.g[0]] || UI.g[0] : '';
 }
 
 function goalColor() {
@@ -111,10 +138,16 @@ export function onSnapshot(state, f) {
   const snapT = state && state.snap && typeof state.snap.t === 'number' ? state.snap.t : -1;
   const sid = state && state.id != null ? state.id : null;
   if (snapT < UI.t || sid !== UI.id) resetUI(sid, snapT);
-  else { UI.t = snapT; UI.id = sid; }
+  else {
+    UI.t = snapT;
+    UI.id = sid;
+  }
 
   const wg = f && f[ID];
-  if (!wg || typeof wg !== 'object') { clearGoal(); return; }
+  if (!wg || typeof wg !== 'object') {
+    clearGoal();
+    return;
+  }
 
   const goal = readGoal(wg);
   const done = intOf(wg.d, 0);
@@ -124,8 +157,13 @@ export function onSnapshot(state, f) {
   const by = coordOf(wg.y);
 
   if (!goal) {
-    UI.g = null; UI.d = done; UI.c = cycle; UI.h = hist;
-    UI.x = bx; UI.y = by; UI.lastKey = '';
+    UI.g = null;
+    UI.d = done;
+    UI.c = cycle;
+    UI.h = hist;
+    UI.x = bx;
+    UI.y = by;
+    UI.lastKey = '';
     return;
   }
 
@@ -134,7 +172,12 @@ export function onSnapshot(state, f) {
     UI.flashAt = state && Number.isFinite(state.now) ? state.now : UI.flashAt;
   }
   UI.lastKey = key;
-  UI.g = goal; UI.d = done; UI.c = cycle; UI.h = hist; UI.x = bx; UI.y = by;
+  UI.g = goal;
+  UI.d = done;
+  UI.c = cycle;
+  UI.h = hist;
+  UI.x = bx;
+  UI.y = by;
 }
 
 function drawShaft(ctx, cx, cy) {
@@ -274,9 +317,15 @@ function ensurePanel() {
   el.id = 'feat-world-goals';
   el.setAttribute('aria-live', 'polite');
   el.style.cssText =
-    'color: ' + COLORS.ink + ';' +
-    ' background: ' + COLORS.paper + ';' +
-    ' border: 2px solid ' + COLORS.trim + ';' +
+    'color: ' +
+    COLORS.ink +
+    ';' +
+    ' background: ' +
+    COLORS.paper +
+    ';' +
+    ' border: 2px solid ' +
+    COLORS.trim +
+    ';' +
     ' padding: 6px 8px;' +
     ' font: 12px sans-serif;' +
     ' border-radius: 4px;' +
@@ -314,7 +363,7 @@ function panelText(state) {
       const tier = Number(row[0]) || 0;
       const kind = row[1];
       const need = row[2];
-      lines.push((i + 1) + '. ' + P.tier + ' ' + (tier + 1) + ': ' + (KIND_SHORT[kind] || kind) + ' x' + need);
+      lines.push(i + 1 + '. ' + P.tier + ' ' + (tier + 1) + ': ' + (KIND_SHORT[kind] || kind) + ' x' + need);
     }
   }
 

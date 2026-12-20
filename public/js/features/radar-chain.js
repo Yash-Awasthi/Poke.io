@@ -21,25 +21,7 @@ const CFG = Object.freeze({
   TEXT_Y: 10,
   NOTCH_W: 5,
 });
-const {
-  TITLE,
-  RULE,
-  KEY_LABEL,
-  STEP,
-  RARE,
-  ROW_CAP,
-  PILL_W,
-  PILL_H,
-  FLASH_MS,
-  PILL_Y,
-  MIN_W,
-  NAME_CAP,
-  BAR_H,
-  BAR_PAD,
-  TEXT_PAD,
-  TEXT_Y,
-  NOTCH_W,
-} = CFG;
+const { TITLE, RULE, KEY_LABEL, STEP, RARE, ROW_CAP, PILL_W, PILL_H, FLASH_MS, PILL_Y, MIN_W, NAME_CAP, BAR_H, BAR_PAD, TEXT_PAD, TEXT_Y, NOTCH_W } = CFG;
 
 const UI = {
   t: -1,
@@ -151,13 +133,7 @@ export function onSnapshot(state, f) {
 
 function canvasReady(ctx) {
   if (!ctx || typeof ctx !== 'object') return false;
-  return (
-    typeof ctx.fillRect === 'function' &&
-    typeof ctx.strokeRect === 'function' &&
-    typeof ctx.fillText === 'function' &&
-    typeof ctx.save === 'function' &&
-    typeof ctx.restore === 'function'
-  );
+  return typeof ctx.fillRect === 'function' && typeof ctx.strokeRect === 'function' && typeof ctx.fillText === 'function' && typeof ctx.save === 'function' && typeof ctx.restore === 'function';
 }
 
 function canvasWidth(ctx, state) {
@@ -266,8 +242,7 @@ export const keys = {
 
 function panelStyle() {
   return (
-    `color: ${COLORS.ink}; background: ${COLORS.paper}; border: 2px solid ${COLORS.trim}; ` +
-    'padding: 6px 8px; font: 12px sans-serif; border-radius: 4px; max-width: 320px; white-space: pre-line'
+    `color: ${COLORS.ink}; background: ${COLORS.paper}; border: 2px solid ${COLORS.trim}; ` + 'padding: 6px 8px; font: 12px sans-serif; border-radius: 4px; max-width: 320px; white-space: pre-line'
   );
 }
 

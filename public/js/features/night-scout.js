@@ -125,7 +125,7 @@ function drawStar(ctx, x, y, z) {
     ctx.stroke();
     ctx.beginPath();
     ctx.fillStyle = COLORS.paper;
-    ctx.arc(x, cy, STAR_R * 0.45 / k, 0, Math.PI * 2);
+    ctx.arc(x, cy, (STAR_R * 0.45) / k, 0, Math.PI * 2);
     ctx.fill();
   } finally {
     ctx.restore();
@@ -180,8 +180,7 @@ function drawWorld(ctx, cam, state) {
   } finally {
     try {
       ctx.restore();
-    } catch {
-    }
+    } catch {}
   }
 }
 
@@ -211,8 +210,7 @@ function drawHud(ctx, state) {
   } finally {
     try {
       ctx.restore();
-    } catch {
-    }
+    } catch {}
   }
 }
 

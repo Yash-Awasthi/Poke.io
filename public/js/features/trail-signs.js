@@ -46,15 +46,17 @@ function onSnapshot(state, f) {
     const src = f && typeof f === 'object' ? f['trail-signs'] : null;
     UI.n = Math.max(0, src?.n | 0);
     const row = src?.p?.[id];
-    UI.mine = validRow(row) ? {
-      id: row[0] | 0,
-      x: row[1],
-      y: row[2],
-      an: String(row[3]).trim().slice(0, 20),
-      bn: String(row[4]).trim().slice(0, 20),
-      seen: !!row[5],
-      paces: Math.max(1, row[6] | 0),
-    } : null;
+    UI.mine = validRow(row)
+      ? {
+          id: row[0] | 0,
+          x: row[1],
+          y: row[2],
+          an: String(row[3]).trim().slice(0, 20),
+          bn: String(row[4]).trim().slice(0, 20),
+          seen: !!row[5],
+          paces: Math.max(1, row[6] | 0),
+        }
+      : null;
   } catch (e) {
     void e;
     UI.mine = null;

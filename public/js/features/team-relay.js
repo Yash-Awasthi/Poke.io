@@ -2,11 +2,18 @@ import { COLORS } from '../tokens.js';
 
 const ID = 'team-relay';
 const TEAM_NAMES = Object.freeze({ red: 'Red', blue: 'Blue' });
-const HUD_Y = 44, BAR_H = 16, BAR_GAP = 6, MAX_BAR_W = 460;
-const MAX_PIPS = 5, PIP_R = 2.5, PIP_STEP = 10;
-const FLASH_MS = 1600, MIN_W = 300, MIN_H = 180, DEFAULT_TH = 12;
-const RULE_LINE =
-  'Team battle only: KO +2, orb +1, site +2; at 12 points every living human on the team heals 12% HP, gains +1 bond and an EXP orb.';
+const HUD_Y = 44,
+  BAR_H = 16,
+  BAR_GAP = 6,
+  MAX_BAR_W = 460;
+const MAX_PIPS = 5,
+  PIP_R = 2.5,
+  PIP_STEP = 10;
+const FLASH_MS = 1600,
+  MIN_W = 300,
+  MIN_H = 180,
+  DEFAULT_TH = 12;
+const RULE_LINE = 'Team battle only: KO +2, orb +1, site +2; at 12 points every living human on the team heals 12% HP, gains +1 bond and an EXP orb.';
 const IDLE_LINE = 'Team Relay: play a Team battle to fill the relay.';
 const CSS = [
   '#feat-team-relay{position:fixed;left:var(--pk-sp-4);bottom:96px;max-width:280px;pointer-events:auto;z-index:45;box-sizing:border-box;display:flex;flex-direction:column;gap:var(--pk-sp-2);padding:var(--pk-sp-3);background:var(--pk-surface);color:var(--pk-paper);border:var(--pk-bw-2) solid var(--pk-trim);border-radius:var(--pk-r-md);box-shadow:var(--pk-shadow-lip);font:600 12px/1.35 system-ui,-apple-system,Segoe UI,sans-serif}',
@@ -46,12 +53,7 @@ function toThreshold(v) {
 }
 function toQuad(v) {
   const src = Array.isArray(v) ? v : null;
-  return [
-    toCount(src ? src[0] : 0),
-    toCount(src ? src[1] : 0),
-    toCount(src ? src[2] : 0),
-    toCount(src ? src[3] : 0),
-  ];
+  return [toCount(src ? src[0] : 0), toCount(src ? src[1] : 0), toCount(src ? src[2] : 0), toCount(src ? src[3] : 0)];
 }
 function toTeam(team) {
   return team === 'red' || team === 'blue' ? team : null;

@@ -4,13 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import feature, {
-  damageRoll,
-  accuracyHit,
-  orderActions,
-  checkDamageEvent,
-  clamp01,
-} from '../shared/features/battle-props.js';
+import feature, { damageRoll, accuracyHit, orderActions, checkDamageEvent, clamp01 } from '../shared/features/battle-props.js';
 import { calcDamage, typeMul, CRIT } from '../shared/rules.js';
 import { World } from '../shared/sim.js';
 
@@ -31,7 +25,7 @@ if (hasFullData || hasFixture) {
 
 // Deterministic xorshift32 PRNG: seeds are nonzero integers, output uint32.
 function makeRng(seed) {
-  let s = (seed >>> 0) || 0x9e3779b9;
+  let s = seed >>> 0 || 0x9e3779b9;
   return () => {
     s ^= s << 13;
     s >>>= 0;
@@ -139,11 +133,7 @@ test('accuracyHit bounds, monotonicity and hit rate', () => {
   }
 });
 
-const cmpActions = (a, b) =>
-  (b.prio ?? 0) - (a.prio ?? 0) ||
-  (b.speed ?? 0) - (a.speed ?? 0) ||
-  (a.seq ?? 0) - (b.seq ?? 0) ||
-  String(a.id).localeCompare(String(b.id));
+const cmpActions = (a, b) => (b.prio ?? 0) - (a.prio ?? 0) || (b.speed ?? 0) - (a.speed ?? 0) || (a.seq ?? 0) - (b.seq ?? 0) || String(a.id).localeCompare(String(b.id));
 
 function randomActions(rng, n, tag) {
   const list = [];
@@ -204,7 +194,10 @@ test('orderActions defaults missing keys and breaks ties by seq then id', () => 
     orderActions(list).map(x => x.id),
     ['first', 'fast', 'slow', 'tieA', 'tieB', 'miss'],
   );
-  assert.deepEqual(orderActions([{}, { prio: 1, id: 'p' }]).map(x => x.id ?? 'blank'), ['p', 'blank']);
+  assert.deepEqual(
+    orderActions([{}, { prio: 1, id: 'p' }]).map(x => x.id ?? 'blank'),
+    ['p', 'blank'],
+  );
   assert.deepEqual(orderActions([]), []);
   assert.deepEqual(
     orderActions([

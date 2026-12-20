@@ -142,7 +142,7 @@ export function onSnapshot(state, f) {
   const tl = readTimeline(src);
   const pRows = readMasks(src);
   UI.masks = new Map(pRows.map(r => [r[0], r[1] & MAX_MASK]));
-  UI.mine = state.id != null ? (UI.masks.get(state.id) | 0) : 0;
+  UI.mine = state.id != null ? UI.masks.get(state.id) | 0 : 0;
   const key = timelineKey(tl);
   if (UI.lastKey && key !== UI.lastKey && tl.length) {
     flashEntry(state, tl[tl.length - 1]);

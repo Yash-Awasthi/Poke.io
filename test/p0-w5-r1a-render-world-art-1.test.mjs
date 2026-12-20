@@ -38,33 +38,59 @@ test('render.js delegates part 1 to the chunk module without duplicate declarati
   assert.ok(importBlock, 'render.js imports ./render-world-art.js');
   const imported = importBlock[1]
     .split(',')
-    .map((s) => s.trim())
+    .map(s => s.trim())
     .filter(Boolean);
   for (const name of imported) assert.ok(EXPECTED_EXPORTS.includes(name), `render.js imports a part 1 export: ${name}`);
-  for (const name of ['TWO_PI', 'SITE_CULL_PAD', 'SITE_DRAW_MAX', 'SITE_LABELS_MAX', 'SITE_PLATE_ALPHA', 'SITE_STYLE', 'RELIC_DRAW_MAX', 'drawEnvZoneFx', 'siteRadius', 'siteSeed', 'siteDiscovered', 'siteIsDiscovered', 'relicDiscovered', 'relicIsDiscovered']) {
+  for (const name of [
+    'TWO_PI',
+    'SITE_CULL_PAD',
+    'SITE_DRAW_MAX',
+    'SITE_LABELS_MAX',
+    'SITE_PLATE_ALPHA',
+    'SITE_STYLE',
+    'RELIC_DRAW_MAX',
+    'drawEnvZoneFx',
+    'siteRadius',
+    'siteSeed',
+    'siteDiscovered',
+    'siteIsDiscovered',
+    'relicDiscovered',
+    'relicIsDiscovered',
+  ]) {
     assert.ok(imported.includes(name), `render.js imports ${name}`);
   }
   // The extracted declarations live only in the chunk module now.
   for (const name of CONST_NAMES) {
-    assert.equal(renderLines.some((l) => new RegExp(`^const ${name}\\b`).test(l)), false, `render.js no longer declares ${name}`);
+    assert.equal(
+      renderLines.some(l => new RegExp(`^const ${name}\\b`).test(l)),
+      false,
+      `render.js no longer declares ${name}`,
+    );
   }
   for (const name of FN_NAMES) {
-    assert.equal(renderLines.some((l) => new RegExp(`^function ${name}\\(`).test(l)), false, `render.js no longer declares ${name}`);
+    assert.equal(
+      renderLines.some(l => new RegExp(`^function ${name}\\(`).test(l)),
+      false,
+      `render.js no longer declares ${name}`,
+    );
   }
   // Module itself declares only the owned top-level functions and constants.
-  const modFnDecls = [...modSrc.matchAll(/^(?:export )?function (\w+)\(/gm)].map((m) => m[1]);
+  const modFnDecls = [...modSrc.matchAll(/^(?:export )?function (\w+)\(/gm)].map(m => m[1]);
   assert.deepEqual(modFnDecls, FN_NAMES);
-  const modConstDecls = [...modSrc.matchAll(/^(?:export )?const (\w+)\b/gm)].map((m) => m[1]);
+  const modConstDecls = [...modSrc.matchAll(/^(?:export )?const (\w+)\b/gm)].map(m => m[1]);
   assert.deepEqual(modConstDecls, CONST_NAMES);
 });
 
 test('imports are minimal and never reference render.js', () => {
-  const imports = [...modSrc.matchAll(/^import \{([^}]+)\} from '([^']+)';$/gm)].map((m) => ({
-    names: m[1].split(',').map((s) => s.trim()).filter(Boolean),
+  const imports = [...modSrc.matchAll(/^import \{([^}]+)\} from '([^']+)';$/gm)].map(m => ({
+    names: m[1]
+      .split(',')
+      .map(s => s.trim())
+      .filter(Boolean),
     from: m[2],
   }));
   assert.deepEqual(
-    imports.map((i) => i.from),
+    imports.map(i => i.from),
     ['./fx-theme.js', './tokens.js', './art/geom.js', './art/fx.js'],
   );
   assert.deepEqual(imports[0].names, ['FX_TOKENS', 'fxColors']);
@@ -124,14 +150,40 @@ test('siteRadius / siteSeed / siteDiscovered / relic checks behavior', () => {
   assert.deepEqual([...mod.siteDiscovered({ id: 'me', ds: new Set(['s1', 2, Infinity]) }, {})], ['s1', 2]);
   assert.deepEqual([...mod.siteDiscovered({ id: 'me', disc: ['d1', 3] }, {})], ['d1', 3]);
   assert.deepEqual([...mod.siteDiscovered({ id: 'me', ds: null, disc: 'nope' }, {})], []);
-  assert.deepEqual([...mod.siteDiscovered({ id: 'me' }, { p: [{ id: 'other', ds: ['x'] }, { id: 'me', ds: ['own', 5, ''] }] })], ['own', 5, '']);
+  assert.deepEqual(
+    [
+      ...mod.siteDiscovered(
+        { id: 'me' },
+        {
+          p: [
+            { id: 'other', ds: ['x'] },
+            { id: 'me', ds: ['own', 5, ''] },
+          ],
+        },
+      ),
+    ],
+    ['own', 5, ''],
+  );
   assert.deepEqual([...mod.siteDiscovered({ id: 'me' }, { p: [{ id: 'me', disc: new Set([9, 'nine']) }] })], [9, 'nine']);
   assert.deepEqual([...mod.siteDiscovered({ id: 'me' }, { p: [] })], []);
 
   assert.deepEqual([...mod.relicDiscovered({ id: 'me', rs: [1, 2, NaN, '3', 4] }, {})], [1, 2, 4]);
   assert.deepEqual([...mod.relicDiscovered({ id: 'me', rs: new Set([10, 11, Infinity]) }, {})], [10, 11]);
   assert.deepEqual([...mod.relicDiscovered({ id: 'me', relics: [7, 'x', 8] }, {})], [7, 8]);
-  assert.deepEqual([...mod.relicDiscovered({ id: 'me' }, { p: [{ id: 'other', rs: [1] }, { id: 'me', rs: ['y', 12] }] })], [12]);
+  assert.deepEqual(
+    [
+      ...mod.relicDiscovered(
+        { id: 'me' },
+        {
+          p: [
+            { id: 'other', rs: [1] },
+            { id: 'me', rs: ['y', 12] },
+          ],
+        },
+      ),
+    ],
+    [12],
+  );
   assert.deepEqual([...mod.relicDiscovered({ id: 'me' }, { p: [{ id: 'me', relics: [1] }] })], []);
   assert.deepEqual([...mod.relicDiscovered({ id: 'me', rs: [] }, { p: [{ id: 'me', rs: [5] }] })], []);
 

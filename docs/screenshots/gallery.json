@@ -1,0 +1,108 @@
+{
+  "schema": "pokeio-gallery/1",
+  "label": "v1",
+  "version": "1.0.0",
+  "sets": [
+    {
+      "label": "v1",
+      "dir": "v1/after",
+      "meta": {
+        "tool": "shots.mjs",
+        "version": 3,
+        "seed": 2106302080,
+        "starter": "popplio",
+        "repeat": 2,
+        "font": {
+          "family": "Press Start 2P",
+          "loaded": true,
+          "fallback": false
+        },
+        "chrome": "Chrome/159.0.8154.6",
+        "capturedAt": "2026-12-18T17:08:51.289Z"
+      },
+      "shots": [
+        {
+          "name": "start.png",
+          "src": "v1/after/start.png",
+          "caption": "Start screen at 1280x800.",
+          "width": 1280,
+          "height": 800,
+          "bytes": 392431,
+          "sha256": "c865ac77964376523ae23549d09866a178ca90b1c1a4ba072ca9b1bc0569c3ee"
+        },
+        {
+          "name": "start-360.png",
+          "src": "v1/after/start-360.png",
+          "caption": "Start screen at phone width 360x640.",
+          "width": 360,
+          "height": 640,
+          "bytes": 61620,
+          "sha256": "793bd599056d480d56c70fa90d5c84a005b0c64e3c7c997eb4ab61315ab9d81b"
+        },
+        {
+          "name": "game.png",
+          "src": "v1/after/game.png",
+          "caption": "Offline free-for-all at 1280x800: terrain, Pokemon, HUD and minimap.",
+          "width": 1280,
+          "height": 800,
+          "bytes": 166453,
+          "sha256": "9345f7378e8f99214178665c01c6afed30b44e2a1e2e2953d203b66dd337f256"
+        },
+        {
+          "name": "game-360.png",
+          "src": "v1/after/game-360.png",
+          "caption": "The same run at phone width 360x640.",
+          "width": 360,
+          "height": 640,
+          "bytes": 56579,
+          "sha256": "7b2cbafc7156300ef45bc3c7c090880e992d97adce600a71c8debd286ce87876"
+        },
+        {
+          "name": "battle.png",
+          "src": "v1/after/battle.png",
+          "caption": "Scripted slot-1 cast, four virtual frames after the cast starts.",
+          "width": 1280,
+          "height": 800,
+          "bytes": 168313,
+          "sha256": "43143a6f732cdf1dbafeee8fcd6a014c5475e2d8e3ba2193d665e105eeb60de4"
+        },
+        {
+          "name": "biome.png",
+          "src": "v1/after/biome.png",
+          "caption": "Second seed in a different biome.",
+          "width": 1280,
+          "height": 800,
+          "bytes": 169264,
+          "sha256": "fec3227621c222d6cd68f7f0aaf7bc131aec32b1cff50a01315276b168a4ff33"
+        },
+        {
+          "name": "settings.png",
+          "src": "v1/after/settings.png",
+          "caption": "Settings overlay open over a paused run.",
+          "width": 1280,
+          "height": 800,
+          "bytes": 124206,
+          "sha256": "0931714aa7a84951cd616f2fa265fff2b2468d6cdc60d94c30ed2f0c792f4e3d"
+        },
+        {
+          "name": "motion.png",
+          "src": "v1/after/motion.png",
+          "caption": "Reduced-motion mode with the same seed as game.png.",
+          "width": 1280,
+          "height": 800,
+          "bytes": 166779,
+          "sha256": "bcdcbd269c4a4676f8e97cdee3b09ed6b295b2c56fffd5f4e1a6bec213dabc78"
+        },
+        {
+          "name": "mobile-landscape.png",
+          "src": "v1/after/mobile-landscape.png",
+          "caption": "Phone landscape at 844x390.",
+          "width": 844,
+          "height": 390,
+          "bytes": 85965,
+          "sha256": "b137e7530a960cfbbd3ee612727a0db9bd823c067a0e9275907dbbc3bfd96067"
+        }
+      ]
+    }
+  ]
+}

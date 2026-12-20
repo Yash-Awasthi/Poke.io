@@ -27,18 +27,17 @@ const MSG = Object.freeze({
   joinFirst: 'Join a club first.',
   claimed: 'Weekly club reward already claimed this week.',
   weekReset: 'A new club week begins: weekly objectives have reset.',
-  join: (c) => `LAN club: joined ${c.n} — ${c.motto}`,
-  already: (c) => `Already in ${c.n}.`,
+  join: c => `LAN club: joined ${c.n} — ${c.motto}`,
+  already: c => `Already in ${c.n}.`,
   joinFeed: (who, c) => `${who} joined ${c.n}!`,
-  left: (c) => `Left ${c.n}.`,
+  left: c => `Left ${c.n}.`,
   progress: (c, row, have) => `${c.n} weekly objective: ${have}/${row.need} so far.`,
-  reward: (c) => `${c.n} weekly reward: Rare Candy and +2 bond!`,
+  reward: c => `${c.n} weekly reward: Rare Candy and +2 bond!`,
   completeFeed: (c, row) => `${c.n} completed its weekly objective: ${row.label}!`,
-  completeTxt: (c) => `${c.n} weekly objective complete — press claim for your reward.`,
-  inspectClub: (c, row, have, count, done) =>
-    `LAN club ${c.n}: ${row.label} ${have}/${row.need} (${count} members)${done ? ' — complete' : ''}.`,
+  completeTxt: c => `${c.n} weekly objective complete — press claim for your reward.`,
+  inspectClub: (c, row, have, count, done) => `LAN club ${c.n}: ${row.label} ${have}/${row.need} (${count} members)${done ? ' — complete' : ''}.`,
   objective: (c, have, need) => `${c.n} ${have}/${need}`,
-  inspectNone: (rows) => `No LAN club joined. Weekly objectives: ${rows.join(', ')}`,
+  inspectNone: rows => `No LAN club joined. Weekly objectives: ${rows.join(', ')}`,
 });
 
 // ---------------------------------------------------------------------------
@@ -172,13 +171,7 @@ function rollover(world, st) {
 function matchesKind(kind, k, ev) {
   if (kind === 'find') return k === 'disc' || k === 'relic';
   if (kind === 'treat') {
-    return (
-      k === 'pick' &&
-      typeof ev.it === 'string' &&
-      ev.it !== 'e' &&
-      ev.it !== 'x' &&
-      ev.it !== 'poke-ball'
-    );
+    return k === 'pick' && typeof ev.it === 'string' && ev.it !== 'e' && ev.it !== 'x' && ev.it !== 'poke-ball';
   }
   if (kind === 'ko') return k === 'ko' && ev.w === 1;
   if (kind === 'pick') return k === 'pick';
@@ -228,7 +221,7 @@ function actingPlayer(world, p) {
 /** Apply a join request for a human trainer. */
 function opJoin(world, st, me, msg) {
   const wanted = msg && typeof msg.club === 'string' ? msg.club : '';
-  const ci = CLUBS.findIndex((c) => c.id === wanted);
+  const ci = CLUBS.findIndex(c => c.id === wanted);
   if (ci < 0) {
     sendTxt(world, me, MSG.unknownClub);
     return;
@@ -396,7 +389,7 @@ function snapshot(world, p) {
       if (mask !== 0) cl.push([pid, mask]);
     }
   }
-  const earned = st.done.some(Boolean) || st.counts.some((n) => n > 0);
+  const earned = st.done.some(Boolean) || st.counts.some(n => n > 0);
   if (m.length === 0 && cl.length === 0 && !earned) return undefined;
   return { wk, c, m, cl };
 }

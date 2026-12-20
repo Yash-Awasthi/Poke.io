@@ -34,7 +34,10 @@ test('old 1-379 line partition has no gaps or overlaps', () => {
     for (let n = from; n <= to; n++) covered.push(n);
   }
   assert.equal(covered.length, 379);
-  assert.deepEqual(covered, Array.from({ length: 379 }, (_, i) => i + 1));
+  assert.deepEqual(
+    covered,
+    Array.from({ length: 379 }, (_, i) => i + 1),
+  );
 
   const anchors = [
     [PARENT, ["id: 'lure-module'", 'export default {']],
@@ -92,10 +95,7 @@ test('light and inspect keep text order and snapshot row shape', () => {
   lure.input(world, p, { f: 'lure-module', op: 'light', kind: 'frost' });
   lure.input(world, p, { f: 'lure-module', op: 'inspect' });
   assert.equal(world.fx[0].s, 'Lit Frost Lure! Wilds will approach for 90s.');
-  assert.equal(
-    world.fx[1].s,
-    'Lures: 0/3 charges (next in 600 px), Frost Lure burning 90s left, 0 drawn.',
-  );
+  assert.equal(world.fx[1].s, 'Lures: 0/3 charges (next in 600 px), Frost Lure burning 90s left, 0 drawn.');
   const snap = lure.snapshot(world, p);
   assert.deepEqual(Object.keys(snap), ['a']);
   assert.deepEqual(snap.a, [['p1', 3, 90, 0, 0]]);
@@ -119,7 +119,10 @@ test('snapshot caps rows at SNAP_CAP 16', () => {
   assert.equal(snap.a.length, 16);
   assert.deepEqual(snap.a[0], ['p0', 0, 90, 0, 0]);
   assert.deepEqual(snap.a[15], ['p15', 0, 90, 0, 0]);
-  assert.equal(snap.a.every(row => Array.isArray(row) && row.length === 5), true);
+  assert.equal(
+    snap.a.every(row => Array.isArray(row) && row.length === 5),
+    true,
+  );
 });
 
 test('snapshot undefined without world/rows/players or wanted rows', () => {

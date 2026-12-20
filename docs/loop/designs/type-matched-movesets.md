@@ -273,3 +273,10 @@ Other checks on the landed table:
 - The early power cap is 80 in the landed table; the earlier 65 cap proposal would fail on fairy (`spirit-break` 75, `alluring-voice` 80). Tests and this record use 80.
 - The fixture carries only 58 of 127 tutor ids (10 of 52 new ids), so fixture-only runs have 38/70 forms under four moves at L5 and 6/70 at L20; full-depth assertions require `data/game.json`.
 - The four-file test run, `npm test`/typecheck/lint/format on the combined iteration-18 tree, and any follow-up commit of this note are still pending; this leaf changed only this design document and its scratch probe files under `.loop/swarm/18/early-docs/leaf-b-*`.
+
+### Post-early-depth status strictness and tutor tuning (2026-12-20)
+
+- Status-move strictness is confirmed as a deliberate rule: status slots follow the same own-type filter as damaging slots in `enforceTypes`, `learn`, `startMoves`, evolution and temporary-form restore. No off-type status exception was added.
+- `shared/features/move-depth.js` is the effective `world.moveScore` wrapper: dead/inert status moves score 4 and flag dead; weather scoring uses `isOwnType(types, m.t)` against the user's types; implemented heals, shields, boosts, ailments and zones keep role scores.
+- `TYPE_TUTOR` gained one implemented status row per type at Lv24 (18 rows; total 145 = normal 9, others 8; 19 status rows including growl), preserving all 75 pre-change rows and the 52 BR-EARLYDEPTH rows. All 1,351 forms still fill 4 own-type slots with damage at L5/L20/L50.
+- Balance reconciliation: the 4,000-match card request is superseded by the published run parameters in `docs/BALANCE.md` (`--matches 1000 --seed 20260815 --level 20`).

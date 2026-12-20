@@ -2,13 +2,7 @@ import { COLORS } from '../tokens.js';
 
 const ID = 'run-nodes';
 const ROOM_NAMES = Object.freeze(['Skirmish', 'Harvest', 'Explore', 'Duel', 'Boss Rush']);
-const ROOM_DESC = Object.freeze([
-  'KO 2 wild Pokemon',
-  'Pick up 4 orbs',
-  'Discover 1 exploration site',
-  'Win 1 catch duel',
-  'KO 3 wild Pokemon (finale)',
-]);
+const ROOM_DESC = Object.freeze(['KO 2 wild Pokemon', 'Pick up 4 orbs', 'Discover 1 exploration site', 'Win 1 catch duel', 'KO 3 wild Pokemon (finale)']);
 let ROOM_COLORS = null;
 function roomColors() {
   if (!ROOM_COLORS) {
@@ -35,26 +29,43 @@ const CSS = `
 `.trim();
 
 const UI = {
-  my: null, last: null, lastWins: 0, lastFails: 0, flash: null, flashAt: 0,
-  open: true, sig: null, lastState: null, dom: null,
+  my: null,
+  last: null,
+  lastWins: 0,
+  lastFails: 0,
+  flash: null,
+  flashAt: 0,
+  open: true,
+  sig: null,
+  lastState: null,
+  dom: null,
 };
 
-function finite(v) { return typeof v === 'number' && Number.isFinite(v); }
+function finite(v) {
+  return typeof v === 'number' && Number.isFinite(v);
+}
 function clampInt(v, lo, hi) {
   if (!finite(v)) return lo;
   const n = Math.trunc(v);
   return n < lo ? lo : n > hi ? hi : n;
 }
-function clampRoom(v) { return finite(v) && v >= 0 && v <= 4 ? Math.trunc(v) : -1; }
+function clampRoom(v) {
+  return finite(v) && v >= 0 && v <= 4 ? Math.trunc(v) : -1;
+}
 
 function parseRow(row, id) {
   if (!Array.isArray(row) || row.length < 10) return null;
   for (let i = 0; i < 10; i++) if (!finite(row[i])) return null;
   if (row[0] !== id) return null;
   return {
-    flags: Math.max(0, Math.trunc(row[1])), depth: clampInt(row[2], 0, 5), room: clampInt(row[3], -1, 4),
-    offerA: clampInt(row[4], -1, 3), offerB: clampInt(row[5], -1, 3),
-    have: Math.max(0, Math.trunc(row[6])), need: Math.max(0, Math.trunc(row[7])), wins: Math.max(0, Math.trunc(row[8])),
+    flags: Math.max(0, Math.trunc(row[1])),
+    depth: clampInt(row[2], 0, 5),
+    room: clampInt(row[3], -1, 4),
+    offerA: clampInt(row[4], -1, 3),
+    offerB: clampInt(row[5], -1, 3),
+    have: Math.max(0, Math.trunc(row[6])),
+    need: Math.max(0, Math.trunc(row[7])),
+    wins: Math.max(0, Math.trunc(row[8])),
     fails: Math.max(0, Math.trunc(row[9])),
   };
 }
@@ -66,9 +77,13 @@ function signature(m) {
 
 function reducedMotion() {
   let ds = null;
-  try { ds = typeof document !== 'undefined' && document && document.documentElement ? document.documentElement.dataset : null; } catch (_) {}
+  try {
+    ds = typeof document !== 'undefined' && document && document.documentElement ? document.documentElement.dataset : null;
+  } catch (_) {}
   if (ds && ds.motion === 'reduce') return true;
-  try { if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) return true; } catch (_) {}
+  try {
+    if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) return true;
+  } catch (_) {}
   return false;
 }
 
@@ -82,15 +97,24 @@ function onSnapshot(state, f) {
     if (rows && state.id != null) {
       for (let i = 0; i < rows.length; i++) {
         const parsed = parseRow(rows[i], state.id);
-        if (parsed) { my = parsed; break; }
+        if (parsed) {
+          my = parsed;
+          break;
+        }
       }
     }
     const prev = UI.my;
     const now = finite(state.now) ? state.now : 0;
     if (my) {
       if (prev && (prev.depth !== my.depth || prev.room !== my.room || !(prev.flags & 1))) UI.flash = null;
-      if (my.wins > UI.lastWins) { UI.flash = 'clear'; UI.flashAt = now; }
-      if (my.fails > UI.lastFails) { UI.flash = 'fail'; UI.flashAt = now; }
+      if (my.wins > UI.lastWins) {
+        UI.flash = 'clear';
+        UI.flashAt = now;
+      }
+      if (my.fails > UI.lastFails) {
+        UI.flash = 'fail';
+        UI.flashAt = now;
+      }
       UI.lastWins = my.wins;
       UI.lastFails = my.fails;
     }
@@ -107,7 +131,11 @@ function drawWorld(ctx, cam, state) {
   const ps = state.snap.p;
   if (!Array.isArray(ps)) return;
   let row = null;
-  for (let i = 0; i < ps.length; i++) if (ps[i] && ps[i].id === state.id) { row = ps[i]; break; }
+  for (let i = 0; i < ps.length; i++)
+    if (ps[i] && ps[i].id === state.id) {
+      row = ps[i];
+      break;
+    }
   if (!row || row.d === 1 || !finite(row.x) || !finite(row.y)) return;
   const c = COLORS || {};
   const now = finite(state.now) ? state.now : 0;
@@ -155,10 +183,11 @@ function drawWorld(ctx, cam, state) {
           ctx.arc(px, py, pipR, 0, Math.PI * 2);
           ctx.stroke();
         }
-
       }
     } finally {
-      try { if (typeof ctx.setLineDash === 'function') ctx.setLineDash([]); } catch (_) {}
+      try {
+        if (typeof ctx.setLineDash === 'function') ctx.setLineDash([]);
+      } catch (_) {}
       ctx.restore();
     }
   } catch (_) {}
@@ -196,8 +225,10 @@ function drawHud(ctx, state) {
     const colors = roomColors();
     const roomColor = (room >= 0 ? colors[room] : c.gold) || c.gold || c.paper;
     const reduced = reducedMotion();
-    const w = Math.min(440, W - 28), h = 34;
-    const x = Math.round((W - w) / 2), y = 86;
+    const w = Math.min(440, W - 28),
+      h = 34;
+    const x = Math.round((W - w) / 2),
+      y = 86;
 
     ctx.save();
     try {
@@ -219,12 +250,18 @@ function drawHud(ctx, state) {
         ctx.textAlign = 'right';
         ctx.font = '600 11px system-ui, sans-serif';
         ctx.fillText(`Depth ${Math.min(my.depth + 1, 5)}/5`, x + w - 10, ty);
-        const bx = x + 10, by = y + h - 10, bw = Math.max(0, w - 20);
-        ctx.globalAlpha = 0.35; ctx.fillStyle = c.trim || c.paper;
+        const bx = x + 10,
+          by = y + h - 10,
+          bw = Math.max(0, w - 20);
+        ctx.globalAlpha = 0.35;
+        ctx.fillStyle = c.trim || c.paper;
         ctx.fillRect(bx, by, bw, 4);
         ctx.globalAlpha = 1;
         const frac = my.need > 0 ? Math.max(0, Math.min(1, my.have / my.need)) : 0;
-        if (frac > 0) { ctx.fillStyle = roomColor; ctx.fillRect(bx, by, bw * frac, 4); }
+        if (frac > 0) {
+          ctx.fillStyle = roomColor;
+          ctx.fillRect(bx, by, bw * frac, 4);
+        }
       }
 
       ctx.textAlign = 'center';
@@ -291,7 +328,9 @@ function ensureDom() {
       const li = makeEl(doc, 'li', 'rn-row');
       const name = makeEl(doc, 'div', 'rn-name', '???');
       const desc = makeEl(doc, 'div', 'rn-desc', 'Locked');
-      li.appendChild(name); li.appendChild(desc); list.appendChild(li);
+      li.appendChild(name);
+      li.appendChild(desc);
+      list.appendChild(li);
       rows.push({ name, desc });
     }
     body.appendChild(list);
@@ -300,29 +339,54 @@ function ensureDom() {
 
     const bar = makeEl(doc, 'div', 'rn-btns');
     const btns = {};
-    const specs = [['start', 'Start run'], ['chooseA', 'Choose 1'], ['chooseB', 'Choose 2'], ['abandon', 'Abandon']];
+    const specs = [
+      ['start', 'Start run'],
+      ['chooseA', 'Choose 1'],
+      ['chooseB', 'Choose 2'],
+      ['abandon', 'Abandon'],
+    ];
     for (let i = 0; i < specs.length; i++) {
       const b = makeEl(doc, 'button', 'rn-btn', specs[i][1]);
-      b.type = 'button'; bar.appendChild(b); btns[specs[i][0]] = b;
+      b.type = 'button';
+      bar.appendChild(b);
+      btns[specs[i][0]] = b;
     }
     body.appendChild(bar);
     root.appendChild(body);
 
     const dom = {
-      root, toggle, body, rows, status,
-      start: btns.start, chooseA: btns.chooseA, chooseB: btns.chooseB, abandon: btns.abandon,
+      root,
+      toggle,
+      body,
+      rows,
+      status,
+      start: btns.start,
+      chooseA: btns.chooseA,
+      chooseB: btns.chooseB,
+      abandon: btns.abandon,
     };
     UI.dom = dom;
     toggle.addEventListener('click', () => {
-      UI.open = !UI.open; UI.sig = null;
+      UI.open = !UI.open;
+      UI.sig = null;
       if (UI.lastState) panel(UI.lastState);
     });
-    dom.start.addEventListener('click', () => { if (!dom.start.disabled) clickSend('start', 0); });
-    dom.chooseA.addEventListener('click', () => { if (!dom.chooseA.disabled) clickSend('choose', 0); });
-    dom.chooseB.addEventListener('click', () => { if (!dom.chooseB.disabled) clickSend('choose', 1); });
-    dom.abandon.addEventListener('click', () => { if (!dom.abandon.disabled) clickSend('abandon', 0); });
+    dom.start.addEventListener('click', () => {
+      if (!dom.start.disabled) clickSend('start', 0);
+    });
+    dom.chooseA.addEventListener('click', () => {
+      if (!dom.chooseA.disabled) clickSend('choose', 0);
+    });
+    dom.chooseB.addEventListener('click', () => {
+      if (!dom.chooseB.disabled) clickSend('choose', 1);
+    });
+    dom.abandon.addEventListener('click', () => {
+      if (!dom.abandon.disabled) clickSend('abandon', 0);
+    });
     return true;
-  } catch (_) { return false; }
+  } catch (_) {
+    return false;
+  }
 }
 
 function clickSend(op, i) {
@@ -410,8 +474,10 @@ function panel(state) {
       dom.rows[i].desc.textContent = rows[i].desc;
     }
     dom.status.textContent = statusText(my);
-    dom.start.disabled = !startOn; dom.chooseA.disabled = !chooseAOn;
-    dom.chooseB.disabled = !chooseBOn; dom.abandon.disabled = !abandonOn;
+    dom.start.disabled = !startOn;
+    dom.chooseA.disabled = !chooseAOn;
+    dom.chooseB.disabled = !chooseBOn;
+    dom.abandon.disabled = !abandonOn;
   } catch (_) {}
 }
 

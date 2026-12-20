@@ -4,13 +4,31 @@ import { compassDir } from '/shared/story.js';
 import { COLORS } from '../tokens.js';
 
 const FID = 'courier-tales';
-const LEGS = 3, LEG_SECS = 150, LOW_SECS = 30;
-const RING_RADIUS = 120, RING_LINE = 3, RING_DASH = [10, 8];
-const FLAG_OFFSET = 40, POLE_HEIGHT = 26, FLAG_WIDTH = 18, FLAG_DROP = 12;
-const ARROW_MIN = 130, ARROW_RADIUS = 7, ARROW_PAD = 34, PACE = 32;
-const HUD_X = 12, HUD_BOTTOM = 176, BADGE_W = 300, BADGE_H = 22;
-const HINT_W = 260, HINT_H = 20, PROGRESS_W = 288, PROGRESS_H = 4;
-const PANEL_MAX = 300, NAME_MAX = 24, TAU = Math.PI * 2;
+const LEGS = 3,
+  LEG_SECS = 150,
+  LOW_SECS = 30;
+const RING_RADIUS = 120,
+  RING_LINE = 3,
+  RING_DASH = [10, 8];
+const FLAG_OFFSET = 40,
+  POLE_HEIGHT = 26,
+  FLAG_WIDTH = 18,
+  FLAG_DROP = 12;
+const ARROW_MIN = 130,
+  ARROW_RADIUS = 7,
+  ARROW_PAD = 34,
+  PACE = 32;
+const HUD_X = 12,
+  HUD_BOTTOM = 176,
+  BADGE_W = 300,
+  BADGE_H = 22;
+const HINT_W = 260,
+  HINT_H = 20,
+  PROGRESS_W = 288,
+  PROGRESS_H = 4;
+const PANEL_MAX = 300,
+  NAME_MAX = 24,
+  TAU = Math.PI * 2;
 
 const UI = { t: -1, id: null, row: null, html: '', el: null };
 let stateRef = null;
@@ -128,7 +146,8 @@ function drawFlagLabel(ctx, name, x, topY) {
   if (!label) return;
   ctx.setLineDash([]);
   ctx.font = '11px sans-serif';
-  ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'bottom';
   ctx.lineWidth = 3;
   ctx.strokeStyle = COLORS.ink;
   ctx.strokeText(label, x, topY - 4);
@@ -142,7 +161,8 @@ function drawArrow(ctx, meRow, tx, ty) {
   const dist = Math.hypot(dx, dy);
   if (!(dist > ARROW_MIN)) return;
   const ang = Math.atan2(dy, dx);
-  const cos = Math.cos(ang), sin = Math.sin(ang);
+  const cos = Math.cos(ang),
+    sin = Math.sin(ang);
   const radius = numOr(meRow.r, 0) + ARROW_PAD;
   const ax = meRow.x + cos * radius;
   const ay = meRow.y + sin * radius;
@@ -213,7 +233,8 @@ function drawBadge(ctx, state, row, H) {
   ctx.fillStyle = COLORS.scrim;
   ctx.fillRect(x, y, BADGE_W, BADGE_H);
   ctx.font = '12px sans-serif';
-  ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
   ctx.fillStyle = COLORS.paper;
   ctx.fillText(label, x + 8, y + BADGE_H / 2);
   const k = clamp01((LEG_SECS - row.tLeft) / LEG_SECS);
@@ -234,7 +255,8 @@ function drawHint(ctx, town, H) {
   ctx.fillStyle = COLORS.green;
   ctx.fillRect(x, y, 4, HINT_H);
   ctx.font = '12px sans-serif';
-  ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
   ctx.fillStyle = COLORS.paper;
   ctx.fillText(label, x + 10, y + HINT_H / 2);
 }
@@ -296,8 +318,12 @@ function sendPanel(op) {
 
 function styleButton(btn) {
   Object.assign(btn.style, {
-    background: COLORS.surface || COLORS.paper, color: COLORS.ink,
-    border: `1px solid ${COLORS.trim}`, padding: '2px 6px', marginRight: '4px', cursor: 'pointer',
+    background: COLORS.surface || COLORS.paper,
+    color: COLORS.ink,
+    border: `1px solid ${COLORS.trim}`,
+    padding: '2px 6px',
+    marginRight: '4px',
+    cursor: 'pointer',
   });
 }
 
@@ -307,7 +333,9 @@ function makeButton(doc, label, aria, op) {
   btn.textContent = label;
   btn.setAttribute('aria-label', aria);
   styleButton(btn);
-  btn.addEventListener('mousedown', ev => { if (typeof ev?.preventDefault === 'function') ev.preventDefault(); });
+  btn.addEventListener('mousedown', ev => {
+    if (typeof ev?.preventDefault === 'function') ev.preventDefault();
+  });
   btn.addEventListener('click', () => sendPanel(op));
   return btn;
 }
@@ -321,12 +349,18 @@ function makePanel() {
   el.id = 'feat-courier-tales';
   el.setAttribute('aria-live', 'polite');
   Object.assign(el.style, {
-    color: COLORS.ink, background: COLORS.paper, border: `2px solid ${COLORS.trim}`,
-    padding: '4px 8px', font: '12px sans-serif', borderRadius: '4px', maxWidth: PANEL_MAX + 'px',
+    color: COLORS.ink,
+    background: COLORS.paper,
+    border: `2px solid ${COLORS.trim}`,
+    padding: '4px 8px',
+    font: '12px sans-serif',
+    borderRadius: '4px',
+    maxWidth: PANEL_MAX + 'px',
   });
   const text = doc.createElement('div');
   text.className = 'ct-text';
-  text.style.whiteSpace = 'pre-line'; text.style.marginBottom = '4px';
+  text.style.whiteSpace = 'pre-line';
+  text.style.marginBottom = '4px';
   const accept = makeButton(doc, 'Accept', 'Accept courier parcel', 'accept');
   const check = makeButton(doc, 'Check', 'Inspect courier parcel or town board', 'inspect');
   el.appendChild(text);

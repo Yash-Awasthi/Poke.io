@@ -76,13 +76,7 @@ function medalBag(p) {
 
 function medals(p) {
   const m = medalBag(p);
-  return (
-    countOf(m.race) +
-    countOf(m.circuit) +
-    countOf(m.fish) +
-    countOf(m.contest) +
-    countOf(m.bracket)
-  );
+  return countOf(m.race) + countOf(m.circuit) + countOf(m.fish) + countOf(m.contest) + countOf(m.bracket);
 }
 
 function raceCount(p) {

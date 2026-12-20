@@ -229,10 +229,7 @@ function drawHud(ctx, state) {
       ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
 
       const sites = state.snap && Array.isArray(state.snap.sites) ? state.snap.sites : [];
-      const match =
-        UI.b[1] == null
-          ? null
-          : sites.find(s => s && s.x === UI.b[1] && s.y === UI.b[2]);
+      const match = UI.b[1] == null ? null : sites.find(s => s && s.x === UI.b[1] && s.y === UI.b[2]);
       const siteId = match && match.id != null ? match.id : -1;
       const text = `RALLY ${siteName(state, siteId)} — ${UI.b[3]}s · charge ${Math.floor(UI.b[4])}/${UI.b[5]}`;
       ctx.font = 'bold 12px sans-serif';
@@ -290,9 +287,7 @@ function panel(state) {
           el.style.maxWidth = '320px';
           el.style.whiteSpace = 'pre-line';
         }
-        const host =
-          (typeof document.getElementById === 'function' && document.getElementById('hud')) ||
-          document.body;
+        const host = (typeof document.getElementById === 'function' && document.getElementById('hud')) || document.body;
         if (!host || typeof host.appendChild !== 'function') return;
         host.appendChild(el);
       }

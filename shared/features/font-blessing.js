@@ -189,7 +189,7 @@ function creditedPid(ev) {
  * @returns {number} Unsigned mask, or 0 when missing/invalid.
  */
 function maskOf(p) {
-  return Number.isFinite(p.fonts) ? (p.fonts >>> 0) : 0;
+  return Number.isFinite(p.fonts) ? p.fonts >>> 0 : 0;
 }
 
 /**

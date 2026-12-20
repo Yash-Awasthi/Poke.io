@@ -15,18 +15,7 @@ export const CREW_LINK = Object.freeze({
   EPS: 1e-9,
 });
 
-const {
-  RANGE,
-  CHARGE_RATE,
-  DECAY_RATE,
-  PULSE_CD,
-  MAX_PULSES,
-  HEAL_ACTIVE,
-  HEAL_BENCH,
-  BOND_GAIN,
-  MAX_LINKS,
-  EPS,
-} = CREW_LINK;
+const { RANGE, CHARGE_RATE, DECAY_RATE, PULSE_CD, MAX_PULSES, HEAL_ACTIVE, HEAL_BENCH, BOND_GAIN, MAX_LINKS, EPS } = CREW_LINK;
 
 const STR = Object.freeze({
   pulseTxt: 'Crew Link pulse!',

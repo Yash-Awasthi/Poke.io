@@ -17,9 +17,9 @@ export const NAME_MAX = 14;
 
 /// Player-facing narration lines.  Frozen so accidental writes fail.
 export const TXT = Object.freeze({
-  cooldown: (sec) => `Sonar cooling down: ${sec}s.`,
+  cooldown: sec => `Sonar cooling down: ${sec}s.`,
   quiet: 'Sonar quiet — no wild within 650 px.',
-  ping: (body) => `Sonar ping: ${body}.`,
+  ping: body => `Sonar ping: ${body}.`,
 });
 
 // ---------------------------------------------------------------------------
@@ -141,11 +141,7 @@ export function bearingDeg(dx, dy) {
  * @returns {[string, number, number]} [name, distancePx, bearingDeg]
  */
 export function blipFor(world, q, dx, dy, d2) {
-  return [
-    spName(world, q.sp),
-    Math.round(Math.sqrt(finite(d2))),
-    bearingDeg(dx, dy),
-  ];
+  return [spName(world, q.sp), Math.round(Math.sqrt(finite(d2))), bearingDeg(dx, dy)];
 }
 
 /**

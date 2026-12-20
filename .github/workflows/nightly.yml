@@ -1,0 +1,115 @@
+name: Nightly
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: nightly
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  nightly:
+    name: browser, perf, load, soak and fuzz
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.x'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate feature indexes
+        run: node tools/gen-features.mjs
+
+      - name: Cache fetched game assets
+        id: asset-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            data/game.json
+            public/sprites
+            public/items
+            public/cries
+          key: pokeio-assets-${{ runner.os }}-${{ hashFiles('tools/fetch-data.mjs', 'tools/fetch-cries.mjs') }}
+          restore-keys: |
+            pokeio-assets-${{ runner.os }}-
+
+      - name: Fetch game assets on cache miss
+        if: steps.asset-cache.outputs.cache-hit != 'true'
+        run: npm run fetch
+
+      - name: Locate Chrome
+        run: |
+          CHROME="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || command -v chromium-browser || true)"
+          test -n "$CHROME"
+          echo "CHROME_BIN=$CHROME" >> "$GITHUB_ENV"
+          "$CHROME" --version
+
+      - name: Full suite with fetched data and Chrome (browser tests included)
+        run: npm test
+        env:
+          FUZZ_MS: '10000'
+
+      - name: Frame budget gates (base, night, rain, heavy, cave)
+        run: |
+          mkdir -p .cache/nightly
+          for s in base night rain heavy cave; do
+            echo "=== frame-budget $s ==="
+            node tools/frame-budget.mjs --scenario "$s" --gate --save ".cache/nightly/frame-$s.json" | tee ".cache/nightly/frame-$s.log"
+          done
+
+      - name: Load gate and degradation sweep
+        run: |
+          mkdir -p .cache/nightly
+          node tools/load-test.mjs --minutes 1 --ticks 200 --gate --save .cache/nightly/load.json | tee .cache/nightly/load.log
+
+      - name: Nightly soak (10 minutes of game time)
+        run: |
+          mkdir -p .cache/nightly
+          SOAK_TICKS=18000 node --test test/soak.test.mjs | tee .cache/nightly/soak.log
+
+      - name: Nightly message fuzz (60 s, fixed seed)
+        run: |
+          mkdir -p .cache/nightly
+          FUZZ_MS=60000 FUZZ_SEED=1 node --test test/fuzz.test.mjs | tee .cache/nightly/fuzz.log
+
+      - name: Deterministic screenshots and gallery
+        run: |
+          mkdir -p .cache/nightly
+          node tools/shots.mjs --out .cache/nightly/shots --repeat 2 | tee .cache/nightly/shots.log
+          node tools/gallery.mjs --out .cache/nightly/gallery --label nightly --set nightly=.cache/nightly/shots
+
+      - name: Publish nightly summary
+        if: always()
+        run: |
+          {
+            echo "## Nightly evidence"
+            echo '```text'
+            for f in .cache/nightly/frame-*.log .cache/nightly/load.log .cache/nightly/soak.log .cache/nightly/fuzz.log .cache/nightly/shots.log; do
+              if [ -f "$f" ]; then
+                echo "=== $f ==="
+                grep -E '^(FRAME-BUDGET|LOAD-GATE|soak:|# (pass|fail)|✔|✖|DETERMINISM|GALLERY|MYSOAK)' "$f" | tail -n 20 || tail -n 20 "$f"
+              fi
+            done
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload nightly evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nightly-evidence
+          path: |
+            .cache/nightly
+          if-no-files-found: warn
+          retention-days: 14

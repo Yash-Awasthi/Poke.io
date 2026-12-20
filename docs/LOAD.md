@@ -57,3 +57,10 @@ The shipped cap of 30 refuses the 31st player with close code 1013. That is serv
 - Client and server share one process and one core.
 - No rendering work is included.
 - The harness delivered 12000 ticks in 801.5 s, about 15 ticks/s, because the clients and the room share one core; the per-second wire figures are a lower bound for a dedicated server.
+
+## Gate and scheduled runs
+
+- `node tools/load-test.mjs --minutes 1 --no-sweep --gate --save .cache/load.json` runs a short room load with the same protocol and exits 1 when any measured run misses the gate.
+- Gate limits (`LOAD_GATE` in `tools/load-test.mjs`): tick `p50 <= 25 ms`, tick `p99 <= 150 ms`, and ticks over the 50 ms budget `<= 10%` of measured ticks. The gate line is `LOAD-GATE verdict=PASS|FAIL p50_limit_ms=25 p99_limit_ms=150 over_limit=0.1 worst=<run> worst_p99_ms=<ms>`.
+- Nightly CI (`.github/workflows/nightly.yml`) runs `node tools/load-test.mjs --minutes 1 --ticks 200 --gate --save .cache/nightly/load.json` after the full browser suite and publishes the `LOAD-GATE` line plus JSON in the `nightly-evidence` artifact.
+- The degradation point is the sweep (15/30/60 clients): the previously published ten-minute sweep never crossed the 50 ms tick budget (p99 23.69 / 19.25 / 29.28 ms); rerun `node tools/load-test.mjs --sweep-only --ticks 400 --gate` after any netcode change to refresh the point and the numbers above.

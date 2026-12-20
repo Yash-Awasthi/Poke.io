@@ -35,13 +35,7 @@ function isLivingHuman(p) {
 }
 
 function validTown(t) {
-  return (
-    !!t &&
-    typeof t === 'object' &&
-    Number.isFinite(t.x) &&
-    Number.isFinite(t.y) &&
-    Number.isFinite(t.id)
-  );
+  return !!t && typeof t === 'object' && Number.isFinite(t.x) && Number.isFinite(t.y) && Number.isFinite(t.id);
 }
 
 function townLabel(t) {
@@ -378,14 +372,7 @@ function nearestRegionEdges(graph, region, qx, qy) {
 }
 
 function edgeRow(e, surveyed) {
-  return [
-    e.ax | 0,
-    e.ay | 0,
-    e.bx | 0,
-    e.by | 0,
-    surveyed ? 1 : 0,
-    Math.round(e.len / 4),
-  ];
+  return [e.ax | 0, e.ay | 0, e.bx | 0, e.by | 0, surveyed ? 1 : 0, Math.round(e.len / 4)];
 }
 
 function livingHumans(players) {

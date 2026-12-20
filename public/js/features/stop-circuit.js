@@ -71,7 +71,10 @@ function parseRows(raw) {
     const y = Number(row[3]);
     if (!Number.isInteger(slot) || slot < 0 || slot > 2) continue;
     if (!Number.isFinite(town) || !Number.isFinite(x) || !Number.isFinite(y)) continue;
-    const name = String(row[4] ?? '').trim().slice(0, 20) || 'Town';
+    const name =
+      String(row[4] ?? '')
+        .trim()
+        .slice(0, 20) || 'Town';
     out.push([slot, town | 0, x, y, name]);
   }
   return out;

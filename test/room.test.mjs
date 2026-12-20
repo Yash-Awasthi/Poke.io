@@ -39,7 +39,7 @@ function fakeSocket() {
 function room0(opts = {}) {
   const world = new World(data, { seed: 9 });
   let clock = 1_000_000;
-  const room = createRoom({ world, bots: 0, now: () => clock, log: quiet, ...opts });
+  const room = createRoom({ world, bots: 0, now: () => clock, log: quiet, resumeMs: 0, ...opts });
   return { world, room, tick: n => (clock += n) };
 }
 
@@ -100,6 +100,96 @@ test('the room refuses the seat after max and the rate cap closes the socket', (
   for (let i = 0; i < 200; i++) a.fire('message', JSON.stringify({ t: 'in', ix: 0, iy: 0, aim: 0 }));
   assert.equal(a.closed?.code, 1008);
   assert.match(a.closed.why, new RegExp(`^Rate limit: ${RATE} messages/s$`));
+});
+
+test('a disconnect holds the player for resumeMs and a session token resumes the same entity', () => {
+  const timers = [];
+  const { room, world } = room0({
+    resumeMs: 30000,
+    setTimer: (fn, ms) => {
+      const t = { fn, ms, unref() {} };
+      timers.push(t);
+      return t;
+    },
+    clearTimer: t => {
+      if (t) t.cancelled = true;
+    },
+  });
+  const a = fakeSocket(),
+    b = fakeSocket();
+  room.attach(a);
+  room.attach(b);
+  a.fire('message', JSON.stringify({ t: 'join', name: 'Ash', sp: 'charmander' }));
+  b.fire('message', JSON.stringify({ t: 'join', name: 'Gary', sp: 'squirtle' }));
+  const ash = room.clients.get(a),
+    init = a.last('init');
+  assert.equal(typeof init.session, 'string', 'init carries a reconnect session token');
+  assert.equal(init.resumeMs, 30000);
+  const protBefore = ash.prot;
+  ash.x = 1234;
+  a.fire('close');
+  assert.equal(world.players.has(ash.id), true, 'the held entity stays in the world');
+  assert.ok(ash.prot > protBefore, 'the held entity is protected during the grace window');
+  assert.equal(room.held.size, 1);
+  assert.equal(room.held.get(init.session).id, ash.id);
+  assert.equal(
+    b.sent.some(m => m.t === 'leave' && m.id === ash.id),
+    false,
+    'no leave while held',
+  );
+  assert.equal(timers.length, 1, 'one grace timer armed');
+  assert.equal(timers[0].ms, 30000);
+
+  const a2 = fakeSocket();
+  room.attach(a2);
+  a2.fire('message', JSON.stringify({ t: 'join', name: 'Ash', sp: 'charmander', session: init.session }));
+  const resumed = a2.last('init');
+  assert.equal(resumed.id, ash.id, 'the same player id comes back');
+  assert.equal(resumed.resumed, true);
+  assert.equal(resumed.session, init.session);
+  assert.equal(room.held.size, 0, 'the held seat is released to the new socket');
+  assert.equal(room.clients.get(a2), ash);
+  assert.equal(world.players.get(ash.id).x, 1234, 'world progress survives the reconnect');
+  assert.equal(ash.prot, protBefore, 'the original protection value is restored on resume');
+  assert.equal(timers[0].cancelled, true, 'clearing the grace timer');
+});
+
+test('a held player is removed when the reconnect grace expires', () => {
+  const timers = [];
+  const { room, world } = room0({
+    resumeMs: 1000,
+    setTimer: fn => {
+      const t = { fn, unref() {} };
+      timers.push(t);
+      return t;
+    },
+    clearTimer: () => {},
+  });
+  const a = fakeSocket(),
+    b = fakeSocket();
+  room.attach(a);
+  room.attach(b);
+  a.fire('message', JSON.stringify({ t: 'join', name: 'Ash', sp: 'charmander' }));
+  b.fire('message', JSON.stringify({ t: 'join', name: 'Gary', sp: 'squirtle' }));
+  const ash = room.clients.get(a);
+  a.fire('close');
+  timers[0].fn();
+  assert.equal(world.players.has(ash.id), false, 'the entity is gone after the grace window');
+  assert.equal(room.held.size, 0);
+  assert.equal(b.last('leave').id, ash.id);
+  assert.match(b.last('chat').s, /Ash left\./);
+});
+
+test('a held reconnect seat still counts toward the room cap', () => {
+  const { room } = room0({ max: 1, resumeMs: 30000, setTimer: () => ({ unref() {} }), clearTimer: () => {} });
+  const a = fakeSocket(),
+    b = fakeSocket();
+  room.attach(a);
+  a.fire('message', JSON.stringify({ t: 'join', name: 'Ash', sp: 'charmander' }));
+  a.fire('close');
+  room.attach(b);
+  b.fire('message', JSON.stringify({ t: 'join', name: 'Gary', sp: 'squirtle' }));
+  assert.deepEqual(b.closed, { code: 1013, why: 'Server full' });
 });
 
 test('a disconnect frees the entity and tells the room', () => {

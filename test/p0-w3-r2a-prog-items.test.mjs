@@ -26,8 +26,19 @@ test('p0-w3 progression slice partition tiles 1-747 without gaps or overlaps', (
     { file: 'prog-items.js', start: 385, end: 534 },
     { file: 'prog-grow.js', start: 535, end: 747 },
   ];
-  assert.deepStrictEqual(parts.map(p => p.file), ['prog-create.js', 'prog-moves.js', 'prog-items.js', 'prog-grow.js']);
-  assert.deepStrictEqual(parts.map(p => [p.start, p.end]), [[1, 245], [246, 384], [385, 534], [535, 747]]);
+  assert.deepStrictEqual(
+    parts.map(p => p.file),
+    ['prog-create.js', 'prog-moves.js', 'prog-items.js', 'prog-grow.js'],
+  );
+  assert.deepStrictEqual(
+    parts.map(p => [p.start, p.end]),
+    [
+      [1, 245],
+      [246, 384],
+      [385, 534],
+      [535, 747],
+    ],
+  );
   let next = 1;
   for (const p of parts) {
     assert.equal(p.start, next, `gap or overlap before ${p.file}`);
@@ -52,7 +63,11 @@ test('p0-w3 progression slice partition tiles 1-747 without gaps or overlaps', (
 });
 
 test('WorldProgItems prototype owns exactly the nine slice methods in order and composes over Base', () => {
-  class Base { baseMarker() { return 'base'; } }
+  class Base {
+    baseMarker() {
+      return 'base';
+    }
+  }
   const Mixed = WorldProgItems(Base);
   assert.deepStrictEqual(Object.getOwnPropertyNames(Mixed.prototype), ['constructor', ...METHODS]);
   const w = new Mixed();
@@ -83,15 +98,24 @@ test('lvlChunk parity with legacy WorldProgression', () => {
 test('autoUpgrade parity with legacy WorldProgression (same RNG draws and upgrade order)', () => {
   const makeRng = seed => {
     let s = seed >>> 0;
-    return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
+    return () => {
+      s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+      return s / 4294967296;
+    };
   };
   const run = (World, seed, pts, base, up) => {
     const C = World(class Base {});
     const w = new C();
     w.rand = makeRng(seed);
-    w.roll = function roll() { return this.rand(); };
+    w.roll = function roll() {
+      return this.rand();
+    };
     const log = [];
-    w.upgrade = (p, i) => { log.push(i); p.up[i] += 1; p.pts -= 1; };
+    w.upgrade = (p, i) => {
+      log.push(i);
+      p.up[i] += 1;
+      p.pts -= 1;
+    };
     const p = { pts, base: base.slice(), up: up.slice() };
     w.autoUpgrade(p);
     return { pts: p.pts, up: p.up, log };
@@ -109,19 +133,13 @@ test('autoUpgrade parity with legacy WorldProgression (same RNG draws and upgrad
 });
 
 test('setAchievementTitle parity with legacy WorldProgression', () => {
-  const players = () => [
-    { id: 1, opts: { a: 1 } },
-    { id: 2, opts: null },
-    { id: 3, wild: true },
-    { id: 4, npc: true },
-    { id: 5, bot: true },
-    null,
-  ];
+  const players = () => [{ id: 1, opts: { a: 1 } }, { id: 2, opts: null }, { id: 3, wild: true }, { id: 4, npc: true }, { id: 5, bot: true }, null];
   const values = ['', null, undefined, 'unknown-title-xyz'];
   for (const value of values) {
     for (const proto of players()) {
       const [legacy, mine] = pair();
-      const a = proto ? structuredClone(proto) : null, b = proto ? structuredClone(proto) : null;
+      const a = proto ? structuredClone(proto) : null,
+        b = proto ? structuredClone(proto) : null;
       const ra = legacy.setAchievementTitle(a, value);
       const rb = mine.setAchievementTitle(b, value);
       assert.equal(rb, ra);

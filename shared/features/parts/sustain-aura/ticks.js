@@ -27,10 +27,7 @@ export function input(world, p, msg) {
   pushEvent(world, {
     k: 'txt',
     id: p.id,
-    s:
-      'Sustain: HoT ' + n + '/' + SUSTAIN.stackCap +
-      ', Spillover in ' + left(st.spillAt) + 's' +
-      ', Brace in ' + left(st.braceAt) + 's',
+    s: 'Sustain: HoT ' + n + '/' + SUSTAIN.stackCap + ', Spillover in ' + left(st.spillAt) + 's' + ', Brace in ' + left(st.braceAt) + 's',
   });
 }
 

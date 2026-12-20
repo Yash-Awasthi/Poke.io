@@ -162,12 +162,7 @@ function onSnapshot(state, f) {
 }
 
 function validPoint(sample) {
-  return (
-    sample &&
-    Number.isFinite(sample.x) &&
-    Number.isFinite(sample.y) &&
-    Number.isFinite(sample.t)
-  );
+  return sample && Number.isFinite(sample.x) && Number.isFinite(sample.y) && Number.isFinite(sample.t);
 }
 
 function hasRecentFastSegment(hist, nowSec) {

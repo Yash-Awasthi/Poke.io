@@ -92,7 +92,21 @@ test('hit: dmg listener sees payload and relay halves fx v and HP loss', () => {
     return { ...p, v: Math.floor(p.v / 2) };
   });
   relay.w.hit(relay.a, relay.q, MOVE);
-  assert.deepEqual(seen, { a: relay.a.id, q: relay.q.id, v: baseDmg, e: 1, c: 0, tr: [['stab', 1.5], ['eff', 1], ['roll', 0.925], ['pow', 1], ['take', 1], ['combo', 1]] });
+  assert.deepEqual(seen, {
+    a: relay.a.id,
+    q: relay.q.id,
+    v: baseDmg,
+    e: 1,
+    c: 0,
+    tr: [
+      ['stab', 1.5],
+      ['eff', 1],
+      ['roll', 0.925],
+      ['pow', 1],
+      ['take', 1],
+      ['combo', 1],
+    ],
+  });
   const want = Math.floor(baseDmg / 2);
   assert.equal(dmgFx(relay.w).v, want);
   assert.equal(relay.q.hp, relay.q.mh - want);

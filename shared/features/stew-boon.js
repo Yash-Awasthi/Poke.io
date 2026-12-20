@@ -12,10 +12,13 @@ export const ORB_DX = 24;
 export const HUMANS_MAX = 4;
 export const BOON_INDEX = Object.freeze({ hearty: 1, lucky: 2 });
 export const TXT = Object.freeze({
-  pitch: 'Pitch a camp to eat stew.', outside: 'Eat stew inside your camp.',
+  pitch: 'Pitch a camp to eat stew.',
+  outside: 'Eat stew inside your camp.',
   noCups: 'No stew cups — cook 3 berries at camp first (NumpadAdd).',
-  cd: 'Still finishing the last cup.', cannot: 'You cannot eat right now.',
-  faded: 'The stew boon faded.', lucky: 'Lucky stew: bonus EXP orb!',
+  cd: 'Still finishing the last cup.',
+  cannot: 'You cannot eat right now.',
+  faded: 'The stew boon faded.',
+  lucky: 'Lucky stew: bonus EXP orb!',
 });
 
 const STATE = new WeakMap();
@@ -280,9 +283,7 @@ export function onEvent(world, ev) {
   if (!isObj(world) || !isObj(ev)) return;
   const pid = creditedPid(ev);
   if (!pid) return;
-  const p = world.players && typeof world.players.get === 'function'
-    ? world.players.get(pid)
-    : null;
+  const p = world.players && typeof world.players.get === 'function' ? world.players.get(pid) : null;
   if (!human(p)) return;
   const b = p.stewBoon;
   if (!b || b.k !== 'lucky') return;

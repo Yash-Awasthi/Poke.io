@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { tableLine } from '../shared/daily.js';
 import { BASE_CRAFTS, BASE_DECOR } from '../shared/bases.js';
 import { CANDY } from '../shared/candy.js';
@@ -122,10 +123,26 @@ export function intent(m) {
 
 const REWARDS = new Set(['balls', 'candy', 'item', 'exp', 'egg']);
 
-export function createRoom({ world, mode = 'ffa', max = 30, bots = 20, view = VIEW, now = Date.now, log = console, daily = false }) {
+export function createRoom({
+  world,
+  mode = 'ffa',
+  max = 30,
+  bots = 20,
+  view = VIEW,
+  now = Date.now,
+  log = console,
+  daily = false,
+  resumeMs = 30000,
+  setTimer = setTimeout,
+  clearTimer = clearTimeout,
+}) {
   const clients = new Map(); // socket → player entity
   const clientState = new Map(); // socket → { epoch, lastQ }: survives socket attach and bumps with respawn
   const viewers = new Map(); // socket → { name, x, y }: a spectator has no entity, only a camera
+  // N1 reconnect resilience: a closed player socket keeps its entity and progress for `resumeMs`; the session token
+  // handed out in `init` lets a new socket reclaim the same player before the timer removes it.
+  const held = new Map(); // session token -> { id, timer }
+  const sessionByPlayer = new Map(); // player id -> session token
   const stats = { rejectedInput: 0, rejectedMessage: 0, handlerErrors: 0 };
   let tableAt = -Infinity; // the first tick posts the daily table, then at most every 30 s
   // Orb deltas are one-shot, so a client that misses a snapshot would lose those orbs for good. Two guards: every
@@ -280,12 +297,21 @@ export function createRoom({ world, mode = 'ffa', max = 30, bots = 20, view = VI
     return best;
   }
 
-  // Keep the bot population at `bots`, never more than the room has seats for.
+  // Keep the bot population at `bots`, never more than the room has seats for (held reconnect seats count).
   function fillBots() {
     const list = [...world.players.values()].filter(p => p.bot && !p.wild && !p.npc);
-    const want = Math.max(0, Math.min(bots, max - clients.size));
+    const want = Math.max(0, Math.min(bots, max - clients.size - held.size));
     if (list.length < want) world.addBots(want - list.length);
     for (const b of list.slice(want)) world.removePlayer(b.id);
+  }
+
+  function finishLeave(p) {
+    world.removePlayer(p.id);
+    sessionByPlayer.delete(p.id);
+    broadcast({ t: 'leave', id: p.id, name: p.name });
+    broadcast({ t: 'chat', s: `${p.name} left.` });
+    log.log(`- ${p.name} (${p.id})`);
+    fillBots();
   }
 
   function handleClose(ws) {
@@ -300,16 +326,33 @@ export function createRoom({ world, mode = 'ffa', max = 30, bots = 20, view = VI
     const p = clients.get(ws);
     if (!p) return;
     clients.delete(ws);
-    world.removePlayer(p.id);
+    if (resumeMs > 0 && world.players.has(p.id)) {
+      // Stop the held entity where it is, shield it from bots/wilds during the grace window, and wait for the
+      // session token to come back; the original protection value is restored on resume.
+      const prevProt = p.prot || 0;
+      world.setInput(p, { ix: 0, iy: 0, aim: p.aim || 0, use: -1, dodge: false, throw: false });
+      p.prot = Math.max(prevProt, resumeMs / 1000);
+      const token = sessionByPlayer.get(p.id) || randomUUID();
+      sessionByPlayer.set(p.id, token);
+      let timer = null;
+      timer = setTimer(() => {
+        const rec = held.get(token);
+        if (!rec || rec.id !== p.id) return;
+        held.delete(token);
+        const cur = world.players.get(p.id);
+        if (cur) finishLeave(cur);
+      }, resumeMs);
+      if (timer && typeof timer.unref === 'function') timer.unref();
+      held.set(token, { id: p.id, timer, prot: prevProt });
+      log.log(`~ ${p.name} (${p.id}) disconnected, holding ${resumeMs} ms for reconnect`);
+      return;
+    }
     // Final words for a socket the room is closing itself, then a clean close code.
     if (open(ws)) {
       ws.send(JSON.stringify({ t: 'bye', s: 'Disconnected.' }));
       ws.close(1000, 'Bye');
     }
-    broadcast({ t: 'leave', id: p.id, name: p.name });
-    broadcast({ t: 'chat', s: `${p.name} left.` });
-    log.log(`- ${p.name} (${p.id})`);
-    fillBots();
+    finishLeave(p);
   }
 
   function handle(ws, raw) {
@@ -328,6 +371,26 @@ export function createRoom({ world, mode = 'ffa', max = 30, bots = 20, view = VI
           .replace(/[^\p{L}\p{N} _.'-]/gu, '')
           .trim()
           .slice(0, 16) || 'Trainer';
+      // N1 reconnect: a new socket presenting a live session token reclaims the held player and its progress.
+      const token = typeof m.session === 'string' ? m.session : '';
+      const rec = token ? held.get(token) : null;
+      if (rec) {
+        const prev = world.players.get(rec.id);
+        if (prev) {
+          if (rec.timer != null) clearTimer(rec.timer);
+          if (typeof rec.prot === 'number') prev.prot = rec.prot;
+          held.delete(token);
+          clients.set(ws, prev);
+          const ep = inputEpoch(prev);
+          clientState.set(ws, { epoch: ep, lastQ: Number.isInteger(prev.lastQ) ? prev.lastQ : -1 });
+          ws.send(JSON.stringify({ t: 'init', id: prev.id, seed: world.seed, mode, orbs: [...world.orbs.values()], epoch: ep, session: token, resumeMs, resumed: true }));
+          broadcast({ t: 'chat', s: `${prev.name} reconnected.` });
+          log.log(`+ ${prev.name} (${prev.id}) resumed`);
+          fillBots();
+          return;
+        }
+        held.delete(token);
+      }
       // A spectator gets no entity: it watches the leader and never takes a seat in the world.
       if (m.spectate === true) {
         if (viewers.size >= max) return ws.close(1013, 'Server full');
@@ -338,12 +401,14 @@ export function createRoom({ world, mode = 'ffa', max = 30, bots = 20, view = VI
         log.log(`+ ${name} (watching)`);
         return;
       }
-      if (clients.size >= max) return ws.close(1013, 'Server full');
+      if (clients.size + held.size >= max) return ws.close(1013, 'Server full');
       const pl = world.addPlayer(name, String(m.sp), { opts: cleanOpts(m.opts) });
+      const session = randomUUID();
       clients.set(ws, pl);
+      sessionByPlayer.set(pl.id, session);
       const ep = inputEpoch(pl);
       clientState.set(ws, { epoch: ep, lastQ: Number.isInteger(pl.lastQ) ? pl.lastQ : -1 });
-      ws.send(JSON.stringify({ t: 'init', id: pl.id, seed: world.seed, mode, orbs: [...world.orbs.values()], epoch: ep }));
+      ws.send(JSON.stringify({ t: 'init', id: pl.id, seed: world.seed, mode, orbs: [...world.orbs.values()], epoch: ep, session, resumeMs }));
       broadcast({ t: 'chat', s: `${name} joined the battle!` });
       log.log(`+ ${name} (${pl.id})`);
       fillBots();
@@ -474,5 +539,5 @@ export function createRoom({ world, mode = 'ffa', max = 30, bots = 20, view = VI
     world.flush();
   }
 
-  return { world, clients, viewers, stats, max, attach, handle, handleClose, fillBots, broadcast, tick, leader, actions };
+  return { world, clients, viewers, stats, max, resumeMs, held, sessionByPlayer, attach, handle, handleClose, fillBots, broadcast, tick, leader, actions };
 }

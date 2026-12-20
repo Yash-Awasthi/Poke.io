@@ -12,14 +12,52 @@ import * as parent from '../shared/rules.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PROGRESSION_NAMES = [
-  'DUEL', 'DUEL_RULE', 'ASSIST', 'ASSIST_RULE', 'MELEE', 'MELEE_RULE', 'CATCH', 'CATCH_RULE',
-  'HOT', 'OWN_AOE', 'SUSTAIN_RULE', 'SIGNATURE', 'SIGNATURE_RULE', 'TEAMS', 'TEAM_NAMES',
-  'onTeam', 'sameTeam', 'pickTeam', 'teamScores', 'WATER', 'WATER_RULE', 'BOSS', 'BOSS_RULE',
+  'DUEL',
+  'DUEL_RULE',
+  'ASSIST',
+  'ASSIST_RULE',
+  'MELEE',
+  'MELEE_RULE',
+  'CATCH',
+  'CATCH_RULE',
+  'HOT',
+  'OWN_AOE',
+  'SUSTAIN_RULE',
+  'SIGNATURE',
+  'SIGNATURE_RULE',
+  'TEAMS',
+  'TEAM_NAMES',
+  'onTeam',
+  'sameTeam',
+  'pickTeam',
+  'teamScores',
+  'WATER',
+  'WATER_RULE',
+  'BOSS',
+  'BOSS_RULE',
 ];
 const CORE_NAMES = [
-  'TYPE_TUTOR', 'TYPE_COLORS', 'calcStat', 'NATURES', 'natureMul', 'UPGRADE_MAX', 'UPGRADE_STEP',
-  'calcDamage', 'typeMul', 'stageMul', 'cooldown', 'CRIT', 'critFromTable', 'damageRulesFromTable',
-  'WEATHER', 'FIELD_WEATHER', 'FIELD_WEATHER_RULE', 'moveKind', 'meleeStyle', 'KIND', 'prep',
+  'TYPE_TUTOR',
+  'TYPE_COLORS',
+  'calcStat',
+  'NATURES',
+  'natureMul',
+  'UPGRADE_MAX',
+  'UPGRADE_STEP',
+  'calcDamage',
+  'typeMul',
+  'stageMul',
+  'cooldown',
+  'CRIT',
+  'critFromTable',
+  'damageRulesFromTable',
+  'WEATHER',
+  'FIELD_WEATHER',
+  'FIELD_WEATHER_RULE',
+  'moveKind',
+  'meleeStyle',
+  'KIND',
+  'prep',
 ];
 const BOTS_NAMES = ['BOT_TIERS', 'BOT_TIER_NAMES', 'BOT_FEEL'];
 const ARENA_NAMES = ['STALEMATE', 'STALEMATE_RULE', 'ARENA', 'arenaSoftMul', 'ARENA_RULE', 'arenaFromTable', 'stalemateFromTable'];
@@ -86,7 +124,10 @@ test('part files keep the original rules.js contract and partition its 50 legacy
   // Legacy 258-line rules.js spans are still owned by exactly one part (F3 additions are extra exports only).
   const ranges = {
     core: [[1, 147]],
-    progression: [[149, 208], [225, 245]],
+    progression: [
+      [149, 208],
+      [225, 245],
+    ],
     bots: [[210, 223]],
     arena: [[247, 258]],
   };
@@ -160,9 +201,7 @@ test('TEAMS, TEAM_NAMES, DUEL and BOSS shapes and key order are preserved throug
   assert.deepEqual(Object.keys(progression.OWN_AOE), ['benchScale']);
   assert.deepEqual(Object.keys(progression.SIGNATURE), ['power', 'crit']);
   assert.deepEqual(Object.keys(progression.WATER), ['wet', 'logged']);
-  assert.deepEqual(Object.keys(progression.BOSS), [
-    'phase2', 'phase3', 'windup', 'recover', 'cap', 'radius', 'lead', 'spread', 'phaseGuard', 'phasePause',
-  ]);
+  assert.deepEqual(Object.keys(progression.BOSS), ['phase2', 'phase3', 'windup', 'recover', 'cap', 'radius', 'lead', 'spread', 'phaseGuard', 'phasePause']);
   assert.deepEqual(progression.BOSS.windup, [1.1, 0.95, 0.8]);
   assert.deepEqual(progression.BOSS.recover, [1.5, 1.25, 1.0]);
   assert.deepEqual(progression.BOSS.cap, [0.22, 0.2, 0.18]);
@@ -176,9 +215,7 @@ test('TEAMS, TEAM_NAMES, DUEL and BOSS shapes and key order are preserved throug
 });
 
 test('rule strings are byte-identical through the parent', () => {
-  assert.deepEqual(Object.keys(RULE_TEXTS).sort(), [
-    'ASSIST_RULE', 'BOSS_RULE', 'CATCH_RULE', 'DUEL_RULE', 'MELEE_RULE', 'SIGNATURE_RULE', 'SUSTAIN_RULE', 'WATER_RULE',
-  ]);
+  assert.deepEqual(Object.keys(RULE_TEXTS).sort(), ['ASSIST_RULE', 'BOSS_RULE', 'CATCH_RULE', 'DUEL_RULE', 'MELEE_RULE', 'SIGNATURE_RULE', 'SUSTAIN_RULE', 'WATER_RULE']);
   for (const [name, text] of Object.entries(RULE_TEXTS)) {
     assert.equal(progression[name], text, name);
     assert.equal(parent[name], text, `parent ${name}`);

@@ -157,11 +157,8 @@ function spawnGuardian(world, p, lair, st) {
   if (!list.length) return;
   const sp = list[hash32(world.seed, 'lair-g', lair.cx, lair.cy) % list.length];
   const lvl = Math.max(4, Math.min(100, (p.lvl || 5) + 1));
-  const a = (hash32(world.seed, 'lair-a', lair.cx, lair.cy) % 360) * Math.PI / 180;
-  const [sx, sy] = [
-    lair.x + Math.cos(a) * (lair.r + 24),
-    lair.y + Math.sin(a) * (lair.r + 24),
-  ];
+  const a = ((hash32(world.seed, 'lair-a', lair.cx, lair.cy) % 360) * Math.PI) / 180;
+  const [sx, sy] = [lair.x + Math.cos(a) * (lair.r + 24), lair.y + Math.sin(a) * (lair.r + 24)];
   const w = world.addPlayer('', sp, { wild: true, lvl, at: [sx, sy] });
   if (w) {
     w.aggro = p.id;
@@ -178,8 +175,7 @@ function enterLair(world, p, st, lair) {
 
   const centre = typeof world.tile === 'function' ? world.tile(lair.x, lair.y) : 0;
   const blocked = centre === LAVA;
-  if (!blocked && !st.spawned.has(lair.id) && liveCount(world) < LAIR.maxLive &&
-      typeof world.addPlayer === 'function') {
+  if (!blocked && !st.spawned.has(lair.id) && liveCount(world) < LAIR.maxLive && typeof world.addPlayer === 'function') {
     spawnGuardian(world, p, lair, st);
   }
 
@@ -272,11 +268,13 @@ export default {
 
     if (Number.isFinite(fx) && Number.isFinite(fy)) {
       const range = LAIR.scanChunks * CHUNK * TILE;
-      near.push(...nearLairs(world, fx, fy)
-        .filter(e => e.dist <= range)
-        .sort((a, b) => a.dist - b.dist)
-        .slice(0, 2)
-        .map(e => ({ i: e.lair.id, k: e.lair.k, x: e.lair.x, y: e.lair.y, r: e.lair.r })));
+      near.push(
+        ...nearLairs(world, fx, fy)
+          .filter(e => e.dist <= range)
+          .sort((a, b) => a.dist - b.dist)
+          .slice(0, 2)
+          .map(e => ({ i: e.lair.id, k: e.lair.k, x: e.lair.x, y: e.lair.y, r: e.lair.r })),
+      );
     }
 
     let n = 0;

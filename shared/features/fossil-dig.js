@@ -146,7 +146,9 @@ function isBaseEntry(species, key) {
 }
 
 function sortedSpeciesKeys(species) {
-  const keys = Object.keys(species).filter(sp => isBaseEntry(species, sp)).sort();
+  const keys = Object.keys(species)
+    .filter(sp => isBaseEntry(species, sp))
+    .sort();
   if (keys.length) return keys;
   return Object.keys(species).sort();
 }
@@ -300,14 +302,7 @@ function snapshotRow(world, st, q, now) {
   const row = rowAt(st, q.id);
   const pouch = pouchCount(q);
   const last = lastLabel(world, row);
-  return [
-    q.id,
-    row.digs,
-    pouch,
-    row.dry,
-    cooldownLeft(row, now),
-    last,
-  ];
+  return [q.id, row.digs, pouch, row.dry, cooldownLeft(row, now), last];
 }
 
 export function snapshot(world) {

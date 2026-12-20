@@ -1,4 +1,16 @@
-import { CLIMATES, CLIMATE_BY_ID, climateCodexDefaults, climateCodexSee, climateSurveyProgress, climateRegionsSurveyed, CLIMATE_CODEX_RULE, CLIMATE_FEED, CLIMATE_STORY, seasonIndex, seasonName } from '../climates.js';
+import {
+  CLIMATES,
+  CLIMATE_BY_ID,
+  climateCodexDefaults,
+  climateCodexSee,
+  climateSurveyProgress,
+  climateRegionsSurveyed,
+  CLIMATE_CODEX_RULE,
+  CLIMATE_FEED,
+  CLIMATE_STORY,
+  seasonIndex,
+  seasonName,
+} from '../climates.js';
 import { REGIONS } from '../regions.js';
 
 export const CS = Object.freeze({
@@ -323,15 +335,7 @@ export function input(world, p, msg) {
   const seen = popcount(climateMask(row.ledger));
   const surveyed = climateRegionsSurveyed(row.ledger);
   const sv = region >= 0 ? climateSurveyProgress(row.ledger, region) : null;
-  const text = MSG.inspect(
-    climateNameOf(climateId),
-    season,
-    regionName(world, region),
-    sv ? sv.have : 0,
-    sv ? sv.need : 0,
-    surveyed,
-    seen,
-  );
+  const text = MSG.inspect(climateNameOf(climateId), season, regionName(world, region), sv ? sv.have : 0, sv ? sv.need : 0, surveyed, seen);
   pushTxt(world, me, text);
 }
 
@@ -367,17 +371,7 @@ function snapshotRow(world, st, q, blank) {
   const regionsDone = climateRegionsSurveyed(ledger);
   const seasons = seasonsSeen(ledger);
   const sv = region >= 0 ? climateSurveyProgress(ledger, region) : null;
-  return [
-    id32(q),
-    cmask,
-    seasons,
-    regionsDone,
-    region,
-    rmask,
-    ci,
-    sv ? sv.have : 0,
-    sv ? sv.need : 0,
-  ];
+  return [id32(q), cmask, seasons, regionsDone, region, rmask, ci, sv ? sv.have : 0, sv ? sv.need : 0];
 }
 
 export function snapshot(world) {

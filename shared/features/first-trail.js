@@ -20,13 +20,7 @@
  */
 
 export const KINDS = Object.freeze(['ko', 'catch', 'site', 'relic', 'medal']);
-export const LABELS = Object.freeze([
-  'First KO',
-  'First Catch',
-  'First Site',
-  'First Relic',
-  'First Medal',
-]);
+export const LABELS = Object.freeze(['First KO', 'First Catch', 'First Site', 'First Relic', 'First Medal']);
 export const BOND = 1;
 export const HIST_MAX = 6;
 export const ROW_MAX = 8;

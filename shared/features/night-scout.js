@@ -21,11 +21,11 @@ const COORD_MIN = 0;
 const FEED_FALLBACK = 'A trainer';
 
 export const MSG = Object.freeze({
-  lit: (left) => `Starlight flare lit (${left} s).`,
-  cooling: (sec) => `Flare re-arming (${sec}s).`,
+  lit: left => `Starlight flare lit (${left} s).`,
+  cooling: sec => `Flare re-arming (${sec}s).`,
   busy: () => 'Flares cannot be lit right now.',
   bad: () => 'Only a living trainer can light a flare.',
-  feed: (name) => `${name} lit a starlight flare!`,
+  feed: name => `${name} lit a starlight flare!`,
 });
 
 // --- small guards -----------------------------------------------------------
@@ -48,13 +48,7 @@ function actor(world, p) {
 }
 
 function validActor(me) {
-  return (
-    isHuman(me) &&
-    !me.dead &&
-    me.id != null &&
-    Number.isFinite(me.x) &&
-    Number.isFinite(me.y)
-  );
+  return isHuman(me) && !me.dead && me.id != null && Number.isFinite(me.x) && Number.isFinite(me.y);
 }
 
 // --- per-world state --------------------------------------------------------
@@ -174,13 +168,7 @@ function announceFlare(world, me, x, y) {
 // --- beacon list helpers ----------------------------------------------------
 
 function validBeacon(b) {
-  return (
-    !!b &&
-    Number.isFinite(b.t) &&
-    Number.isFinite(b.x) &&
-    Number.isFinite(b.y) &&
-    b.o != null
-  );
+  return !!b && Number.isFinite(b.t) && Number.isFinite(b.x) && Number.isFinite(b.y) && b.o != null;
 }
 
 function dropOldest(st) {
@@ -277,7 +265,7 @@ export function tick(world, dt) {
 
   const now = timeOf(world);
   if (Array.isArray(st.beacons) && st.beacons.length) {
-    st.beacons = st.beacons.filter((b) => !!b && b.t > now);
+    st.beacons = st.beacons.filter(b => !!b && b.t > now);
   }
 
   const players = playersLike(world);

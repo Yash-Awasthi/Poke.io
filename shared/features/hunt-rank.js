@@ -15,8 +15,7 @@ const RANK_BOND = 2;
 const ORB_DX = 28;
 const HUMANS_MAX = 4;
 
-const TXT = Object.freeze({ up: 'Ranger rank up:', bond: 'bond', orbRare: 'rare-candy', orbExp: 'e',
-  candy: 'Rare Candy', exp: 'EXP orb', dropped: 'dropped.', max: ' (max rank)', rank: 'Rank' });
+const TXT = Object.freeze({ up: 'Ranger rank up:', bond: 'bond', orbRare: 'rare-candy', orbExp: 'e', candy: 'Rare Candy', exp: 'EXP orb', dropped: 'dropped.', max: ' (max rank)', rank: 'Rank' });
 
 // Per-world state lives in a WeakMap keyed by world: { rows: Map }.
 const STATES = new WeakMap();
@@ -97,7 +96,8 @@ function rankSummary(p) {
   return { done, idx, nn, left: rankLeft(done, nn) };
 }
 
-function stateFor(world) { // rows hold { promoted } narration counters only
+function stateFor(world) {
+  // rows hold { promoted } narration counters only
   if (!isObj(world)) return null;
   let st = STATES.get(world);
   if (!st) {

@@ -112,7 +112,7 @@ function onSnapshot(state, f) {
   if (t < UI.t || id !== UI.id) resetUI();
   UI.t = t;
   UI.id = id;
-  const fragments = isObject(f) ? f : (isObject(state.f) ? state.f : null);
+  const fragments = isObject(f) ? f : isObject(state.f) ? state.f : null;
   UI.row = rowFrom(fragments, state.id);
   UI.last = UI.row ? lastFrom(fragments, state.id) : '';
 }
@@ -125,8 +125,7 @@ function canvasWidth(ctx, state) {
 }
 
 function hasCanvasMethods(ctx) {
-  return !!ctx && typeof ctx.save === 'function' && typeof ctx.restore === 'function'
-    && typeof ctx.fillRect === 'function' && typeof ctx.fillText === 'function';
+  return !!ctx && typeof ctx.save === 'function' && typeof ctx.restore === 'function' && typeof ctx.fillRect === 'function' && typeof ctx.fillText === 'function';
 }
 
 function canClip(ctx) {

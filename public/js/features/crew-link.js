@@ -99,7 +99,7 @@ function isDead(row) {
 function onSnapshot(state, f) {
   const s = state || {};
   syncCache(s);
-  const frags = f && typeof f === 'object' ? f : (s.f && typeof s.f === 'object' ? s.f : {});
+  const frags = f && typeof f === 'object' ? f : s.f && typeof s.f === 'object' ? s.f : {};
   const cr = frags[ID];
   if (!cr || typeof cr !== 'object') {
     UI.c = 0;
@@ -125,11 +125,11 @@ function drawTether(ctx, state, a, b) {
   if (!ra || !rb || isDead(ra) || isDead(rb)) return;
   if (![ra.x, ra.y, rb.x, rb.y].every(Number.isFinite)) return;
   const now = Number.isFinite(state.now) ? state.now : 0;
-  const alpha = 0.35 + 0.25 * UI.c / 100;
+  const alpha = 0.35 + (0.25 * UI.c) / 100;
   ctx.globalAlpha = alpha;
   ctx.strokeStyle = COLORS.info;
   ctx.lineWidth = 2;
-  ctx.setLineDash([8 + (now / 80) % 8, 8]);
+  ctx.setLineDash([8 + ((now / 80) % 8), 8]);
   ctx.beginPath();
   ctx.moveTo(ra.x, ra.y);
   ctx.lineTo(rb.x, rb.y);
@@ -137,7 +137,7 @@ function drawTether(ctx, state, a, b) {
   ctx.setLineDash([]);
   const mx = (ra.x + rb.x) / 2;
   const my = (ra.y + rb.y) / 2;
-  ctx.globalAlpha = 0.5 + 0.5 * UI.c / 100;
+  ctx.globalAlpha = 0.5 + (0.5 * UI.c) / 100;
   ctx.fillStyle = COLORS.gold;
   ctx.beginPath();
   ctx.arc(mx, my, 4, 0, Math.PI * 2);
@@ -189,11 +189,7 @@ function drawWorld(ctx, cam, state) {
 }
 
 function hudText() {
-  const tail = UI.cd > 0
-    ? 'pulse in ' + UI.cd + 's'
-    : UI.p >= 3
-      ? 'pulses spent'
-      : 'ready at 100%';
+  const tail = UI.cd > 0 ? 'pulse in ' + UI.cd + 's' : UI.p >= 3 ? 'pulses spent' : 'ready at 100%';
   return `CREW LINK ${UI.c}% · ${tail} · ${UI.p}/3`;
 }
 

@@ -22,18 +22,7 @@
 // world data are never mutated.  Per-world state lives in a WeakMap keyed by
 // the world object so worlds can be collected independently.
 
-import {
-  RADAR_CD,
-  TXT,
-  finite,
-  human,
-  livingHuman,
-  nowOf,
-  pushTxt,
-  formatBlips,
-  scan,
-  HUMANS_MAX,
-} from './scan.js';
+import { RADAR_CD, TXT, finite, human, livingHuman, nowOf, pushTxt, formatBlips, scan, HUMANS_MAX } from './scan.js';
 
 /// WeakMap<world, { rows: Map<playerId, { pings, blips }> }>.
 const states = new WeakMap();

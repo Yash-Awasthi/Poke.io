@@ -15,8 +15,7 @@ const MILESTONES = Object.freeze([
 
 export const MSG = Object.freeze({
   line: label => `Social milestone: ${label}.`,
-  summary: (t, w, l, tw) =>
-    `Social record: ${t} trade(s), ${w}W/${l}L duel(s), ${tw} team win(s).`,
+  summary: (t, w, l, tw) => `Social record: ${t} trade(s), ${w}W/${l}L duel(s), ${tw} team win(s).`,
   bad: () => 'Not now.',
 });
 
@@ -85,15 +84,7 @@ function pushHist(st, pid, code, other, extra) {
 }
 
 export function human(p) {
-  return (
-    !!p &&
-    !p.dead &&
-    !p.wild &&
-    !p.npc &&
-    !p.bot &&
-    Number.isFinite(p.x) &&
-    Number.isFinite(p.y)
-  );
+  return !!p && !p.dead && !p.wild && !p.npc && !p.bot && Number.isFinite(p.x) && Number.isFinite(p.y);
 }
 
 export function socialMilestones(row) {
@@ -113,9 +104,7 @@ export function socialMilestones(row) {
 
 export function speciesName(world, sp) {
   if (sp === undefined || sp === null || sp === '') return 'Partner';
-  const name = world && world.d && world.d.species && world.d.species[sp]
-    ? world.d.species[sp].n
-    : '';
+  const name = world && world.d && world.d.species && world.d.species[sp] ? world.d.species[sp].n : '';
   if (typeof name === 'string' && name) return name;
   return String(sp);
 }

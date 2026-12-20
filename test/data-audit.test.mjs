@@ -90,8 +90,14 @@ test('full data covers megas, Gigantamax, forms and finite type multipliers', t 
     assert.ok(row && typeof row === 'object', 'missing type row ' + type);
     const values = Object.values(row);
     assert.ok(values.length > 0, 'empty type row ' + type);
-    assert.ok(values.every(v => Number.isFinite(v) && [0, 0.5, 1, 2].includes(v)), 'bad multiplier in ' + type);
-    assert.ok(values.some(v => v !== 1), 'all-neutral type row ' + type);
+    assert.ok(
+      values.every(v => Number.isFinite(v) && [0, 0.5, 1, 2].includes(v)),
+      'bad multiplier in ' + type,
+    );
+    assert.ok(
+      values.some(v => v !== 1),
+      'all-neutral type row ' + type,
+    );
   }
 });
 
@@ -137,7 +143,16 @@ function smallData() {
       ember: { n: 'Ember', t: 'fire', pp: 25, c: 'special' },
     },
     abilities: { blaze: { n: 'Blaze' } },
-    pokemon: { charmander: { m: [[1, 'tackle'], [1, 'growl'], [1, 'ember']], ab: [['blaze', 0]] } },
+    pokemon: {
+      charmander: {
+        m: [
+          [1, 'tackle'],
+          [1, 'growl'],
+          [1, 'ember'],
+        ],
+        ab: [['blaze', 0]],
+      },
+    },
     species: {
       charmander: { mega: [], gmax: null },
       charizard: { mega: ['mega-x'], gmax: 'charizard-gmax' },

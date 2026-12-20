@@ -55,7 +55,10 @@ test('arena exports live only in rules-arena.js; parent is either full legacy fi
   if (isShell) {
     assert.ok(shipped.length >= 4 && shipped.every(l => !/const|function/.test(l)));
     const arenaExports = readLines('shared/rules-arena.js').filter(l => EXPORT_RE.test(l));
-    assert.deepEqual(arenaExports.map(l => EXPORT_RE.exec(l)[1]), ARENA_NAMES);
+    assert.deepEqual(
+      arenaExports.map(l => EXPORT_RE.exec(l)[1]),
+      ARENA_NAMES,
+    );
     return;
   }
   const found = new Map();
@@ -103,14 +106,9 @@ test('STALEMATE and STALEMATE_RULE match the old parent values', () => {
 
 test('ARENA matches the old parent including key order, literals and freeze nesting', () => {
   assert.deepEqual(arena.ARENA, parent.ARENA);
-  assert.deepEqual(Object.keys(arena.ARENA), [
-    'dashCharges', 'dashRecharge', 'iframe', 'swapCd', 'suddenDeath',
-    'towerStages', 'tiers', 'soft', 'compared',
-  ]);
+  assert.deepEqual(Object.keys(arena.ARENA), ['dashCharges', 'dashRecharge', 'iframe', 'swapCd', 'suddenDeath', 'towerStages', 'tiers', 'soft', 'compared']);
   assert.deepEqual(Object.keys(arena.ARENA.soft), ['immune', 'resist2', 'super', 'stab']);
-  assert.deepEqual(Object.keys(arena.ARENA.compared), [
-    'pokeioSwapCd', 'pokeioDash', 'pokeioCrit', 'pokeioStalemateStart',
-  ]);
+  assert.deepEqual(Object.keys(arena.ARENA.compared), ['pokeioSwapCd', 'pokeioDash', 'pokeioCrit', 'pokeioStalemateStart']);
   assert.equal(JSON.stringify(arena.ARENA), JSON.stringify(parent.ARENA));
   assert.ok(Object.isFrozen(arena.ARENA));
   assert.ok(Object.isFrozen(arena.ARENA.soft));
@@ -133,10 +131,18 @@ test('ARENA matches the old parent including key order, literals and freeze nest
 });
 
 test('frozen arena objects reject mutation', () => {
-  assert.throws(() => { arena.ARENA.tiers = 5; }, TypeError);
-  assert.throws(() => { arena.ARENA.soft.immune = 1; }, TypeError);
-  assert.throws(() => { arena.ARENA.compared.pokeioDash = 2; }, TypeError);
-  assert.throws(() => { arena.STALEMATE.start = 0; }, TypeError);
+  assert.throws(() => {
+    arena.ARENA.tiers = 5;
+  }, TypeError);
+  assert.throws(() => {
+    arena.ARENA.soft.immune = 1;
+  }, TypeError);
+  assert.throws(() => {
+    arena.ARENA.compared.pokeioDash = 2;
+  }, TypeError);
+  assert.throws(() => {
+    arena.STALEMATE.start = 0;
+  }, TypeError);
 });
 
 test('rule strings are byte-identical to the old parent and keep their numbers', () => {
@@ -146,9 +152,17 @@ test('rule strings are byte-identical to the old parent and keep their numbers',
     assert.ok(arena.STALEMATE_RULE.includes(phrase), phrase);
   }
   for (const phrase of [
-    '3 dash charges', '3 s recharge', '0.35 s i-frames', '4 s swap cooldown',
-    '0.33 immunity', '0.5 double resist', '1.33 super', '1.25 STAB',
-    '180 s sudden-death trial', '4 AI tiers', '25-stage tower structure',
+    '3 dash charges',
+    '3 s recharge',
+    '0.35 s i-frames',
+    '4 s swap cooldown',
+    '0.33 immunity',
+    '0.5 double resist',
+    '1.33 super',
+    '1.25 STAB',
+    '180 s sudden-death trial',
+    '4 AI tiers',
+    '25-stage tower structure',
   ]) {
     assert.ok(arena.ARENA_RULE.includes(phrase), phrase);
   }

@@ -60,7 +60,11 @@ export function onSnapshot(state, f) {
       step: step | 0,
       left: Math.max(0, leftSec),
       mask: mask | 0,
-      sig: [[x0, y0], [x1, y1], [x2, y2]],
+      sig: [
+        [x0, y0],
+        [x1, y1],
+        [x2, y2],
+      ],
     });
   }
   UI.rows = rows;

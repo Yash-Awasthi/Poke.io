@@ -10,11 +10,7 @@ import { hash32 } from '../coop.js';
 // Frozen tables: contribution kinds, per-tier thresholds by kind column and
 // reward parameters. NEEDS columns follow KINDS: kos, medals, coop.
 const KINDS = Object.freeze(['kos', 'medals', 'coop']);
-const NEEDS = Object.freeze([
-  Object.freeze([15, 3, 1]),
-  Object.freeze([30, 6, 2]),
-  Object.freeze([50, 10, 3]),
-]);
+const NEEDS = Object.freeze([Object.freeze([15, 3, 1]), Object.freeze([30, 6, 2]), Object.freeze([50, 10, 3])]);
 const TIERS = 3;
 const HIST_MAX = 4;
 const REWARD_EXP_MUL = 2;

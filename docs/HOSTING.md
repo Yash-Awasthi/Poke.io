@@ -10,7 +10,9 @@ PokeIO is supported as a LAN server. This note records what that mode assumes, w
 - `server.listen(PORT)` uses Node's default bind, so the port is open on every interface the machine has, not only loopback. Keep the firewall rule on the private profile (see README, LAN battle) and do not forward the port from a router.
 - There is no account, no password, no TLS and no per-IP limit. A seat is a display name, and the same browser can rejoin after a disconnect with a new seat.
 - The limits in README ("Limits") are per socket: 30 seats, 60 messages/s with a burst of 90, and 120-character chat at 700 ms. They stop a bored client from flooding one room; they are not a defence against a determined attacker.
-- The console logs joins and leaves by display name and player id, warns on dropped input, and prints the boot banner. Chat is broadcast to the room and is not written to disk. There is no other request log.
+- The console logs joins and leaves by display name and player id, warns on dropped input, and prints the boot banner. It also prints one structured `health ...` line per minute (tick p50/p99, players, memory, errors) and `GET /health` returns the same snapshot as JSON for local diagnostics. Chat is broadcast to the room and is not written to disk. There is no other request log.
+- A disconnected player keeps their seat and progress for 30 s (`RESUME_MS`) so a brief browser drop can resume the same session token; the entity is removed and the leave broadcast when the grace window expires. The client has no account or persistent server-side identity.
+- The Press Start 2P webfont is served from `public/fonts/` under the OFL (see `public/fonts/OFL.txt`), so the LAN page needs no Google Fonts connection and remains usable offline.
 
 ## Before a public host
 

@@ -169,11 +169,7 @@ function doAccept(world, me, row) {
     return;
   }
   startLeg(row, town, target, 0);
-  pushTxt(
-    world,
-    me,
-    'Parcel accepted: deliver to ' + target.n + ' within ' + LEG_TIME + 's. Leg 1/' + LEGS + '.',
-  );
+  pushTxt(world, me, 'Parcel accepted: deliver to ' + target.n + ' within ' + LEG_TIME + 's. Leg 1/' + LEGS + '.');
 }
 
 function doAbandon(world, me, row) {
@@ -190,11 +186,7 @@ function doInspectActive(world, me, a) {
   const target = townById(world, a.targetId);
   const targetName = target && target.n ? target.n : 'an unknown town';
   const left = Math.ceil(Math.max(0, a.lim - a.t));
-  pushTxt(
-    world,
-    me,
-    'Parcel for ' + targetName + ': leg ' + (a.step + 1) + '/' + LEGS + ', ' + left + 's left.',
-  );
+  pushTxt(world, me, 'Parcel for ' + targetName + ': leg ' + (a.step + 1) + '/' + LEGS + ', ' + left + 's left.');
 }
 
 function doInspectIdle(world, me, row) {
@@ -242,11 +234,7 @@ function issueNextLeg(world, p, row, town, step) {
     return;
   }
   startLeg(row, town, next, step);
-  pushTxt(
-    world,
-    p,
-    'Next parcel: deliver to ' + next.n + ' within ' + LEG_TIME + 's. Leg ' + (step + 1) + '/' + LEGS + '.',
-  );
+  pushTxt(world, p, 'Next parcel: deliver to ' + next.n + ' within ' + LEG_TIME + 's. Leg ' + (step + 1) + '/' + LEGS + '.');
 }
 
 function stepArrival(world, p, row, a, town, target) {
@@ -255,11 +243,7 @@ function stepArrival(world, p, row, a, town, target) {
   world.spawnOrb('e', Math.round(p.x) + 28, Math.round(p.y));
   row.totalLegs++;
   const line = legLine(world, p, row, step);
-  pushTxt(
-    world,
-    p,
-    target.n + ': ' + line + ' (Leg ' + (step + 1) + '/' + LEGS + ')',
-  );
+  pushTxt(world, p, target.n + ': ' + line + ' (Leg ' + (step + 1) + '/' + LEGS + ')');
   if (step + 1 >= LEGS) {
     finishChain(world, p, row, town);
     return;

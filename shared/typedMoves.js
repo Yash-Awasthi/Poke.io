@@ -23,7 +23,8 @@
 //   fairy:     [1, 'fairy-wind'], [2, 'draining-kiss'], [3, 'spirit-break'], [5, 'alluring-voice'], [8, 'disarming-voice'], [20, 'dazzling-gleam'], [32, 'moonblast']
 //
 // Every type has at least four damaging own-type moves at level <= 5 (power <= 80) so early sets fill four slots;
-// `growl` (normal, level 8) is the single own-type status entry, every other table entry is a damaging move.
+// Every type also teaches one implemented own-type status move at level 24 (normal also keeps growl at level 8);
+// early entries (level <= 5) stay damaging so every set fills four damage slots from level 5.
 
 /** @typedef {[number, string]} TutorEntry */
 
@@ -73,6 +74,7 @@ export const TYPE_TUTOR = Object.freeze({
     [5, 'scratch'],
     [8, 'growl'],
     [16, 'headbutt'],
+    [24, 'swords-dance'],
     [24, 'body-slam'],
     [36, 'take-down'],
   ]),
@@ -82,6 +84,7 @@ export const TYPE_TUTOR = Object.freeze({
     [4, 'fire-spin'],
     [5, 'incinerate'],
     [12, 'flame-wheel'],
+    [24, 'sunny-day'],
     [24, 'flamethrower'],
     [36, 'fire-blast'],
   ]),
@@ -92,6 +95,7 @@ export const TYPE_TUTOR = Object.freeze({
     [5, 'water-pulse'],
     [8, 'bubble-beam'],
     [20, 'surf'],
+    [24, 'rain-dance'],
     [32, 'hydro-pump'],
   ]),
   electric: freezeRows([
@@ -101,6 +105,7 @@ export const TYPE_TUTOR = Object.freeze({
     [5, 'charge-beam'],
     [8, 'spark'],
     [20, 'thunderbolt'],
+    [24, 'thunder-wave'],
     [36, 'thunder'],
   ]),
   grass: freezeRows([
@@ -110,6 +115,7 @@ export const TYPE_TUTOR = Object.freeze({
     [5, 'bullet-seed'],
     [8, 'razor-leaf'],
     [20, 'seed-bomb'],
+    [24, 'spore'],
     [32, 'energy-ball'],
   ]),
   ice: freezeRows([
@@ -119,6 +125,7 @@ export const TYPE_TUTOR = Object.freeze({
     [5, 'avalanche'],
     [8, 'icy-wind'],
     [20, 'ice-beam'],
+    [24, 'snowscape'],
     [36, 'blizzard'],
   ]),
   fighting: freezeRows([
@@ -127,6 +134,7 @@ export const TYPE_TUTOR = Object.freeze({
     [3, 'mach-punch'],
     [5, 'rock-smash'],
     [12, 'brick-break'],
+    [24, 'bulk-up'],
     [24, 'aura-sphere'],
     [36, 'close-combat'],
   ]),
@@ -137,6 +145,7 @@ export const TYPE_TUTOR = Object.freeze({
     [5, 'poison-fang'],
     [8, 'acid'],
     [20, 'sludge-bomb'],
+    [24, 'toxic'],
     [36, 'gunk-shot'],
   ]),
   ground: freezeRows([
@@ -145,6 +154,7 @@ export const TYPE_TUTOR = Object.freeze({
     [3, 'bone-rush'],
     [5, 'mud-shot'],
     [12, 'bulldoze'],
+    [24, 'shore-up'],
     [24, 'earth-power'],
     [36, 'earthquake'],
   ]),
@@ -155,6 +165,7 @@ export const TYPE_TUTOR = Object.freeze({
     [5, 'acrobatics'],
     [8, 'wing-attack'],
     [20, 'air-slash'],
+    [24, 'roost'],
     [36, 'hurricane'],
   ]),
   psychic: freezeRows([
@@ -163,6 +174,7 @@ export const TYPE_TUTOR = Object.freeze({
     [3, 'twin-beam'],
     [5, 'heart-stamp'],
     [12, 'psybeam'],
+    [24, 'calm-mind'],
     [24, 'psychic'],
     [36, 'future-sight'],
   ]),
@@ -173,6 +185,7 @@ export const TYPE_TUTOR = Object.freeze({
     [5, 'fury-cutter'],
     [8, 'bug-bite'],
     [20, 'x-scissor'],
+    [24, 'quiver-dance'],
     [36, 'megahorn'],
   ]),
   rock: freezeRows([
@@ -181,6 +194,7 @@ export const TYPE_TUTOR = Object.freeze({
     [3, 'rollout'],
     [5, 'accelerock'],
     [12, 'rock-slide'],
+    [24, 'sandstorm'],
     [24, 'power-gem'],
     [36, 'stone-edge'],
   ]),
@@ -191,6 +205,7 @@ export const TYPE_TUTOR = Object.freeze({
     [5, 'last-respects'],
     [12, 'shadow-punch'],
     [20, 'shadow-ball'],
+    [24, 'confuse-ray'],
     [32, 'phantom-force'],
   ]),
   dragon: freezeRows([
@@ -199,6 +214,7 @@ export const TYPE_TUTOR = Object.freeze({
     [3, 'dual-chop'],
     [5, 'dragon-darts'],
     [12, 'dragon-breath'],
+    [24, 'dragon-dance'],
     [24, 'dragon-pulse'],
     [40, 'draco-meteor'],
   ]),
@@ -209,6 +225,7 @@ export const TYPE_TUTOR = Object.freeze({
     [5, 'payback'],
     [8, 'snarl'],
     [20, 'crunch'],
+    [24, 'nasty-plot'],
     [32, 'dark-pulse'],
   ]),
   steel: freezeRows([
@@ -218,6 +235,7 @@ export const TYPE_TUTOR = Object.freeze({
     [5, 'tachyon-cutter'],
     [10, 'magnet-bomb'],
     [20, 'flash-cannon'],
+    [24, 'iron-defense'],
     [32, 'iron-head'],
   ]),
   fairy: freezeRows([
@@ -227,6 +245,7 @@ export const TYPE_TUTOR = Object.freeze({
     [5, 'alluring-voice'],
     [8, 'disarming-voice'],
     [20, 'dazzling-gleam'],
+    [24, 'moonlight'],
     [32, 'moonblast'],
   ]),
 });

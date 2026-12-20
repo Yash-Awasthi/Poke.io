@@ -273,9 +273,7 @@ function inspect(world, me, msg) {
   const bearing = compassTo(me, sign.tx, sign.ty);
   const first = markSeen(st, me.id, sign.id);
   if (first) rewardChunk(world, me);
-  const line = first
-    ? MSG.hint(sign.an, sign.bn, bearing.dir, bearing.paces)
-    : MSG.again(sign.an, sign.bn, bearing.dir, bearing.paces);
+  const line = first ? MSG.hint(sign.an, sign.bn, bearing.dir, bearing.paces) : MSG.again(sign.an, sign.bn, bearing.dir, bearing.paces);
   pushLine(world, me, line);
 }
 
@@ -329,15 +327,7 @@ function nearestSign(signs, x, y) {
 function signRow(st, q, near) {
   const sign = near.sign;
   const seen = st.seen.get(q.id);
-  return [
-    sign.id | 0,
-    sign.x | 0,
-    sign.y | 0,
-    sign.an,
-    sign.bn,
-    seen && seen.has(sign.id) ? 1 : 0,
-    Math.round(near.d / 4),
-  ];
+  return [sign.id | 0, sign.x | 0, sign.y | 0, sign.an, sign.bn, seen && seen.has(sign.id) ? 1 : 0, Math.round(near.d / 4)];
 }
 
 /** Feature init hook: allocate per-world state; the sign table builds lazily. */

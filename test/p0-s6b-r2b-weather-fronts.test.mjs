@@ -21,9 +21,16 @@ function makeWorld() {
     fx: [],
     weather: [],
     kind: null,
-    fieldKind() { return this.kind; },
-    setWeather(k, d, p) { this.weather.push([k, d, p.id]); this.kind = k; },
-    label(p) { return p.name; },
+    fieldKind() {
+      return this.kind;
+    },
+    setWeather(k, d, p) {
+      this.weather.push([k, d, p.id]);
+      this.kind = k;
+    },
+    label(p) {
+      return p.name;
+    },
   };
 }
 
@@ -40,7 +47,20 @@ test('parts partition the original weather-fronts ranges', () => {
     ['56-77', hooksSrc, [/function isHuman/, /function emit/]],
     ['78-101', pathSrc, [/export function frontsAt/]],
     ['127-140', pathSrc, [/function frontAt/]],
-    ['102-256', hooksSrc, [/const worlds = new WeakMap/, /function freshState/, /function stateFor/, /function playerState/, /export function init/, /export function playerTick/, /export function input/, /export function snapshot/]],
+    [
+      '102-256',
+      hooksSrc,
+      [
+        /const worlds = new WeakMap/,
+        /function freshState/,
+        /function stateFor/,
+        /function playerState/,
+        /export function init/,
+        /export function playerTick/,
+        /export function input/,
+        /export function snapshot/,
+      ],
+    ],
   ];
   for (const [range, src, patterns] of ranges) {
     for (const re of patterns) assert.match(src, re, `${range} missing ${re}`);
@@ -51,7 +71,12 @@ test('parts partition the original weather-fronts ranges', () => {
 });
 
 test('parent shell exports exactly FRONT/frontsAt and default hooks', () => {
-  assert.deepEqual(Object.keys(feature).filter(k => k !== 'default').sort(), ['FRONT', 'frontsAt']);
+  assert.deepEqual(
+    Object.keys(feature)
+      .filter(k => k !== 'default')
+      .sort(),
+    ['FRONT', 'frontsAt'],
+  );
   assert.deepEqual(Object.keys(parent), ['id', 'on', 'init', 'playerTick', 'input', 'snapshot']);
   assert.equal(parent.id, 'weather-fronts');
   assert.equal(parent.on, true);
@@ -89,7 +114,10 @@ test('snapshot keeps { fr, v } shape and caps per-player entries', () => {
 
   const snap = parent.snapshot(world, first);
   assert.deepEqual(Object.keys(snap), ['fr', 'v']);
-  assert.deepEqual(snap.fr, fronts.map(f => ({ k: f.k, x: f.x, y: f.y, r: f.r })));
+  assert.deepEqual(
+    snap.fr,
+    fronts.map(f => ({ k: f.k, x: f.x, y: f.y, r: f.r })),
+  );
   assert.deepEqual(Object.keys(snap.fr[0]), ['k', 'x', 'y', 'r']);
   assert.deepEqual(snap.v.p0, { k: fronts[0].k, c: FRONT.cooldown });
   assert.deepEqual(Object.keys(snap.v.p0), ['k', 'c']);

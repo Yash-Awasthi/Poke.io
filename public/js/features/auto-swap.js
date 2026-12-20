@@ -37,9 +37,16 @@ const CSS = [
 
 // UI singleton: fragment-derived display state, flash timestamp, cached DOM refs and last signature.
 const UI = {
-  open: true, has: false, my: null, bots: 0,
-  lastId: null, lastSwaps: 0, flashAt: -Infinity,
-  dom: null, sig: '', lastState: null,
+  open: true,
+  has: false,
+  my: null,
+  bots: 0,
+  lastId: null,
+  lastSwaps: 0,
+  flashAt: -Infinity,
+  dom: null,
+  sig: '',
+  lastState: null,
 };
 
 function clampPct(v) {
@@ -117,7 +124,7 @@ export function onSnapshot(state, f) {
       UI.lastSwaps = 0;
       UI.flashAt = -Infinity;
     }
-    const map = state.f && typeof state.f === 'object' ? state.f : (f && typeof f === 'object' ? f : null);
+    const map = state.f && typeof state.f === 'object' ? state.f : f && typeof f === 'object' ? f : null;
     const frag = map ? map[ID] : null;
     const ok = !!(frag && typeof frag === 'object');
     UI.has = ok;
@@ -382,14 +389,7 @@ function statusText(state) {
 
 function signature(state, enabled) {
   const my = UI.my;
-  return [
-    UI.has ? 1 : 0,
-    state && state.id != null ? String(state.id) : '',
-    my ? `${my.on ? 1 : 0},${my.swaps},${my.pct}` : '-',
-    UI.bots,
-    UI.open ? 1 : 0,
-    enabled ? 1 : 0,
-  ].join('|');
+  return [UI.has ? 1 : 0, state && state.id != null ? String(state.id) : '', my ? `${my.on ? 1 : 0},${my.swaps},${my.pct}` : '-', UI.bots, UI.open ? 1 : 0, enabled ? 1 : 0].join('|');
 }
 
 export function panel(state) {
@@ -404,7 +404,7 @@ export function panel(state) {
 
     const on = !!(UI.my && UI.my.on);
     const gone = !UI.lastState || UI.lastState.id == null || !UI.lastState.me || !!UI.lastState.me.dead;
-    const label = on ? BTN_ON : (gone ? BTN_OFF_DEAD : BTN_OFF);
+    const label = on ? BTN_ON : gone ? BTN_OFF_DEAD : BTN_OFF;
     const status = statusText(UI.lastState);
 
     if (dom.status.textContent !== status) dom.status.textContent = status;

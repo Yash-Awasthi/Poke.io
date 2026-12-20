@@ -200,7 +200,8 @@ On phones, drag anywhere to move and tap the move buttons. Aiming is automatic.
 - **Quests:** 3 rotating objectives that pay out Rare Candy, held items or bonus EXP.
 - **Area signs:** FireRed-style popups for each region, town and biome.
 - **Title screen:** a live world with bots fighting behind the menu.
-- **Pause and options:** `Esc` pauses offline play. You can set music and SFX volume, particle quality, screen shake and name tags.
+- **Reconnect and health:** a dropped browser socket reconnects with its session token within 30 s and resumes the same run; `GET /health` returns JSON tick p50/p99, player counts and memory, and the server logs one `health ...` line per minute.
+- **Pause and options:** `Esc` pauses offline play. You can set master, music, SFX and cry volumes, particle quality, screen shake, reduced motion and name tags; `M` or the HUD button mutes and cuts active cries.
 - **Death screen:** a summary of the run.
 
 ## Reference-repo adoption

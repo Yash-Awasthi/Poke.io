@@ -281,8 +281,7 @@ function ensureDom() {
   if (typeof document === 'undefined' || !document) return null;
   const doc = document;
   if (typeof doc.createElement !== 'function') return null;
-  const parent =
-    (typeof doc.getElementById === 'function' ? doc.getElementById('hud') : null) || doc.body;
+  const parent = (typeof doc.getElementById === 'function' ? doc.getElementById('hud') : null) || doc.body;
   if (!parent || typeof parent.appendChild !== 'function') return null;
   if (typeof doc.getElementById === 'function' && doc.getElementById(EL_ID)) return null;
 

@@ -10,10 +10,7 @@ const SRC = {
   hooks: readFileSync(new URL('../shared/features/parts/daily-modifiers/hooks.js', import.meta.url), 'utf8'),
 };
 
-const EXPECTED = [
-  'DM', 'MODS', 'complete', 'ensureRow', 'goalIndex', 'goalText', 'init', 'input',
-  'onEvent', 'planFor', 'playerTick', 'ready', 'snapshot', 'today',
-];
+const EXPECTED = ['DM', 'MODS', 'complete', 'ensureRow', 'goalIndex', 'goalText', 'init', 'input', 'onEvent', 'planFor', 'playerTick', 'ready', 'snapshot', 'today'];
 
 function makeWorld(ids) {
   const fx = [];
@@ -54,7 +51,9 @@ test('ranges partition old daily-modifiers into plan/state/hooks', () => {
 });
 
 test('parent exposes exactly 14 named exports and matching default hooks', () => {
-  const named = Object.keys(dm).filter(k => k !== 'default').sort();
+  const named = Object.keys(dm)
+    .filter(k => k !== 'default')
+    .sort();
   assert.deepEqual(named, EXPECTED);
   assert.deepEqual(Object.keys(dm.default), ['id', 'on', 'init', 'playerTick', 'input', 'snapshot', 'onEvent']);
   assert.equal(dm.default.id, 'daily-modifiers');
@@ -102,5 +101,8 @@ test('input accepts only accept/inspect and snapshot returns sorted capped { r }
   for (const id of ids) dm.input(many, many[`p${id}`], { op: 'accept' });
   const capped = dm.snapshot(many, many.p1);
   assert.equal(capped.r.length, dm.DM.rowCap);
-  assert.deepEqual(capped.r.map(r => r[0]), Array.from({ length: dm.DM.rowCap }, (_, i) => i + 1));
+  assert.deepEqual(
+    capped.r.map(r => r[0]),
+    Array.from({ length: dm.DM.rowCap }, (_, i) => i + 1),
+  );
 });

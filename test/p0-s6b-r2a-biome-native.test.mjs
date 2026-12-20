@@ -6,9 +6,9 @@ import * as lookup from '../shared/features/parts/biome-native/lookup.js';
 import * as hooks from '../shared/features/parts/biome-native/hooks.js';
 import { BIOMES } from '../shared/biomes.js';
 
-const src = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
+const src = rel => readFileSync(new URL(rel, import.meta.url), 'utf8');
 const P = '../shared/features/parts/biome-native/';
-const declared = (s) => [...s.matchAll(/^(?:export\s+)?(?:function|const|let|var)\s+([A-Za-z_$][\w$]*)/gm)].map((m) => m[1]);
+const declared = s => [...s.matchAll(/^(?:export\s+)?(?:function|const|let|var)\s+([A-Za-z_$][\w$]*)/gm)].map(m => m[1]);
 
 function typedBiome() {
   for (let i = 0; i < 256; i++) {
@@ -24,9 +24,15 @@ function makeWorld(biomeId, type) {
   const p = { id: 'p1', name: 'Ash', x: 5, y: 6, lvl: 7, rf: 0 };
   players.set('p1', p);
   const world = {
-    seed: 'seed-1', time: 100, fx, players, starters: [101, 102],
+    seed: 'seed-1',
+    time: 100,
+    fx,
+    players,
+    starters: [101, 102],
     d: { pokemon: { 101: { t: [type] }, 102: { t: ['__other__'] } }, species: {} },
-    biomeAt: () => biomeId, nearSpot: () => [10, 20], spName: (w) => 'Mon-' + w.sp,
+    biomeAt: () => biomeId,
+    nearSpot: () => [10, 20],
+    spName: w => 'Mon-' + w.sp,
     addPlayer: (name, sp, opts) => {
       const w = { id: 'wild-' + sp, wild: true, sp, ...opts };
       players.set(w.id, w);
@@ -40,7 +46,25 @@ test('old ranges partition into lookup and hooks declarations', () => {
   const lk = declared(src(P + 'lookup.js'));
   const hk = declared(src(P + 'hooks.js'));
   const expectLookup = ['NATIVE', 'biomeIdAt', 'labelOf', 'speciesOf', 'isNative', 'speciesTypesFor', 'playerById'];
-  const expectHooks = ['STATES', 'isObject', 'worldState', 'stateKey', 'stateOf', 'peekState', 'nowOf', 'isHuman', 'hasCoords', 'emit', 'pushTxt', 'init', 'playerTick', 'lureSpot', 'input', 'snapshot', 'onEvent'];
+  const expectHooks = [
+    'STATES',
+    'isObject',
+    'worldState',
+    'stateKey',
+    'stateOf',
+    'peekState',
+    'nowOf',
+    'isHuman',
+    'hasCoords',
+    'emit',
+    'pushTxt',
+    'init',
+    'playerTick',
+    'lureSpot',
+    'input',
+    'snapshot',
+    'onEvent',
+  ];
   assert.deepEqual([...lk].sort(), [...expectLookup].sort());
   assert.deepEqual([...hk].sort(), [...expectHooks].sort());
   for (const n of lk) assert.ok(!hk.includes(n), `${n} duplicated in hooks`);
@@ -52,7 +76,12 @@ test('old ranges partition into lookup and hooks declarations', () => {
 });
 
 test('parent re-exports exactly 3 named exports and keeps default shape', () => {
-  assert.deepEqual(Object.keys(parent).filter((k) => k !== 'default').sort(), ['NATIVE', 'isNative', 'speciesOf']);
+  assert.deepEqual(
+    Object.keys(parent)
+      .filter(k => k !== 'default')
+      .sort(),
+    ['NATIVE', 'isNative', 'speciesOf'],
+  );
   assert.equal(parent.NATIVE, lookup.NATIVE);
   assert.equal(parent.speciesOf, lookup.speciesOf);
   assert.equal(parent.isNative, lookup.isNative);
@@ -89,7 +118,10 @@ test('lure trigger emits feed then txt and recharges', () => {
   assert.equal(fx.length, 0);
   parent.default.input(world, p, { f: 'biome-native', act: 'lure' });
   assert.equal(fx.length, 2);
-  assert.deepEqual(fx.map((e) => e.k), ['feed', 'txt']);
+  assert.deepEqual(
+    fx.map(e => e.k),
+    ['feed', 'txt'],
+  );
   assert.equal(fx[1].s, 'Native lure!');
   assert.equal(fx[1].id, 'p1');
   assert.equal(fx[0].s, 'Ash lured a native Mon-101!');
@@ -127,7 +159,10 @@ test('native sighting increments counter and preserves text order', () => {
   world.players.set(7, p);
   world.d.species = { 77: { base: 101 } };
   parent.default.onEvent(world, { k: 'ko', w: 1, by: 7, sp: 77 });
-  assert.deepEqual(fx.map((e) => e.k), ['feed', 'txt']);
+  assert.deepEqual(
+    fx.map(e => e.k),
+    ['feed', 'txt'],
+  );
   assert.equal(fx[0].s, 'Ash made a native sighting in ' + biome.n + '! (1)');
   assert.equal(fx[1].s, 'Native sighting!');
   assert.equal(fx[1].id, 7);

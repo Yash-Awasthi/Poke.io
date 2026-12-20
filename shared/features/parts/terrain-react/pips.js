@@ -1,13 +1,6 @@
 import { BIOMES } from '../../../biomes.js';
 import { terrainReaction } from '../../../terrainCombat.js';
-import {
-  RES,
-  CAST_KINDS,
-  SNAPSHOT_KEEP,
-  SNAPSHOT_CAP,
-  pushFx,
-  resonate,
-} from './effects.js';
+import { RES, CAST_KINDS, SNAPSHOT_KEEP, SNAPSHOT_CAP, pushFx, resonate } from './effects.js';
 
 const states = new WeakMap();
 
@@ -36,14 +29,7 @@ export function init(world) {
 
 export function onEvent(world, ev) {
   if (!world) return;
-  if (
-    !ev ||
-    !CAST_KINDS.has(ev.k) ||
-    !Number.isFinite(ev.id) ||
-    typeof ev.t !== 'string' ||
-    !Number.isFinite(ev.x) ||
-    !Number.isFinite(ev.y)
-  ) {
+  if (!ev || !CAST_KINDS.has(ev.k) || !Number.isFinite(ev.id) || typeof ev.t !== 'string' || !Number.isFinite(ev.x) || !Number.isFinite(ev.y)) {
     return;
   }
   const a = world.players?.get(ev.id);
@@ -71,12 +57,7 @@ export function playerTick(world, p, dt) {
   if (!st) return;
   const now = nowOf(world);
   for (const [id, e] of st.chg) {
-    const q =
-      world.players && typeof world.players.get === 'function'
-        ? world.players.get(id)
-        : p && p.id === id
-          ? p
-          : null;
+    const q = world.players && typeof world.players.get === 'function' ? world.players.get(id) : p && p.id === id ? p : null;
     if (!q || q.dead || now - e.t > RES.ttl) st.chg.delete(id);
   }
   for (const [id, t] of st.seen) {

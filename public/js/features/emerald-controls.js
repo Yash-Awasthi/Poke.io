@@ -10,17 +10,31 @@ const RULE = 'Q rolls along held movement keys or your aim; hold R 0.5 s to rele
 const MSG_HINT = 'Waiting for snapshot...';
 
 const UI = {
-  t: -1, id: null, row: null, slot: 0, holding: false, html: '', el: null,
-  keysDown: new Set(), bound: false,
+  t: -1,
+  id: null,
+  row: null,
+  slot: 0,
+  holding: false,
+  html: '',
+  el: null,
+  keysDown: new Set(),
+  bound: false,
 };
 
 let winRef = null;
 let docRef = null;
 let view = null;
 
-function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
-function flag(v) { return v > 0 ? 1 : 0; }
-function round2(v) { const r = +v.toFixed(2); return r === 0 ? 0 : r; }
+function clamp(v, lo, hi) {
+  return v < lo ? lo : v > hi ? hi : v;
+}
+function flag(v) {
+  return v > 0 ? 1 : 0;
+}
+function round2(v) {
+  const r = +v.toFixed(2);
+  return r === 0 ? 0 : r;
+}
 
 function isEditableTarget(target) {
   if (!target) return false;
@@ -108,9 +122,7 @@ export function onSnapshot(state, f) {
   const src = f && typeof f === 'object' ? f[ID] : null;
   const raw = state.id == null || !src || !src.p ? null : src.p[state.id];
 
-  UI.row = validRow(raw)
-    ? [flag(raw[0]), clamp(raw[1], 0, 1), flag(raw[2]), Math.max(0, raw[3])]
-    : null;
+  UI.row = validRow(raw) ? [flag(raw[0]), clamp(raw[1], 0, 1), flag(raw[2]), Math.max(0, raw[3])] : null;
 
   if (UI.row) {
     if (UI.row[2] === 1) {
@@ -243,10 +255,15 @@ export function drawHud(ctx, state) {
 function stylePanel(el) {
   if (!el || !el.style) return;
   const s = el.style;
-  s.background = COLORS.ink; s.color = COLORS.paper;
-  s.border = `1px solid ${COLORS.trim}`; s.padding = '8px';
-  s.font = '12px sans-serif'; s.borderRadius = '4px';
-  s.maxWidth = '320px'; s.lineHeight = '1.45'; s.boxSizing = 'border-box';
+  s.background = COLORS.ink;
+  s.color = COLORS.paper;
+  s.border = `1px solid ${COLORS.trim}`;
+  s.padding = '8px';
+  s.font = '12px sans-serif';
+  s.borderRadius = '4px';
+  s.maxWidth = '320px';
+  s.lineHeight = '1.45';
+  s.boxSizing = 'border-box';
 }
 
 function makeEl(doc, tag, styles, text) {
@@ -277,9 +294,17 @@ function buildView(el) {
   else el.textContent = '';
 
   const title = makeEl(doc, 'div', { color: COLORS.paper, fontWeight: 'bold', marginBottom: '2px' }, TITLE);
-  const rule = makeEl(doc, 'div', {
-    color: COLORS.inkSoft, fontSize: '11px', marginBottom: '4px', lineHeight: '1.35',
-  }, RULE);
+  const rule = makeEl(
+    doc,
+    'div',
+    {
+      color: COLORS.inkSoft,
+      fontSize: '11px',
+      marginBottom: '4px',
+      lineHeight: '1.35',
+    },
+    RULE,
+  );
   const status = makeEl(doc, 'div', { color: COLORS.inkSoft }, '');
   const dodge = makeEl(doc, 'div', { color: COLORS.paper }, '');
   const aim = makeEl(doc, 'div', { color: COLORS.inkSoft }, '');
@@ -287,10 +312,20 @@ function buildView(el) {
   const buttons = [];
 
   for (let i = 0; i < SLOTS; i++) {
-    const btn = makeEl(doc, 'button', {
-      background: COLORS.paper, color: COLORS.ink, border: `1px solid ${COLORS.trim}`,
-      borderRadius: '4px', padding: '3px 9px', font: 'bold 12px sans-serif', cursor: 'pointer',
-    }, '');
+    const btn = makeEl(
+      doc,
+      'button',
+      {
+        background: COLORS.paper,
+        color: COLORS.ink,
+        border: `1px solid ${COLORS.trim}`,
+        borderRadius: '4px',
+        padding: '3px 9px',
+        font: 'bold 12px sans-serif',
+        cursor: 'pointer',
+      },
+      '',
+    );
     btn.type = 'button';
     if (typeof btn.setAttribute === 'function') btn.setAttribute('aria-label', `Slot ${i + 1}`);
     btn.onclick = () => pickSlot(i);
@@ -306,10 +341,14 @@ function ensurePanelEl() {
   if (typeof document === 'undefined' || !document) return null;
   if (docRef !== document) {
     docRef = document;
-    UI.el = null; UI.html = ''; view = null;
+    UI.el = null;
+    UI.html = '';
+    view = null;
   }
   if (UI.el && UI.el.isConnected === false) {
-    UI.el = null; UI.html = ''; view = null;
+    UI.el = null;
+    UI.html = '';
+    view = null;
   }
   if (!UI.el) {
     let el = typeof document.getElementById === 'function' ? document.getElementById(PANEL_ID) : null;
@@ -322,7 +361,9 @@ function ensurePanelEl() {
       if (typeof el.setAttribute === 'function') el.setAttribute('aria-live', 'polite');
       host.appendChild(el);
     }
-    UI.el = el; UI.html = ''; view = null;
+    UI.el = el;
+    UI.html = '';
+    view = null;
     stylePanel(el);
   }
   if (!view || view.el !== UI.el) buildView(UI.el);
@@ -363,9 +404,7 @@ function renderPanel(state) {
     const btn = view.buttons[i];
     btn.textContent = showSlots ? String(i + 1) : '';
     if (btn.style) {
-      btn.style.border = showSlots && i === UI.slot
-        ? `2px solid ${COLORS.gold}`
-        : `1px solid ${COLORS.trim}`;
+      btn.style.border = showSlots && i === UI.slot ? `2px solid ${COLORS.gold}` : `1px solid ${COLORS.trim}`;
     }
   }
 }

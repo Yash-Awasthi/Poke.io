@@ -149,7 +149,7 @@ test('the 31st client is refused with close code 1013', async t => {
 });
 
 test('a disconnect removes the player and broadcasts the leave', async t => {
-  const { port, log } = await boot(t);
+  const { port, log } = await boot(t, { RESUME_MS: '0' });
   const a = await connect(port),
     b = await connect(port);
   t.after(() => b.terminate());
@@ -179,6 +179,60 @@ test('a disconnect removes the player and broadcasts the leave', async t => {
   const lines = log();
   assert.match(lines, /\+ Ash \(\d+\)/);
   assert.match(lines, new RegExp(`- Ash \\(${initA.id}\\)`));
+});
+
+test('a disconnect holds the player and a reconnecting socket resumes the same run', async t => {
+  const { port, log } = await boot(t, { RESUME_MS: '1500' });
+  const a = await connect(port),
+    b = await connect(port);
+  t.after(() => b.terminate());
+  const ma = collect(a),
+    mb = collect(b);
+  join(a, 'Ash', 'charmander');
+  join(b, 'Gary', 'squirtle');
+  const initA = await ma.waitFor(m => m.t === 'init', 'init', 5000);
+  await mb.waitFor(m => m.t === 'init', 'init', 5000);
+  assert.equal(typeof initA.session, 'string', 'init carries a session token');
+  assert.equal(initA.resumeMs, 1500);
+  a.close();
+  await new Promise(r => setTimeout(r, 200));
+  assert.equal(
+    mb.msgs.some(m => m.t === 'leave' && m.id === initA.id),
+    false,
+    'not removed during the grace window',
+  );
+
+  const again = await connect(port);
+  t.after(() => again.terminate());
+  const mc = collect(again);
+  again.send(JSON.stringify({ t: 'join', name: 'Ash', sp: 'charmander', session: initA.session }));
+  const init = await mc.waitFor(m => m.t === 'init', 'resumed init', 5000);
+  assert.equal(init.id, initA.id, 'the same player id resumes');
+  assert.equal(init.resumed, true);
+  assert.equal(init.session, initA.session);
+  const snap = await mc.waitFor(m => m.t === 's', 'snapshot after resume', 5000);
+  assert.ok(
+    snap.c.p.some(p => p.id === initA.id),
+    'the resumed player is in snapshots',
+  );
+  assert.match(log(), new RegExp(`\\+ Ash \\(${initA.id}\\) resumed`));
+});
+
+test('a held player is removed after the grace window expires', async t => {
+  const { port, log } = await boot(t, { RESUME_MS: '150' });
+  const a = await connect(port),
+    b = await connect(port);
+  t.after(() => b.terminate());
+  const ma = collect(a),
+    mb = collect(b);
+  join(a, 'Ash', 'charmander');
+  join(b, 'Gary', 'squirtle');
+  const initA = await ma.waitFor(m => m.t === 'init', 'init', 5000);
+  await mb.waitFor(m => m.t === 'init', 'init', 5000);
+  const leave = mb.waitFor(m => m.t === 'leave' && m.id === initA.id, 'leave after grace', 3000);
+  a.close();
+  await leave;
+  assert.match(log(), new RegExp(`- Ash \\(${initA.id}\\)`));
 });
 
 test('chat truncates at 120, throttles at 700 ms and drops empty messages', async t => {

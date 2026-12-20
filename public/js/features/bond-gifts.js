@@ -15,8 +15,16 @@ const TIERS = Object.freeze([
 const TIER_IDS = Object.freeze(TIERS.map(t => t.id));
 
 const LAYOUT = Object.freeze({
-  gap: 98, badgeX: 12, badgeW: 220, badgeH: 22,
-  textX: 18, textY: 4, barY: 15, barW: 208, barH: 4, flashX: 240,
+  gap: 98,
+  badgeX: 12,
+  badgeW: 220,
+  badgeH: 22,
+  textX: 18,
+  textY: 4,
+  barY: 15,
+  barW: 208,
+  barH: 4,
+  flashX: 240,
 });
 
 // Per-session cache: reset on a new world (snapshot time moves backwards) or a new local id.
@@ -94,7 +102,7 @@ function safeBondInfo(value) {
 
 function currentInfo(state) {
   const row = currentRow(state);
-  const bd = row && row[1] != null ? row[1] : (state && state.me ? state.me.bd : 0);
+  const bd = row && row[1] != null ? row[1] : state && state.me ? state.me.bd : 0;
   return safeBondInfo(bd ?? 0);
 }
 
@@ -327,12 +335,9 @@ function panelText(state) {
   const info = safeBondInfo(me.bd ?? 0);
   const row = currentRow(state);
   const ribbon = row && row[4] ? 'yes' : 'no';
-  return [
-    `Bond: ${info.n} ${info.bd}/${BOND_MAX}`,
-    perksSummary(info.perks),
-    `Gifts ${countAt(row, 3)} · Keepsakes ${countAt(row, 2)} · Ribbon ${ribbon}`,
-    "Hold an item and press ' to gift.",
-  ].join('\n');
+  return [`Bond: ${info.n} ${info.bd}/${BOND_MAX}`, perksSummary(info.perks), `Gifts ${countAt(row, 3)} · Keepsakes ${countAt(row, 2)} · Ribbon ${ribbon}`, "Hold an item and press ' to gift."].join(
+    '\n',
+  );
 }
 
 function panel(state) {

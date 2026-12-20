@@ -99,7 +99,7 @@ export function onSnapshot(state, f) {
   if (UI.id !== id || wentBack) resetUI();
   UI.id = id;
   if (snapT != null) UI.t = snapT;
-  const map = f && typeof f === 'object' ? f : (s.f && typeof s.f === 'object' ? s.f : null);
+  const map = f && typeof f === 'object' ? f : s.f && typeof s.f === 'object' ? s.f : null;
   UI.row = rowFrom(map, id);
 }
 
@@ -190,22 +190,27 @@ function ensureEl() {
   if (UI.el && UI.el.parentNode) return UI.el;
   if (typeof document === 'undefined' || !document) return null;
   if (typeof document.createElement !== 'function') return null;
-  let el = typeof document.getElementById === 'function'
-    ? document.getElementById('feat-camp-stew')
-    : null;
+  let el = typeof document.getElementById === 'function' ? document.getElementById('feat-camp-stew') : null;
   if (!el) {
     el = document.createElement('div');
     el.id = 'feat-camp-stew';
     if (typeof el.setAttribute === 'function') el.setAttribute('aria-live', 'polite');
     else el['aria-live'] = 'polite';
-    const style = 'color: ' + COLORS.ink + '; '
-      + 'background: ' + COLORS.paper + '; '
-      + 'border: 2px solid ' + COLORS.trim + '; '
-      + 'padding: 6px 8px; '
-      + 'font: 12px sans-serif; '
-      + 'border-radius: 4px; '
-      + 'max-width: 320px; '
-      + 'white-space: pre-line;';
+    const style =
+      'color: ' +
+      COLORS.ink +
+      '; ' +
+      'background: ' +
+      COLORS.paper +
+      '; ' +
+      'border: 2px solid ' +
+      COLORS.trim +
+      '; ' +
+      'padding: 6px 8px; ' +
+      'font: 12px sans-serif; ' +
+      'border-radius: 4px; ' +
+      'max-width: 320px; ' +
+      'white-space: pre-line;';
     if (el.style) el.style.cssText = style;
     else if (typeof el.setAttribute === 'function') el.setAttribute('style', style);
     const hud = typeof document.getElementById === 'function' ? document.getElementById('hud') : null;

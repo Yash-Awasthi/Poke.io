@@ -133,7 +133,7 @@ export default { id: 'juice-pack', on: true, init, playerTick, input, snapshot, 
 `;
 
 const old = new Function(ORIG.replace(/^export default .*$/m, '').replace(/^export /gm, '') + '\nreturn { init, input, onEvent, playerTick, snapshot };')();
-const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
+const read = rel => readFileSync(new URL(rel, import.meta.url), 'utf8');
 const parentSrc = read('../shared/features/juice-pack.js');
 const impactSrc = read('../shared/features/parts/juice-pack/impact.js');
 const magnetSrc = read('../shared/features/parts/juice-pack/magnet.js');
@@ -144,11 +144,16 @@ const block = (a, b) => lines.slice(a - 1, b).join('\n');
 test('old lines partition into 1-50 / 52-73 / 75-119 / 121-127 ownership', () => {
   assert.equal(lines.length, 127);
   let cursor = 0;
-  for (const [a, b] of [[1, 50], [52, 73], [75, 119], [121, 127]]) {
-    assert.ok(lines.slice(cursor, a - 1).every((l) => l === ''));
+  for (const [a, b] of [
+    [1, 50],
+    [52, 73],
+    [75, 119],
+    [121, 127],
+  ]) {
+    assert.ok(lines.slice(cursor, a - 1).every(l => l === ''));
     cursor = b;
   }
-  assert.ok(lines.slice(cursor).every((l) => l === '') && lines[50] === '' && lines[73] === '' && lines[119] === '');
+  assert.ok(lines.slice(cursor).every(l => l === '') && lines[50] === '' && lines[73] === '' && lines[119] === '');
   assert.ok(parentNoImports.startsWith(`${block(1, 50)}\n`) && parentNoImports.includes(block(121, 127)));
   // P2-H #33: the impact part keeps the legacy stun/kb lines and adds the impact-stop compose seam.
   assert.ok(impactSrc.includes('export function impactOnEvent') && impactSrc.includes('impactStopRequest') && magnetSrc.includes(block(76, 119)));
@@ -163,7 +168,9 @@ test('old lines partition into 1-50 / 52-73 / 75-119 / 121-127 ownership', () =>
 });
 
 test('parent keeps 5 named exports and default metadata/hooks', () => {
-  const names = Object.keys(mod).filter((k) => k !== 'default').sort();
+  const names = Object.keys(mod)
+    .filter(k => k !== 'default')
+    .sort();
   assert.deepEqual(names, ['init', 'input', 'onEvent', 'playerTick', 'snapshot']);
   assert.equal((parentSrc.match(/^export (?:function|const|\{)/gm) || []).length, 5);
   assert.deepEqual([mod.default.id, mod.default.on], ['juice-pack', true]);
@@ -195,10 +202,7 @@ function playInput(impl) {
 test('input {op:set} toggles boolean keys only; snapshot keeps {s:[hs,kb,mg,lv]}', () => {
   const cur = playInput(mod);
   assert.deepEqual(cur, playInput(old));
-  assert.deepEqual(cur.out, [
-    { s: [1, 1, 1, 1] }, { s: [1, 1, 1, 0] }, { s: [0, 0, 0, 0] }, { s: [0, 0, 0, 0] },
-    { s: [0, 0, 0, 0] }, { s: [1, 0, 0, 1] }, { s: [1, 0, 0, 1] }, { s: [1, 1, 0, 1] },
-  ]);
+  assert.deepEqual(cur.out, [{ s: [1, 1, 1, 1] }, { s: [1, 1, 1, 0] }, { s: [0, 0, 0, 0] }, { s: [0, 0, 0, 0] }, { s: [0, 0, 0, 0] }, { s: [1, 0, 0, 1] }, { s: [1, 0, 0, 1] }, { s: [1, 1, 0, 1] }]);
   assert.deepEqual(Object.keys(cur.snap), ['s']);
   assert.deepEqual(cur.nonObj, { s: [1, 1, 1, 1] });
   const w = {};
@@ -211,7 +215,14 @@ test('input {op:set} toggles boolean keys only; snapshot keeps {s:[hs,kb,mg,lv]}
 function runEvent(impl, ev, setup, msgs = []) {
   const a = { id: 'a', x: 100, y: 100 };
   const q = { id: 'q', x: 200, y: 100, kg: 4 };
-  const w = { players: new Map([['a', a], ['q', q]]), a, q };
+  const w = {
+    players: new Map([
+      ['a', a],
+      ['q', q],
+    ]),
+    a,
+    q,
+  };
   impl.init(w);
   for (const m of msgs) impl.input(w, null, m);
   if (setup) setup(w);
@@ -226,22 +237,64 @@ test('dmg-event hitstop/knockback behavior and parity', () => {
   assert.deepEqual(hit, runEvent(old, HIT));
   assert.deepEqual(hit, { a: [0.05, false], q: [0.065, 98, 0, false] });
   const diag = { ...HIT, c: 2, e: 2 };
-  const d = runEvent(mod, diag, (w) => { w.q.y = 140; });
-  assert.deepEqual(d, runEvent(old, diag, (w) => { w.q.y = 140; }));
+  const d = runEvent(mod, diag, w => {
+    w.q.y = 140;
+  });
+  assert.deepEqual(
+    d,
+    runEvent(old, diag, w => {
+      w.q.y = 140;
+    }),
+  );
   assert.ok(d.q[1] > 0 && d.q[2] > 0 && d.q[0] === 0.065);
   const cases = [
-    [{ ...HIT, v: 0 }, null, []], [{ ...HIT, k: 'heal' }, null, []], [{ ...HIT, c: 2, e: 1 }, null, []],
-    [HIT, (w) => { w.q.dead = true; }, []], [HIT, (w) => { w.q.stun = 0.2; }, []],
-    [HIT, (w) => { w.q.A = { anchor: true }; }, []], [HIT, (w) => { w.a.dead = true; }, []],
-    [HIT, null, [{ op: 'set', hs: false }]], [HIT, null, [{ op: 'set', kb: false }]],
-    [HIT, null, [{ op: 'set', hs: false, kb: false, mg: false, lv: false }]], [null, null, []],
+    [{ ...HIT, v: 0 }, null, []],
+    [{ ...HIT, k: 'heal' }, null, []],
+    [{ ...HIT, c: 2, e: 1 }, null, []],
+    [
+      HIT,
+      w => {
+        w.q.dead = true;
+      },
+      [],
+    ],
+    [
+      HIT,
+      w => {
+        w.q.stun = 0.2;
+      },
+      [],
+    ],
+    [
+      HIT,
+      w => {
+        w.q.A = { anchor: true };
+      },
+      [],
+    ],
+    [
+      HIT,
+      w => {
+        w.a.dead = true;
+      },
+      [],
+    ],
+    [HIT, null, [{ op: 'set', hs: false }]],
+    [HIT, null, [{ op: 'set', kb: false }]],
+    [HIT, null, [{ op: 'set', hs: false, kb: false, mg: false, lv: false }]],
+    [null, null, []],
   ];
   for (const [ev, setup, msgs] of cases) assert.deepEqual(runEvent(mod, ev, setup, msgs), runEvent(old, ev, setup, msgs));
   const hsOff = runEvent(mod, HIT, null, [{ op: 'set', hs: false }]);
   assert.deepEqual([hsOff.a[0], hsOff.q[0], hsOff.q[1]], [undefined, undefined, 98]);
   const kbOff = runEvent(mod, HIT, null, [{ op: 'set', kb: false }]);
   assert.deepEqual([kbOff.q[0], kbOff.q[1], kbOff.q[2]], [0.065, undefined, undefined]);
-  assert.equal(runEvent(mod, HIT, (w) => { w.q.stun = 0.2; }).q[0], 0.2);
+  assert.equal(
+    runEvent(mod, HIT, w => {
+      w.q.stun = 0.2;
+    }).q[0],
+    0.2,
+  );
   mod.onEvent(null, HIT);
   mod.onEvent({}, HIT);
   mod.onEvent({ players: new Map() }, HIT);
@@ -250,7 +303,15 @@ test('dmg-event hitstop/knockback behavior and parity', () => {
 const cellOf = (x, y) => ((x / 512) | 0) * 1000 + ((y / 512) | 0);
 
 function runMagnet(impl, setup, dt = 0.2) {
-  const w = { p: { x: 470, y: 100, r: 4 }, orbs: new Map(), og: new Map(), near: [], orbsNear() { return this.near; } };
+  const w = {
+    p: { x: 470, y: 100, r: 4 },
+    orbs: new Map(),
+    og: new Map(),
+    near: [],
+    orbsNear() {
+      return this.near;
+    },
+  };
   impl.init(w);
   setup(w, impl);
   impl.playerTick(w, w.p, dt);
@@ -264,9 +325,9 @@ function addOrb(w, id, x, y) {
   w.near.push(o);
   return o;
 }
-const orbState = (w) => ({
-  orbs: w.orbs && typeof w.orbs.values === 'function' ? [...w.orbs.values()].map((o) => [o.id, o.x, o.y, o.ck]) : null,
-  grid: w.og && typeof w.og.entries === 'function' ? [...w.og.entries()].map(([k, s]) => [k, [...s].map((o) => o.id)]).sort((a, b) => a[0] - b[0]) : null,
+const orbState = w => ({
+  orbs: w.orbs && typeof w.orbs.values === 'function' ? [...w.orbs.values()].map(o => [o.id, o.x, o.y, o.ck]) : null,
+  grid: w.og && typeof w.og.entries === 'function' ? [...w.og.entries()].map(([k, s]) => [k, [...s].map(o => o.id)]).sort((a, b) => a[0] - b[0]) : null,
 });
 function parityMag(setup, dt) {
   const a = runMagnet(old, setup, dt);
@@ -276,30 +337,45 @@ function parityMag(setup, dt) {
 }
 
 test('playerTick magnet move/hold/radius/reindex parity on fixture world', () => {
-  const w = parityMag((w2) => {
+  const w = parityMag(w2 => {
     w2.main = addOrb(w2, 'o1', 520, 100);
     w2.nearOrb = addOrb(w2, 'o2', 472, 100);
     w2.far = addOrb(w2, 'o3', 1500, 100);
   });
   assert.deepEqual([w.main.x, w.main.y, w.main.ck], [488, 100, 0]);
   assert.deepEqual([w.nearOrb.x, w.far.x], [472, 1500]);
-  assert.deepEqual(orbState(w).grid, [[0, ['o2', 'o1']], [1000, []], [2000, ['o3']]]);
+  assert.deepEqual(orbState(w).grid, [
+    [0, ['o2', 'o1']],
+    [1000, []],
+    [2000, ['o3']],
+  ]);
 });
 
 test('magnet honors mg toggle, player flags, and all-options-off panel message', () => {
-  const base = (w) => { w.o = addOrb(w, 'o1', 520, 100); };
-  let w = parityMag((w2, impl) => { base(w2); impl.input(w2, null, { f: 'juice-pack', op: 'set', mg: false }); });
+  const base = w => {
+    w.o = addOrb(w, 'o1', 520, 100);
+  };
+  let w = parityMag((w2, impl) => {
+    base(w2);
+    impl.input(w2, null, { f: 'juice-pack', op: 'set', mg: false });
+  });
   assert.equal(w.o.x, 520);
   assert.deepEqual(mod.snapshot(w), { s: [1, 1, 0, 1] });
   for (const flag of ['dead', 'bot', 'wild', 'npc']) {
-    w = parityMag((w2) => { base(w2); w2.p[flag] = true; });
+    w = parityMag(w2 => {
+      base(w2);
+      w2.p[flag] = true;
+    });
     assert.equal(w.o.x, 520);
   }
   w = parityMag((w2, impl) => {
     base(w2);
     w2.a = { id: 'a', x: 100, y: 100 };
     w2.q = { id: 'q', x: 200, y: 100 };
-    w2.players = new Map([['a', w2.a], ['q', w2.q]]);
+    w2.players = new Map([
+      ['a', w2.a],
+      ['q', w2.q],
+    ]);
     impl.input(w2, null, { f: 'juice-pack', op: 'set', hs: false, kb: false, mg: false, lv: false });
     impl.onEvent(w2, { k: 'dmg', v: 10, c: 1, by: 'a', id: 'q' });
   });
@@ -309,21 +385,36 @@ test('magnet honors mg toggle, player flags, and all-options-off panel message',
 });
 
 test('magnet scan cap, dedupe, malformed world parity', () => {
-  const w1 = parityMag((w) => {
+  const w1 = parityMag(w => {
     const o = addOrb(w, 'o1', 520, 100);
     w.near.push(o, null, { id: 'ghost', x: 520, y: 100, ck: 1000 }, { id: 'nan', x: NaN, y: 100, ck: 0 });
   }, 0.1);
   assert.equal(w1.orbs.get('o1').x, 501);
-  const w2 = parityMag((w) => {
+  const w2 = parityMag(w => {
     for (let i = 0; i < 65; i++) addOrb(w, `c${i}`, 500 + (i % 10), 100 + (i % 20));
   }, 0.1);
   assert.ok(w2.orbs.get('c63').x < 503);
   assert.deepEqual([w2.orbs.get('c64').x, w2.orbs.get('c64').y], [504, 104]);
-  parityMag((w) => { addOrb(w, 'o1', 520, 100); w.orbsNear = undefined; });
-  parityMag((w) => { addOrb(w, 'o1', 520, 100); w.orbsNear = () => 42; });
-  parityMag((w) => { addOrb(w, 'o1', 520, 100); w.og = null; });
-  parityMag((w) => { addOrb(w, 'o1', 520, 100); w.orbs = null; });
-  parityMag((w) => { addOrb(w, 'o1', 520, 100); w.p.r = NaN; }, NaN);
+  parityMag(w => {
+    addOrb(w, 'o1', 520, 100);
+    w.orbsNear = undefined;
+  });
+  parityMag(w => {
+    addOrb(w, 'o1', 520, 100);
+    w.orbsNear = () => 42;
+  });
+  parityMag(w => {
+    addOrb(w, 'o1', 520, 100);
+    w.og = null;
+  });
+  parityMag(w => {
+    addOrb(w, 'o1', 520, 100);
+    w.orbs = null;
+  });
+  parityMag(w => {
+    addOrb(w, 'o1', 520, 100);
+    w.p.r = NaN;
+  }, NaN);
   mod.playerTick(null, null, 0.1);
   mod.playerTick({ orbs: new Map(), og: new Map() }, { x: 0, y: 0 }, 0.1);
 });

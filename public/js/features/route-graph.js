@@ -76,9 +76,7 @@ export function onSnapshot(state, f) {
     UI.id = id;
   }
   const src = f ? f[ID] : null;
-  const mine = src && typeof src === 'object' && src.p && typeof src.p === 'object'
-    ? src.p[state.id]
-    : null;
+  const mine = src && typeof src === 'object' && src.p && typeof src.p === 'object' ? src.p[state.id] : null;
   if (!mine || typeof mine !== 'object') {
     UI.row = null;
     return;
@@ -107,10 +105,7 @@ export function nearest(state) {
 }
 
 function hasStroke(ctx) {
-  return typeof ctx.beginPath === 'function'
-    && typeof ctx.moveTo === 'function'
-    && typeof ctx.lineTo === 'function'
-    && typeof ctx.stroke === 'function';
+  return typeof ctx.beginPath === 'function' && typeof ctx.moveTo === 'function' && typeof ctx.lineTo === 'function' && typeof ctx.stroke === 'function';
 }
 
 function setDash(ctx, value) {
@@ -303,7 +298,7 @@ function panelLines(state) {
   lines.push('Region: ' + region);
   lines.push('Legs credited: ' + row.d);
   lines.push('Routes in region: ' + row.n);
-  const surveyed = row.e.filter((edge) => edge[4]).length;
+  const surveyed = row.e.filter(edge => edge[4]).length;
   lines.push('Edges shown: ' + row.e.length + ' / ' + surveyed + ' surveyed');
   const near = nearest(state);
   if (near) {

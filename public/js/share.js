@@ -2,9 +2,17 @@
 // The stamp text is built apart from the canvas so the wording is testable without a browser.
 import { setupCanvas } from './canvas.js';
 import { label } from './runs.js';
+import { COLORS, THEME } from './tokens.js';
 
-const FONT = '"Press Start 2P", monospace';
+const FONT = THEME.type.font;
 export const BAND = 46; // band height at 1x, in the same 8px pixel type as the HUD
+
+// Stamp palette in the shared --pk-* token grammar: warm paper band, ink rules and text, trim accent line.
+export const STAMP = Object.freeze({
+  bg: COLORS.paper,
+  rule: COLORS.trim,
+  rows: Object.freeze([COLORS.ink, COLORS.inkSoft, COLORS.muted]),
+});
 
 const pad = n => String(n).padStart(2, '0');
 
@@ -22,16 +30,16 @@ export function composeShot(source, { width, height, rows, dpr = 1, band = BAND 
   const W = Math.round(width * dpr);
   const top = Math.round(height * dpr);
   g.drawImage(source, 0, 0, W, top);
-  g.fillStyle = '#0a0c14';
+  g.fillStyle = STAMP.bg;
   g.fillRect(0, top, W, Math.round(band * dpr));
-  g.fillStyle = '#78c850';
+  g.fillStyle = STAMP.rule;
   g.fillRect(0, top, W, Math.max(1, Math.round(2 * dpr)));
   g.textAlign = 'left';
   g.textBaseline = 'top';
   const style = [
-    [7, '#f8f8f8', 8],
-    [6, '#c8d0e0', 20],
-    [5, '#8890a0', 31],
+    [7, STAMP.rows[0], 8],
+    [6, STAMP.rows[1], 20],
+    [5, STAMP.rows[2], 31],
   ];
   style.forEach(([px, ink, dy], i) => {
     g.font = `${Math.round(px * dpr)}px ${FONT}`;

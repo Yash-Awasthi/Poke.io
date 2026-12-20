@@ -12,9 +12,9 @@ const CHIP_H = 24;
 const BAR_W = 70;
 
 const BANDS = Object.freeze({
-  '2': Object.freeze({ tag: 'x2+', word: 'super effective', tint: 'green' }),
-  '1': Object.freeze({ tag: 'x1.5+', word: 'effective', tint: 'green' }),
-  '0': Object.freeze({ tag: 'x1', word: 'neutral', tint: 'paper' }),
+  2: Object.freeze({ tag: 'x2+', word: 'super effective', tint: 'green' }),
+  1: Object.freeze({ tag: 'x1.5+', word: 'effective', tint: 'green' }),
+  0: Object.freeze({ tag: 'x1', word: 'neutral', tint: 'paper' }),
   '-1': Object.freeze({ tag: 'x0.5', word: 'resisted', tint: 'amber' }),
   '-2': Object.freeze({ tag: 'x0', word: 'no effect', tint: 'muted' }),
 });
@@ -98,9 +98,7 @@ function resetUI(state) {
 function syncCache(state) {
   const st = state && typeof state === 'object' ? state : null;
   const id = st && st.id !== undefined ? st.id : null;
-  const t = st && st.snap && typeof st.snap.t === 'number' && Number.isFinite(st.snap.t)
-    ? st.snap.t
-    : null;
+  const t = st && st.snap && typeof st.snap.t === 'number' && Number.isFinite(st.snap.t) ? st.snap.t : null;
   const idChanged = UI.id !== id;
   const rewound = t !== null && UI.t >= 0 && t < UI.t;
   if (idChanged || rewound) {
@@ -242,9 +240,7 @@ function panelLines(state) {
     body = ['Damage Preview: spectating'];
   } else {
     hasButton = true;
-    const row = id != null && UI.rows && typeof UI.rows.get === 'function'
-      ? UI.rows.get(id)
-      : null;
+    const row = id != null && UI.rows && typeof UI.rows.get === 'function' ? UI.rows.get(id) : null;
     if (!row || !row.q) {
       body = [EMPTY];
     } else {
@@ -256,8 +252,7 @@ function panelLines(state) {
         if (!s) continue;
         const band = bandOf(s.band);
         if (!band) continue;
-        const line = '[' + (s.slot + 1) + '] ' + s.mv + ' (' + s.type + ') ' +
-          band.tag + ' ' + band.word + ' pw ' + s.pw + ' score ' + s.score;
+        const line = '[' + (s.slot + 1) + '] ' + s.mv + ' (' + s.type + ') ' + band.tag + ' ' + band.word + ' pw ' + s.pw + ' score ' + s.score;
         body.push(line);
       }
     }

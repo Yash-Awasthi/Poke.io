@@ -9,12 +9,16 @@ const ORB_DX = 26;
 const HUMANS_MAX = 4;
 const NAME_MAX = 14;
 const TXT = Object.freeze({
-  dropNone: 'No active bounty to drop.', drop: 'Dropped the ',
+  dropNone: 'No active bounty to drop.',
+  drop: 'Dropped the ',
   busy: 'Finish or drop your current bounty first (Shift+BracketRight drops).',
-  cool: 'Bounty board cooldown: ', noTown: 'Find a town to take a bounty from its board.',
+  cool: 'Bounty board cooldown: ',
+  noTown: 'Find a town to take a bounty from its board.',
   full: 'No bounty available right now.',
-  accept: 'Bounty accepted: ', progress: 'Bounty progress: ',
-  complete: 'Bounty complete: ', feed: ' completed a ',
+  accept: 'Bounty accepted: ',
+  progress: 'Bounty progress: ',
+  complete: 'Bounty complete: ',
+  feed: ' completed a ',
 });
 
 const STATES = new WeakMap();
@@ -69,10 +73,12 @@ function hash32(...parts) {
 }
 
 function speciesKeys(species) {
-  let keys = Object.keys(species).filter(sp => {
-    const row = species[sp];
-    return !!row && row.base === sp && !row.leg;
-  }).sort();
+  let keys = Object.keys(species)
+    .filter(sp => {
+      const row = species[sp];
+      return !!row && row.base === sp && !row.leg;
+    })
+    .sort();
   if (!keys.length) keys = Object.keys(species).sort();
   return keys;
 }

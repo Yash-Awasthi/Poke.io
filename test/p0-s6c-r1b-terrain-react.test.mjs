@@ -119,22 +119,13 @@ test('resonate preserves fire/ice/conduct patches, target order, and text', () =
   ]);
 
   const r = ENV.conduct.radius;
-  const qs = [
-    human(5, 'E', r * 0.9, 0),
-    human(2, 'B', r * 0.1, 0),
-    human(4, 'D', r * 0.2, 0),
-    human(3, 'C', r * 0.3, 0),
-    human(6, 'F', r + 10, 0),
-  ];
+  const qs = [human(5, 'E', r * 0.9, 0), human(2, 'B', r * 0.1, 0), human(4, 'D', r * 0.2, 0), human(3, 'C', r * 0.3, 0), human(6, 'F', r + 10, 0)];
   const storm = arena([a, ...qs]);
   resonate(storm, a, 'conduct', { x: 0, y: 0 });
-  assert.deepEqual(qs.map(q => q.wet), [
-    undefined,
-    ENV.conduct.wet,
-    ENV.conduct.wet,
-    ENV.conduct.wet,
-    undefined,
-  ]);
+  assert.deepEqual(
+    qs.map(q => q.wet),
+    [undefined, ENV.conduct.wet, ENV.conduct.wet, ENV.conduct.wet, undefined],
+  );
   assert.deepEqual(storm.statuses, []);
   assert.deepEqual(storm.fx, [
     { k: 'txt', id: 1, s: 'Storm Surge!' },

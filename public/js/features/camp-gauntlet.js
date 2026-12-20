@@ -1,14 +1,10 @@
 import { COLORS } from '../tokens.js';
 
-const TIERS = Object.freeze([
-  Object.freeze([4, 'Insert', '4 waves · 150s · +8x EXP bonus']),
-  Object.freeze([5, 'Delete', '5 waves · 180s · +10x EXP bonus + Rare Candy']),
-]);
+const TIERS = Object.freeze([Object.freeze([4, 'Insert', '4 waves · 150s · +8x EXP bonus']), Object.freeze([5, 'Delete', '5 waves · 180s · +10x EXP bonus + Rare Candy'])]);
 
 const PANEL_ID = 'feat-camp-gauntlet';
 const PANEL_TITLE = 'Camp Gauntlet — Insert 4 waves, Delete 5 waves';
-const PANEL_RULE =
-  'Stand in your own camp with defense ready. Clear bonus +2x/2 bond per wave, +1 Rare Candy on 5 waves.';
+const PANEL_RULE = 'Stand in your own camp with defense ready. Clear bonus +2x/2 bond per wave, +1 Rare Candy on 5 waves.';
 const BOARD_HEAD = 'Siege board:';
 const BOARD_EMPTY = 'No siege clears yet.';
 const SPECTATE_LINE = 'Camp Gauntlet: spectating';
@@ -105,7 +101,7 @@ function defLeft(d) {
 function onSnapshot(state, f) {
   if (!state) return;
   touch(state);
-  const frags = f && typeof f === 'object' ? f : (state.f && typeof state.f === 'object' ? state.f : null);
+  const frags = f && typeof f === 'object' ? f : state.f && typeof state.f === 'object' ? state.f : null;
   const frag = frags ? frags['camp-gauntlet'] : null;
   UI.a = copyA(frag && frag.a);
   UI.b = copyB(frag && frag.b);
@@ -257,10 +253,7 @@ function createPanelEl() {
     s.maxWidth = '320px';
     s.whiteSpace = 'pre-line';
   }
-  const host =
-    (typeof document.getElementById === 'function' && document.getElementById('hud')) ||
-    document.body ||
-    null;
+  const host = (typeof document.getElementById === 'function' && document.getElementById('hud')) || document.body || null;
   if (!host || typeof host.appendChild !== 'function') return null;
   host.appendChild(el);
   return el;
@@ -315,10 +308,7 @@ function panel(state) {
     const n = Math.min(8, rows.length);
     for (let i = 0; i < n; i++) {
       const r = rows[i];
-      lines.push(
-        (i + 1) + '. ' + nameOf(state, r[0]) + ' — ' +
-        r[1] + ' wins, best ' + r[2] + ' waves, ' + r[3] + ' medals'
-      );
+      lines.push(i + 1 + '. ' + nameOf(state, r[0]) + ' — ' + r[1] + ' wins, best ' + r[2] + ' waves, ' + r[3] + ' medals');
     }
   }
 

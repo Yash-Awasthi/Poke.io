@@ -12,7 +12,7 @@ const modPath = path.join(root, 'public/js/render-world-art-bases.js');
 const part1Path = path.join(root, 'public/js/render-world-art.js');
 const part2Path = path.join(root, 'public/js/render-world-art-markers.js');
 
-const norm = (s) => s.replace(/\r\n/g, '\n').replace(/[ \t]+$/gm, '');
+const norm = s => s.replace(/\r\n/g, '\n').replace(/[ \t]+$/gm, '');
 const renderSource = norm(readFileSync(renderPath, 'utf8'));
 const renderLines = renderSource.split('\n');
 const modSource = norm(readFileSync(modPath, 'utf8')).replace(/\n+$/, '');
@@ -30,25 +30,32 @@ function fnDeclsIn(lines, from, to) {
   return out;
 }
 
-const firstCode = modLines.findIndex((l) => /^export\s+(?:function|const)\s+/.test(l));
+const firstCode = modLines.findIndex(l => /^export\s+(?:function|const)\s+/.test(l));
 assert.ok(firstCode > 0, 'module has exported declarations');
 const modCodeLines = modLines.slice(firstCode);
-const strippedLines = modCodeLines.map((l) => l.replace(/^export\s+/, ''));
+const strippedLines = modCodeLines.map(l => l.replace(/^export\s+/, ''));
 
 test('render.js delegates part 3 to the chunk module without duplicate declarations', () => {
   const importBlock = /import\s*\{([^{}]*)\}\s*from\s*'\.\/render-world-art-bases\.js';/.exec(renderSource);
   assert.ok(importBlock, 'render.js imports ./render-world-art-bases.js');
   const imported = importBlock[1]
     .split(',')
-    .map((s) => s.trim())
+    .map(s => s.trim())
     .filter(Boolean);
   assert.deepEqual(imported, RENDERED_EXPORTS);
   for (const name of EXPECTED_EXPORTS) {
-    assert.equal(renderLines.some((l) => new RegExp(`^function ${name}\\(`).test(l)), false, `render.js no longer declares ${name}`);
+    assert.equal(
+      renderLines.some(l => new RegExp(`^function ${name}\\(`).test(l)),
+      false,
+      `render.js no longer declares ${name}`,
+    );
   }
   // module declares these 5 functions and no other top-level declarations
   const modFns = fnDeclsIn(modLines, 1, modLines.length);
-  assert.deepEqual(modFns.map((f) => f.name), EXPECTED_EXPORTS);
+  assert.deepEqual(
+    modFns.map(f => f.name),
+    EXPECTED_EXPORTS,
+  );
   assert.ok(!/^(?:export\s+)?(?:const|let|var|class)\s/m.test(modSource), 'part 3 module has no top-level const/let/var/class');
   assert.ok(!modSource.includes('function drawRaceGate'), 'part 2 race gate not in part 3 module');
 });
@@ -64,14 +71,14 @@ test('render.js imports all three world-art chunks and declares no top-level fun
   const names = [];
   for (const p of [part1Path, part2Path, modPath]) {
     const src = norm(readFileSync(p, 'utf8'));
-    names.push(...[...src.matchAll(/^export\s+(?:function|const)\s+([A-Za-z_$][\w$]*)/gm)].map((m) => m[1]));
+    names.push(...[...src.matchAll(/^export\s+(?:function|const)\s+([A-Za-z_$][\w$]*)/gm)].map(m => m[1]));
   }
   assert.equal(new Set(names).size, names.length, 'no export owned twice');
   for (const name of EXPECTED_EXPORTS) assert.ok(names.includes(name), `union exports ${name}`);
 });
 
 test('exported name list matches and only named exports exist', () => {
-  const names = [...modSource.matchAll(/^export\s+(?:function|const)\s+([A-Za-z_$][\w$]*)/gm)].map((m) => m[1]);
+  const names = [...modSource.matchAll(/^export\s+(?:function|const)\s+([A-Za-z_$][\w$]*)/gm)].map(m => m[1]);
   assert.deepEqual(names, EXPECTED_EXPORTS);
   assert.ok(!/\bexport\s+default\b/.test(modSource), 'no default export');
   assert.ok(!/\bclass\b/.test(modSource), 'no class');
@@ -98,11 +105,11 @@ test('no raw colour literals in module', () => {
 });
 
 test('imports only existing owner modules, never render.js', () => {
-  const imports = [...modSource.matchAll(/^import\s+(.+?)\s+from\s+['"]([^'"]+)['"];?$/gm)].map((m) => ({
+  const imports = [...modSource.matchAll(/^import\s+(.+?)\s+from\s+['"]([^'"]+)['"];?$/gm)].map(m => ({
     clause: m[1].trim(),
     spec: m[2],
   }));
-  const specs = imports.map((i) => i.spec).sort();
+  const specs = imports.map(i => i.spec).sort();
   assert.deepEqual(specs, ['./fx-theme.js']);
   for (const { spec } of imports) {
     assert.ok(!/render\.js$/.test(spec) || spec === './render-world-art.js', `must not import render.js: ${spec}`);

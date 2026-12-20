@@ -16,9 +16,7 @@ const MEDAL_SET = new Set(MEDALS.map(m => m.id).filter(id => typeof id === 'stri
 
 // Reward pool: slot 0 is always 'e', slot 2 is always 'rare-candy', slot 1 is a seeded held item
 // (or 'rare-candy' when no held items are available).
-const HELD_POOL = Object.freeze(
-  Array.isArray(HELD_NAMES) ? HELD_NAMES.filter(id => typeof id === 'string' && id.length) : [],
-);
+const HELD_POOL = Object.freeze(Array.isArray(HELD_NAMES) ? HELD_NAMES.filter(id => typeof id === 'string' && id.length) : []);
 const REWARDS = Object.freeze(['e', 'rare-candy', ...HELD_POOL]);
 const REWARD_MAX = 24;
 const SPEND_CAP = 1e9;

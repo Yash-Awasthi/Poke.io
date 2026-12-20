@@ -1,8 +1,15 @@
 // Share pictures: the stamp under the frame names the seed, the run and when it was taken.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { stampRows, BAND } from '../public/js/share.js';
+import { stampRows, BAND, STAMP } from '../public/js/share.js';
 import { newRun } from '../public/js/runs.js';
+import { COLORS } from '../public/js/tokens.js';
+
+test('the photo stamp uses the shared token palette', () => {
+  assert.equal(STAMP.bg, COLORS.paper);
+  assert.equal(STAMP.rule, COLORS.trim);
+  assert.deepEqual([...STAMP.rows], [COLORS.ink, COLORS.inkSoft, COLORS.muted]);
+});
 
 test('the stamp carries the seed, the mode and the run', () => {
   const run = { ...newRun(0), peak: 12, kos: 34, cats: 5, dist: 2100 };

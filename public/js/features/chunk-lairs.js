@@ -51,10 +51,7 @@ const mod = {
   lastBeacon: '',
 
   onSnapshot(state, f) {
-    const frag =
-      (f && typeof f === 'object' && f[mod.id]) ||
-      (state && state.f && state.f[mod.id]) ||
-      null;
+    const frag = (f && typeof f === 'object' && f[mod.id]) || (state && state.f && state.f[mod.id]) || null;
     const sid = state ? state.id : null;
     this.near = Array.isArray(frag?.near) ? frag.near : [];
     this.v = (frag?.v && sid != null && frag.v[sid]) || null;
@@ -84,12 +81,7 @@ const mod = {
       ctx.arc(e.x, e.y, r, 0, Math.PI * 2);
       ctx.stroke();
 
-      if (
-        own &&
-        Number.isFinite(own.x) &&
-        Number.isFinite(own.y) &&
-        Math.hypot(own.x - e.x, own.y - e.y) <= r * 3
-      ) {
+      if (own && Number.isFinite(own.x) && Number.isFinite(own.y) && Math.hypot(own.x - e.x, own.y - e.y) <= r * 3) {
         const d = Math.max(4, Math.min(9, r * 0.12));
         ctx.setLineDash([]);
         ctx.fillStyle = col;

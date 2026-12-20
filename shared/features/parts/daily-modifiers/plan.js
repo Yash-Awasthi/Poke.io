@@ -103,15 +103,5 @@ export function planFor(day) {
 
 /** A real human player still in the world, alive and not in a BR/over match. */
 export function ready(world, p) {
-  return (
-    !!p &&
-    !!world &&
-    world.players?.get?.(p.id) === p &&
-    !p.dead &&
-    !p.wild &&
-    !p.npc &&
-    !p.bot &&
-    !world.over &&
-    world.mode !== 'br'
-  );
+  return !!p && !!world && world.players?.get?.(p.id) === p && !p.dead && !p.wild && !p.npc && !p.bot && !world.over && world.mode !== 'br';
 }

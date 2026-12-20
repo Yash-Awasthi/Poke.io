@@ -445,18 +445,18 @@ function moveList(form, live) {
   const box = el('div', 'movelist');
   if (!rows.length) return box;
   const now = new Set(live?.moves || []);
-  box.append(el('div', 'mvHead', `Moves (${rows.length}) — level · type · kind · power · cooldown`));
+  box.append(el('div', 'mvHead', `Moves (${rows.length}) — level · type · kind · power · cooldown · own/tutor/off-type marked`));
   const table = el('div', 'mvRows');
   for (const r of rows) {
     const known = now.has(r.name);
-    const row = el('div', 'mvRow' + (known ? ' known' : ''));
+    const row = el('div', 'mvRow' + (known ? ' known' : '') + (r.ownType ? ' own' : ' off'));
     const badge = el('span', 'badge', TYPE_UI[r.type] ? typeUi(r.type).code : String(r.type).slice(0, 3).toUpperCase());
     if (TYPE_UI[r.type]) paintType(badge, r.type);
     row.append(
       el('span', 'mvLvl', `Lv${r.lvl}`),
       badge,
       el('span', 'mvName', `${known ? '✓ ' : ''}${r.title}`),
-      el('span', 'mvKind', r.kind),
+      el('span', 'mvKind', `${r.kind} · ${r.tutor ? 'tutor' : r.ownType ? 'own' : 'off-type'}`),
       el('span', 'mvPow', r.power ? String(r.power) : '—'),
       el('span', 'mvCd', `${r.cd}s`),
     );
@@ -670,12 +670,15 @@ $('#dailyBtn').onclick = () => start('daily');
 $('#teamBtn').onclick = () => start('team');
 
 // The start screen offers the address a friend on the same Wi-Fi opens; /join hands over the LAN IPs the server found.
-try {
-  const { urls = [] } = await (await fetch('/join')).json();
-  $('#joinLink').value = joinLink({ origin: location.origin, urls });
-} catch {
-  $('#joinLink').value = joinLink({ origin: location.origin });
-}
+// Non-blocking: the module must finish binding every button, state variable and listener before the first click, so an
+// early click on #offlineBtn cannot hit a top-level await window with uninitialised state.
+$('#joinLink').value = joinLink({ origin: location.origin });
+fetch('/join')
+  .then(r => (r.ok ? r.json() : { urls: [] }))
+  .then(({ urls = [] } = {}) => {
+    $('#joinLink').value = joinLink({ origin: location.origin, urls });
+  })
+  .catch(() => {});
 $('#joinCopyBtn').onclick = async () => {
   const btn = $('#joinCopyBtn');
   const ok = await copyText($('#joinLink').value);

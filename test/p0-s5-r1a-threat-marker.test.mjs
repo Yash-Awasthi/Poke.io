@@ -6,9 +6,28 @@ import * as read from '../shared/features/parts/threat-marker/read.js';
 import * as scan from '../shared/features/parts/threat-marker/scan.js';
 
 const NAMES = [
-  'ID', 'RANGE', 'SCAN_CD', 'MAX_ROWS', 'DEFAULT_TYPE', 'TYPE_MAX', 'MSG',
-  'isHuman', 'alive', 'actor', 'distanceBetween', 'hostile', 'nearest', 'typesOf',
-  'primaryType', 'bestEff', 'cooldownLeft', 'input', 'tick', 'threatRow', 'snapshot', 'init',
+  'ID',
+  'RANGE',
+  'SCAN_CD',
+  'MAX_ROWS',
+  'DEFAULT_TYPE',
+  'TYPE_MAX',
+  'MSG',
+  'isHuman',
+  'alive',
+  'actor',
+  'distanceBetween',
+  'hostile',
+  'nearest',
+  'typesOf',
+  'primaryType',
+  'bestEff',
+  'cooldownLeft',
+  'input',
+  'tick',
+  'threatRow',
+  'snapshot',
+  'init',
 ];
 const READ_NAMES = NAMES.slice(0, 16);
 const SCAN_NAMES = NAMES.slice(16);
@@ -79,7 +98,9 @@ test('parts partition old lines 1-210 / 211-365, no gap or overlap', () => {
 test('parent re-exports all 22 names once and keeps default hooks', () => {
   assert.equal(NAMES.length, 22);
   assert.equal(new Set(NAMES).size, 22);
-  const pNames = Object.keys(parent).filter(k => k !== 'default').sort();
+  const pNames = Object.keys(parent)
+    .filter(k => k !== 'default')
+    .sort();
   assert.deepEqual(pNames, [...NAMES].sort());
   const rNames = Object.keys(read).filter(k => k !== 'default');
   const sNames = Object.keys(scan).filter(k => k !== 'default');
@@ -122,8 +143,14 @@ test('snapshot keeps { t: rows } shape and MAX_ROWS cap', () => {
   }
   const rows = parent.snapshot(cap).t;
   assert.equal(rows.length, 8);
-  assert.deepEqual(rows.map(row => row[0]), ['h0', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'h7']);
-  assert.deepEqual(rows.map(row => row[1]), ['w0', 'w1', 'w2', 'w3', 'w4', 'w5', 'w6', 'w7']);
+  assert.deepEqual(
+    rows.map(row => row[0]),
+    ['h0', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'h7'],
+  );
+  assert.deepEqual(
+    rows.map(row => row[1]),
+    ['w0', 'w1', 'w2', 'w3', 'w4', 'w5', 'w6', 'w7'],
+  );
 });
 
 test('input ignores non-scan ops; scan keeps messages, cooldown, busy, none and tick pruning', () => {
@@ -135,9 +162,7 @@ test('input ignores non-scan ops; scan keeps messages, cooldown, busy, none and 
   assert.equal(parent.cooldownLeft(world, 'h1'), 0);
 
   parent.input(world, human, { f: 'threat-marker', op: 'scan' });
-  assert.deepEqual(world.fx, [
-    { k: 'txt', id: 'h1', s: 'Threat: Rattata Lv5 electric — best multiplier x1.' },
-  ]);
+  assert.deepEqual(world.fx, [{ k: 'txt', id: 'h1', s: 'Threat: Rattata Lv5 electric — best multiplier x1.' }]);
   assert.equal(parent.cooldownLeft(world, 'h1'), 1);
 
   parent.input(world, human, { f: 'threat-marker', op: 'scan' });
@@ -156,16 +181,12 @@ test('input ignores non-scan ops; scan keeps messages, cooldown, busy, none and 
   const busy = makeWorld();
   busy.world.over = true;
   parent.input(busy.world, busy.human, { f: 'threat-marker', op: 'scan' });
-  assert.deepEqual(busy.world.fx, [
-    { k: 'txt', id: 'h1', s: 'Threat scan is unavailable while busy.' },
-  ]);
+  assert.deepEqual(busy.world.fx, [{ k: 'txt', id: 'h1', s: 'Threat scan is unavailable while busy.' }]);
 
   const lone = { time: 5, fx: [], players: new Map(), d: { pokemon: {} } };
   const solo = { id: 's1', x: 0, y: 0, hp: 10, team: 'blue' };
   lone.players.set('s1', solo);
   parent.init(lone);
   parent.input(lone, solo, { f: 'threat-marker', op: 'scan' });
-  assert.deepEqual(lone.fx, [
-    { k: 'txt', id: 's1', s: 'No hostile target within 600 px.' },
-  ]);
+  assert.deepEqual(lone.fx, [{ k: 'txt', id: 's1', s: 'No hostile target within 600 px.' }]);
 });

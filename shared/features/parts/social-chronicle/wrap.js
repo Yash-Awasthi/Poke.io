@@ -2,9 +2,7 @@ import { WRAP, record, speciesName, stateFor } from './shared.js';
 
 function wrapTrade(st, orig) {
   const wrapper = function (p, id) {
-    const q = this && this.players && this.players.get
-      ? this.players.get(id)
-      : null;
+    const q = this && this.players && this.players.get ? this.players.get(id) : null;
     const pMon = speciesName(this, p && p.party && p.party[0] ? p.party[0].sp : undefined);
     const qMon = speciesName(this, q && q.party && q.party[0] ? q.party[0].sp : undefined);
     const result = orig.call(this, p, id);
@@ -24,9 +22,7 @@ function wrapTrade(st, orig) {
 
 function wrapDuel(st, orig) {
   const wrapper = function (p, id) {
-    const q = this && this.players && this.players.get
-      ? this.players.get(id)
-      : null;
+    const q = this && this.players && this.players.get ? this.players.get(id) : null;
     const pBefore = p && p.friendlyWins ? p.friendlyWins : 0;
     const qBefore = q && q.friendlyWins ? q.friendlyWins : 0;
     const result = orig.call(this, p, id);

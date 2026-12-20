@@ -4,56 +4,42 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
     <title>PokeIO replay</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/css/app.css" />
     <style>
-      html,
-      body {
-        margin: 0;
-        height: 100%;
-        overflow: hidden;
-        background: #306830;
-        font:
-          10px/1.6 'Press Start 2P',
-          monospace;
-        color: #f8f8f8;
-        user-select: none;
-        -webkit-user-select: none;
-      }
+      /* Replay frame chrome follows the shared --pk-* token palette from app.css. */
       canvas#game {
-        position: fixed;
-        inset: 0;
-        width: 100vw;
-        height: 100vh;
-        display: block;
-        image-rendering: pixelated;
+        cursor: default;
       }
       #mini {
         position: fixed;
-        right: 10px;
-        bottom: 10px;
+        right: var(--pk-sp-5);
+        bottom: var(--pk-sp-5);
         width: 160px;
         height: 160px;
-        border: 3px solid #383838;
-        border-radius: 6px;
+        border: var(--pk-bw-3) solid var(--pk-ink);
+        border-radius: var(--pk-r-md);
+        background: var(--pk-track);
+        box-shadow: var(--pk-shadow-dom);
         image-rendering: pixelated;
       }
       #status {
         position: fixed;
         left: 50%;
-        top: 10px;
+        top: var(--pk-sp-5);
         transform: translateX(-50%);
         max-width: 92vw;
         padding: 7px 12px;
-        background: rgba(10, 12, 20, 0.82);
-        border: 2px solid #383838;
-        border-radius: 6px;
+        background: var(--pk-feed-bg);
+        color: var(--pk-on-dark);
+        border: var(--pk-bw-2) solid var(--pk-ink);
+        border-radius: var(--pk-r-md);
+        box-shadow: var(--pk-shadow-dom);
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
       }
       #status b {
-        color: #f8d030;
+        color: var(--pk-gold);
       }
     </style>
   </head>

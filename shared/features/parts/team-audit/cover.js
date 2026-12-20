@@ -34,12 +34,7 @@ export const COV_ALLOW = Object.freeze([
 ]);
 
 // Grade thresholds, highest first. Score is coverage * 2 minus weaknesses.
-export const GRADES = Object.freeze([
-  Object.freeze([16, 'S']),
-  Object.freeze([12, 'A']),
-  Object.freeze([8, 'B']),
-  Object.freeze([4, 'C']),
-]);
+export const GRADES = Object.freeze([Object.freeze([16, 'S']), Object.freeze([12, 'A']), Object.freeze([8, 'B']), Object.freeze([4, 'C'])]);
 export const DEFAULT_GRADE = 'D';
 
 // Card-sized limits for the snapshot rows returned to the client.
@@ -49,7 +44,10 @@ export const SNAP_WEAK = 4;
 export const SNAP_BYTES = 2048;
 
 // Maximum lengths for the internal lists shared between helpers.
-export const COV_MAX = 12, WEAK_MAX = 6, TEAM_MAX = 6, MOVES_MAX = 4;
+export const COV_MAX = 12,
+  WEAK_MAX = 6,
+  TEAM_MAX = 6,
+  MOVES_MAX = 4;
 
 export const MSG = Object.freeze({
   none() {
@@ -71,8 +69,7 @@ export const MSG = Object.freeze({
 // TYPE_NAMES is exported frozen by typedMoves.js. Validate its shape and fall
 // back to the canonical literal above if the data file ever ships differently.
 const RAW_TYPES = Array.isArray(TYPE_NAMES) ? TYPE_NAMES : [];
-const TYPES_OK =
-  RAW_TYPES.length === 18 && RAW_TYPES.every(t => typeof t === 'string' && t.length > 0);
+const TYPES_OK = RAW_TYPES.length === 18 && RAW_TYPES.every(t => typeof t === 'string' && t.length > 0);
 export const TYPE_ORDER = Object.freeze(TYPES_OK ? RAW_TYPES.slice() : COV_ALLOW.slice());
 
 function chartHas(chart, type) {

@@ -17,72 +17,84 @@ pokeio's `shared/rules.js` already records the `ARENA` block (dash charges, swap
 ## Ranked adoptable ideas
 
 ### 1. Arena soft-wire — P0, effort S
+
 - Behaviour: make the declared softening real. Today `arenaSoftMul` sits unused; damage still resolves through the raw type multiplier and a 1.5 same-type bonus.
 - Why pokeio benefits: rules text and actual damage disagree, and softened multipliers are the single lever that stops a resisted hit from one-shotting in an action fight.
 - Sketch: extend `shared/features/arena-grammar.js` (or add `shared/features/arena-soft.js`) to pass a softened type multiplier and same-type bonus into the damage path in `shared/world/combat.js` only when the arena trial room flag is on; default off keeps replays, tests and base balance unchanged. Add a small pure helper in `shared/rules.js` next to the existing one.
 - Trigger: host starts an Arena Trial or toggles softened bout rules.
 
 ### 2. Aim template with fire-on-release — P0, effort M
+
 - Behaviour: holding an attack button or stick aims; the move's real footprint is drawn on the ground (lane for projectiles, wedge or lunge arc for melee and cones, disc at the cursor for zones, ring for self) in the type colour. Releasing casts at that point; a press shorter than ~150 ms casts immediately as auto-aim so veterans lose nothing.
 - Why pokeio benefits: pokeio casts on key-down and shows no footprint, so range, lunge and zone coverage are invisible. A footprint makes melee lunge, steady-aim and zone moves readable and teaches spacing.
 - Sketch: pure `shared/features/aim-template.js` exporting `footprint(kind, range, style, from, to)` shaped by the existing `KIND` table and melee style, unit-tested without DOM; client `public/js/features/aim-template.js` hooks the held slot and pointer/pad aim from `input.js`, draws on the canvas layer, and only delays the existing cast message.
 - Trigger: holding any attack input.
 
 ### 3. Four-tier "Ace" AI with per-shot committed reactions — P1, effort M
+
 - Behaviour: grow `BOT_TIERS` from three rows (react + aim only) to four, adding a top tier and more knobs per tier: per-projectile notice chance, dash-dodge chance, movement lead fraction, pick noise, swap willingness and a mild damage scalar for NPC league trainers. Reaction is rolled once when a shot spawns (hashed, deterministic), not every tick.
 - Why pokeio benefits: `ARENA.tiers: 4` is declared but only three tiers exist; bots today roll away from every incoming shot whenever their dodge is off cooldown, so a fourth tier built on commit-once reactions gives a real difficulty ladder without touching stats.
 - Sketch: extend `BOT_TIERS` in `shared/rules.js` and read the new knobs in `shared/world/ai.js`; add `shared/features/ace-tier.js` if the change should be opt-in per room, hashing the roll from world seed, bot id, shot id and tier.
 - Trigger: room difficulty selection / high-tier league trainers.
 
 ### 4. Recast chain — P1, effort M
+
 - Behaviour: some moves carry two or three charges. After a cast the slot stays ready for a 2 s window; spending another charge skips cooldown, and letting the window lapse starts the cooldown shortened by the window. Works like Arena-2D's multi-use signature strikes.
 - Why pokeio benefits: every pokeio move is one cast then a flat cooldown; a recast window adds burst timing and a hold-or-dump decision without new moves.
 - Sketch: `shared/features/recast-chain.js` wraps the cast entry point, picks eligible single-hit dash or pulse moves deterministically from move id, tracks per-trainer slot state in a WeakMap, and in its tick hook clears the window and writes the shortened cooldown. Client module shows the remaining charges and window ring on the slot.
 - Trigger: automatic on casting an eligible move.
 
 ### 5. Comeback and positioning damage modifiers — P1, effort M
+
 - Behaviour: situational power multipliers on top of type maths: bonus when the attacker was hit in the last ~1.5 s, power that rises as the attacker's HP falls, bonus against targets at half HP or less, a speed-gap term, and bonus when knockback slams a target into a solid tile.
 - Why pokeio benefits: pokeio only layers wet/conduct/chain style combos; comeback terms reward brawling and wall positioning, giving melee and low-HP play a reason to exist.
 - Sketch: `shared/features/comeback-moves.js` wraps the power modifier hook per move name pattern or type, reads a last-hit timestamp stamped by the damage hook, and checks the tile behind the target after knockback. Pure, deterministic, zero new RNG.
 - Trigger: automatic when the conditions hold.
 
 ### 6. Pre-fight matchup sheet — P1, effort S
+
 - Behaviour: before accepting a leader, league or tournament challenge, show the opponent roster's attacking types, the three party members that hit it hardest with "n/N foes hit super-effectively" counts, the members most at risk, and a greedy six-pick suggestion with a duplicate-type penalty and one legendary cap.
 - Why pokeio benefits: `team-audit` grades the squad against all types and `damage-preview` checks the nearest target in combat; nothing previews the specific fight about to start.
 - Sketch: pure `shared/features/matchup-sheet.js` taking party and declared foe roster, reusing the existing type multiplier helper; client `public/js/features/matchup-sheet.js` renders inside the existing challenge prompt before confirm.
 - Trigger: opening a leader/tournament challenge.
 
 ### 7. Bout summary with MVP — P1, effort M
+
 - Behaviour: after a duel, room clear, tournament final or royale finish, show a card with damage dealt, KOs, hits landed, super-effective hits, duration, and an MVP scored as damage plus 40 per KO.
 - Why pokeio benefits: bouts currently end with a feed line or best-run name only; a closing card gives closure and a reason to replay.
 - Sketch: `shared/features/bout-summary.js` accumulates from existing damage and KO events (the same ones `juice-pack.js` reads), capped per bout and exposed in the snapshot; client `public/js/features/bout-summary.js` draws the overlay.
 - Trigger: end of a tracked bout.
 
 ### 8. Tower boon market — P1, effort L
+
 - Behaviour: a 25-floor gauntlet opened with two drafted partners; every fifth floor is a guardian (final floor has two bosses); HP carries between floors (+15% healing, KO'd partners return at 25%, full heal after a guardian); damage earns money; after each floor three random boons (attack, defence, max HP, cooldown, full heal, targeted 25% heal) with one free and extras bought at a price rising about 1.6x rounded to 5; a guardian win offers one of three recruits up to six.
 - Why pokeio benefits: `ARENA.towerStages: 25` is only a text line today; `run-nodes.js` picks rooms but has no attrition, wallet or spend choice.
 - Sketch: `shared/features/tower-market.js` keeps floor, party HP fractions, wallet and offer rows per world in a WeakMap and reuses the existing spar/gauntlet bouts for each floor; client `public/js/features/tower-market.js` renders the reward panel.
 - Trigger: choosing Tower mode; advancing after a floor win.
 
 ### 9. Counter-swap AI — P2, effort M
+
 - Behaviour: bots and NPC trainers with a bench re-evaluate every ~1.6 s (hashed cadence); if swapping is off cooldown, HP is above 20% and a bench member's matchup score beats the active one by more than 1.0, they roll a tier-scaled swap chance.
 - Why pokeio benefits: `auto-swap` only reacts to low HP; matchup-driven switching is what makes Arena-2D's higher tiers feel tactical.
 - Sketch: `shared/features/counter-swap.js` computes score from attack pressure, incoming pressure and HP ratio, and calls the existing swap path; `auto-swap` skips bots while this is enabled.
 - Trigger: automatic for NPC trainers.
 
 ### 10. Drill range — P2, effort L
+
 - Behaviour: a practice mode against a passive dummy that never faints, with six auto-detected steps (travel 250 px, land a hit, roll, use a signature move, swap partner, win a catch duel), device-aware prompt text, a skip button and a persisted completion flag.
 - Why pokeio benefits: `onboarding-overlay` is a text modal; verified in-world practice is the tutorial Arena-2D actually ships.
 - Sketch: `shared/features/drill-range.js` runs a reward-free dummy bout and derives step completion from snapshot deltas; client module draws the HUD step card and launches it from the start hub.
 - Trigger: choosing Practice from the start hub.
 
 ### 11. Status primer toasts — P2, effort S
+
 - Behaviour: the first time an ailment (burn, poison, sleep, freeze, paralysis) appears on your active partner or a nearby monster, show one toast naming it in plain words with its status colour; remember seen ids forever, throttle to one toast per 4 s.
 - Why pokeio benefits: statuses appear as rings and badges with no explanation; `context-hints` covers only fixed first-time situations.
 - Sketch: table in `shared/features/status-primer.js` for tests; client `public/js/features/status-primer.js` watches the snapshot and stores seen ids under its own localStorage key.
 - Trigger: new status appears in the snapshot.
 
 ### 12. Device-aware keycaps — P2, effort S
+
 - Behaviour: move buttons and hint chips show the glyph for the last-used device (number key, mouse button, pad face button or touch icon), and on keyboard use the real layout map so AZERTY shows its own letters.
 - Why pokeio benefits: move buttons hardcode "1..4" and English key names; `keymap-help` is a static reference, not a live label.
 - Sketch: client-only `public/js/features/hud-keycaps.js` tracks the last input device from pointer/key/pad events and swaps keycap text via small CSS chips; a pure label map in `shared/features/hud-keycaps.js` covers tests.

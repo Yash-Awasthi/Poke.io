@@ -22,11 +22,7 @@ function reducedMotion() {
     // ignore inaccessible document
   }
   try {
-    const mm = typeof globalThis.matchMedia === 'function'
-      ? globalThis.matchMedia
-      : globalThis.window && typeof globalThis.window.matchMedia === 'function'
-        ? globalThis.window.matchMedia
-        : null;
+    const mm = typeof globalThis.matchMedia === 'function' ? globalThis.matchMedia : globalThis.window && typeof globalThis.window.matchMedia === 'function' ? globalThis.window.matchMedia : null;
     return !!(mm && mm('(prefers-reduced-motion: reduce)')?.matches);
   } catch {
     return false;

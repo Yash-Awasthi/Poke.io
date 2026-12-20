@@ -32,30 +32,54 @@ const HUNT_UI = Object.freeze([
   Object.freeze({ pts: 6, label: '6 KO: rare candy + feed, streak resets' }),
 ]);
 const STYLE_KEYS = Object.freeze([
-  ['globalAlpha', 'alpha'], ['globalCompositeOperation', 'composite'], ['textAlign', 'align'], ['textBaseline', 'baseline'],
-  ['font', 'font'], ['fillStyle', 'fill'], ['strokeStyle', 'stroke'], ['lineWidth', 'lineWidth'],
+  ['globalAlpha', 'alpha'],
+  ['globalCompositeOperation', 'composite'],
+  ['textAlign', 'align'],
+  ['textBaseline', 'baseline'],
+  ['font', 'font'],
+  ['fillStyle', 'fill'],
+  ['strokeStyle', 'stroke'],
+  ['lineWidth', 'lineWidth'],
 ]);
 
 const UI = {
-  t: -1, id: null, n: 0, p: {}, my: null, prevPts: null,
-  flashAt: -1e9, dropAt: -1e9, dom: null, statusEl: null, tableEl: null,
-  lastSig: '', lastState: null,
+  t: -1,
+  id: null,
+  n: 0,
+  p: {},
+  my: null,
+  prevPts: null,
+  flashAt: -1e9,
+  dropAt: -1e9,
+  dom: null,
+  statusEl: null,
+  tableEl: null,
+  lastSig: '',
+  lastState: null,
 };
 
-function finite(v) { return typeof v === 'number' && Number.isFinite(v); }
-function isRecord(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
+function finite(v) {
+  return typeof v === 'number' && Number.isFinite(v);
+}
+function isRecord(v) {
+  return !!v && typeof v === 'object' && !Array.isArray(v);
+}
 
 function clampInt(v, lo, hi, fallback) {
   if (!finite(v)) return fallback;
   return Math.max(lo, Math.min(hi, Math.trunc(v)));
 }
 
-function nowOf(state) { return state && finite(state.now) ? state.now : 0; }
+function nowOf(state) {
+  return state && finite(state.now) ? state.now : 0;
+}
 function reducedMotion() {
   try {
     const root = typeof document !== 'undefined' && document ? document.documentElement : null;
     return !!(root && root.dataset && root.dataset.motion === 'reduce');
-  } catch (e) { return false; }
+  } catch (e) {
+    return false;
+  }
 }
 
 function ownRow(map, id) {
@@ -76,12 +100,20 @@ function copyRows(src) {
   const out = {};
   if (!isRecord(src)) return out;
   let keys = [];
-  try { keys = Object.keys(src); } catch (e) { return out; }
+  try {
+    keys = Object.keys(src);
+  } catch (e) {
+    return out;
+  }
   for (let i = 0; i < keys.length; i++) {
     const key = keys[i];
     if (!key || BAD_KEYS.includes(key) || !Object.prototype.hasOwnProperty.call(src, key)) continue;
     let row = null;
-    try { row = src[key]; } catch (e) { row = null; }
+    try {
+      row = src[key];
+    } catch (e) {
+      row = null;
+    }
     if (Array.isArray(row)) out[key] = normalizeRow(row);
   }
   return out;
@@ -108,9 +140,15 @@ function updateClock(state) {
 }
 function parseFragment(state, f) {
   const st = isRecord(state) ? state : {};
-  const fragments = isRecord(st.f) ? st.f : (isRecord(f) ? f : null);
+  const fragments = isRecord(st.f) ? st.f : isRecord(f) ? f : null;
   let frag = null;
-  if (fragments) { try { frag = fragments[ID]; } catch (e) { frag = null; } }
+  if (fragments) {
+    try {
+      frag = fragments[ID];
+    } catch (e) {
+      frag = null;
+    }
+  }
   const src = isRecord(frag) ? frag : null;
   UI.n = src && finite(src.n) ? Math.max(0, src.n | 0) : 0;
   UI.p = src ? copyRows(src.p) : {};
@@ -123,7 +161,12 @@ function parseFragment(state, f) {
   UI.prevPts = UI.my ? UI.my.pts : null;
 }
 export function onSnapshot(state, f) {
-  try { updateClock(state); parseFragment(state, f); } catch (e) { return; }
+  try {
+    updateClock(state);
+    parseFragment(state, f);
+  } catch (e) {
+    return;
+  }
 }
 
 function rowName(state, id) {
@@ -139,7 +182,9 @@ function rowName(state, id) {
       const name = row.n != null ? row.n : row.name;
       if (typeof name === 'string' && name.trim()) return name.trim().slice(0, 24);
     }
-  } catch (e) { return ''; }
+  } catch (e) {
+    return '';
+  }
   return '';
 }
 function grabStyle(ctx) {
@@ -150,20 +195,28 @@ function grabStyle(ctx) {
 function restoreStyle(ctx, prev) {
   if (!ctx || !prev) return;
   for (let i = 0; i < STYLE_KEYS.length; i++) {
-    try { ctx[STYLE_KEYS[i][0]] = prev[STYLE_KEYS[i][1]]; } catch (e) { continue; }
+    try {
+      ctx[STYLE_KEYS[i][0]] = prev[STYLE_KEYS[i][1]];
+    } catch (e) {
+      continue;
+    }
   }
 }
 function drawPips(ctx, pts) {
-  const canPip = typeof ctx.beginPath === 'function' && typeof ctx.arc === 'function'
-    && typeof ctx.fill === 'function' && typeof ctx.stroke === 'function';
+  const canPip = typeof ctx.beginPath === 'function' && typeof ctx.arc === 'function' && typeof ctx.fill === 'function' && typeof ctx.stroke === 'function';
   if (!canPip) return;
   ctx.lineWidth = 1;
   for (let i = 0; i < 6; i++) {
     const x = PIP_X + i * PIP_STEP;
     ctx.beginPath();
     ctx.arc(x, PIP_Y, PIP_R, 0, Math.PI * 2);
-    if (i < pts) { ctx.fillStyle = COLORS.gold; ctx.fill(); }
-    else { ctx.strokeStyle = COLORS.muted; ctx.stroke(); }
+    if (i < pts) {
+      ctx.fillStyle = COLORS.gold;
+      ctx.fill();
+    } else {
+      ctx.strokeStyle = COLORS.muted;
+      ctx.stroke();
+    }
   }
   if (typeof ctx.fillRect !== 'function') return;
   ctx.fillStyle = COLORS.info;
@@ -211,7 +264,11 @@ function drawMeter(ctx, state) {
   }
 }
 export function drawHud(ctx, state) {
-  try { drawMeter(ctx, state); } catch (e) { return; }
+  try {
+    drawMeter(ctx, state);
+  } catch (e) {
+    return;
+  }
 }
 
 function renderStatus(state) {
@@ -245,31 +302,52 @@ function panelSignature(state) {
 
 function setText(el, text) {
   if (!el) return;
-  try { el.textContent = text; } catch (e) { return; }
+  try {
+    el.textContent = text;
+  } catch (e) {
+    return;
+  }
 }
 function setStyle(el, key, value) {
   if (!el || !el.style) return;
-  try { el.style[key] = value; } catch (e) { return; }
+  try {
+    el.style[key] = value;
+  } catch (e) {
+    return;
+  }
 }
 function byId(id) {
   try {
     if (typeof document === 'undefined' || !document || typeof document.getElementById !== 'function') return null;
     return document.getElementById(id);
-  } catch (e) { return null; }
+  } catch (e) {
+    return null;
+  }
 }
 function addChild(parent, child) {
   if (!parent || !child || typeof parent.appendChild !== 'function') return;
-  try { parent.appendChild(child); } catch (e) { return; }
+  try {
+    parent.appendChild(child);
+  } catch (e) {
+    return;
+  }
 }
 function makeDiv(doc) {
-  try { return doc && typeof doc.createElement === 'function' ? doc.createElement('div') : null; }
-  catch (e) { return null; }
+  try {
+    return doc && typeof doc.createElement === 'function' ? doc.createElement('div') : null;
+  } catch (e) {
+    return null;
+  }
 }
 function stylePanel(el) {
-  setStyle(el, 'color', COLORS.ink); setStyle(el, 'background', COLORS.paper);
-  setStyle(el, 'border', '2px solid ' + COLORS.trim); setStyle(el, 'padding', '6px 8px');
-  setStyle(el, 'font', FONT_PANEL); setStyle(el, 'borderRadius', '4px');
-  setStyle(el, 'maxWidth', '330px'); setStyle(el, 'whiteSpace', 'pre-line');
+  setStyle(el, 'color', COLORS.ink);
+  setStyle(el, 'background', COLORS.paper);
+  setStyle(el, 'border', '2px solid ' + COLORS.trim);
+  setStyle(el, 'padding', '6px 8px');
+  setStyle(el, 'font', FONT_PANEL);
+  setStyle(el, 'borderRadius', '4px');
+  setStyle(el, 'maxWidth', '330px');
+  setStyle(el, 'whiteSpace', 'pre-line');
   setStyle(el, 'textAlign', 'left');
 }
 
@@ -278,27 +356,38 @@ function buildPanel(el) {
   if (!el || !doc) return;
   setText(el, '');
   const head = makeDiv(doc);
-  setText(head, TITLE); setStyle(head, 'fontWeight', 'bold'); setStyle(head, 'color', COLORS.ink);
-  setStyle(head, 'borderBottom', '1px solid ' + COLORS.trim); setStyle(head, 'marginBottom', '3px');
+  setText(head, TITLE);
+  setStyle(head, 'fontWeight', 'bold');
+  setStyle(head, 'color', COLORS.ink);
+  setStyle(head, 'borderBottom', '1px solid ' + COLORS.trim);
+  setStyle(head, 'marginBottom', '3px');
   addChild(el, head);
   const table = makeDiv(doc);
   const lines = [];
   for (let i = 0; i < HUNT_UI.length; i++) lines.push(HUNT_UI[i].label);
-  setText(table, lines.join('\n')); setStyle(table, 'whiteSpace', 'pre-line');
-  setStyle(table, 'color', COLORS.ink); setStyle(table, 'marginBottom', '3px');
+  setText(table, lines.join('\n'));
+  setStyle(table, 'whiteSpace', 'pre-line');
+  setStyle(table, 'color', COLORS.ink);
+  setStyle(table, 'marginBottom', '3px');
   addChild(el, table);
   const rule = makeDiv(doc);
-  setText(rule, RULE); setStyle(rule, 'color', COLORS.muted); setStyle(rule, 'marginBottom', '3px');
+  setText(rule, RULE);
+  setStyle(rule, 'color', COLORS.muted);
+  setStyle(rule, 'marginBottom', '3px');
   addChild(el, rule);
   const status = makeDiv(doc);
-  setStyle(status, 'fontWeight', 'bold'); setStyle(status, 'marginBottom', '2px');
+  setStyle(status, 'fontWeight', 'bold');
+  setStyle(status, 'marginBottom', '2px');
   addChild(el, status);
   const fresh = makeDiv(doc);
   setStyle(fresh, 'color', COLORS.muted);
   if (fresh && typeof fresh.setAttribute === 'function') fresh.setAttribute('data-hunt-fresh', '1');
   addChild(el, fresh);
-  UI.dom = el; UI.tableEl = table; UI.statusEl = status;
-  UI.lastSig = ''; UI.lastState = null;
+  UI.dom = el;
+  UI.tableEl = table;
+  UI.statusEl = status;
+  UI.lastSig = '';
+  UI.lastState = null;
 }
 
 function ensurePanel() {
@@ -323,7 +412,12 @@ function findFreshEl() {
   const el = UI.dom;
   if (!el) return null;
   if (typeof el.querySelector === 'function') {
-    try { const hit = el.querySelector('[data-hunt-fresh]'); if (hit) return hit; } catch (e) { /* fall through */ }
+    try {
+      const hit = el.querySelector('[data-hunt-fresh]');
+      if (hit) return hit;
+    } catch (e) {
+      /* fall through */
+    }
   }
   const last = el.lastElementChild || null;
   return last && last !== UI.statusEl ? last : null;
@@ -353,7 +447,9 @@ export function panel(state) {
     if (sig === UI.lastSig) return;
     UI.lastState = renderPanel(state);
     UI.lastSig = sig;
-  } catch (e) { return; }
+  } catch (e) {
+    return;
+  }
 }
 
 export default { id: ID, on: true, onSnapshot, drawHud, panel };

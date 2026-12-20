@@ -5,8 +5,7 @@ const ID = 'move-depth';
 const SLOTS = 4;
 const GRADES = Object.freeze(['F', 'D', 'C', 'B', 'A', 'S']);
 const TITLE = 'Move Depth — slot grades';
-const RULE =
-  'Dead status moves score 4 (single-target heals 6); S >= 60, A >= 45, B >= 30, C >= 12, D > 4, else F.';
+const RULE = 'Dead status moves score 4 (single-target heals 6); S >= 60, A >= 45, B >= 30, C >= 12, D > 4, else F.';
 const RANKS = Object.freeze({ 60: 'S', 45: 'A', 30: 'B', 12: 'C', 4: 'D' });
 
 const PANEL_ID = 'feat-move-depth';
@@ -222,7 +221,7 @@ export function panel(state) {
       }
       const top = best();
       lines.push(`Best slot: ${top ? top.index + 1 : 'none'}`);
-      const deadCount = UI.slots.filter((s) => s.dead).length;
+      const deadCount = UI.slots.filter(s => s.dead).length;
       lines.push(`Dead slots: ${deadCount}`);
     }
     const text = lines.join('\n');

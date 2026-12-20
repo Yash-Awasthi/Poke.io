@@ -60,7 +60,10 @@ function cleanInvites(raw) {
   for (const row of raw) {
     if (out.length >= MAX_INVITES) break;
     if (!Array.isArray(row) || row.length < 4) continue;
-    const from = row[0], to = row[1], stake = row[2], left = row[3];
+    const from = row[0],
+      to = row[1],
+      stake = row[2],
+      left = row[3];
     if (!isInt(from) || !isInt(to)) continue;
     if (stake !== 1 && stake !== 2) continue;
     if (typeof left !== 'number' || !Number.isFinite(left) || left < 0) continue;
@@ -118,12 +121,16 @@ function nearTarget(state) {
   const id = state?.id;
   if (!me || !Array.isArray(rows) || id == null) return null;
   if (!Number.isFinite(me.x) || !Number.isFinite(me.y)) return null;
-  let best = null, bestD = Infinity;
+  let best = null,
+    bestD = Infinity;
   for (const row of rows) {
     if (!row || row.id === id || row.id === me.id || row.dead) continue;
     if (!Number.isFinite(row.x) || !Number.isFinite(row.y)) continue;
     const d = Math.hypot(row.x - me.x, row.y - me.y);
-    if (d <= RANGE && d < bestD) { bestD = d; best = row; }
+    if (d <= RANGE && d < bestD) {
+      bestD = d;
+      best = row;
+    }
   }
   return best;
 }
@@ -141,7 +148,7 @@ export function onSnapshot(state, f) {
   UI.h = cleanHistory(frag?.h);
   const row = id == null ? null : UI.r.find(x => x[0] === id) || null;
   UI.selfRec = row ? [row[1], row[2], row[3]] : [0, 0, 0];
-  if (UI.recKnown && (UI.selfRec[0] + UI.selfRec[1]) > (UI.recKnown[0] + UI.recKnown[1])) {
+  if (UI.recKnown && UI.selfRec[0] + UI.selfRec[1] > UI.recKnown[0] + UI.recKnown[1]) {
     const last = UI.h.length ? UI.h[UI.h.length - 1] : null;
     if (last && last[0] === id) {
       UI.flashText = 'SPAR WON +' + last[2] + ' bond';
@@ -183,7 +190,9 @@ export function drawWorld(ctx, cam, state) {
   try {
     for (const inv of UI.i) {
       if (!Array.isArray(inv) || inv.length < 4) continue;
-      const from = inv[0], to = inv[1], stake = inv[2];
+      const from = inv[0],
+        to = inv[1],
+        stake = inv[2];
       if (to !== id && from !== id) continue;
       const otherId = to === id ? from : to;
       const row = rows.find(r => r && r.id === otherId);
@@ -198,8 +207,10 @@ export function drawWorld(ctx, cam, state) {
 function drawInviteStrip(ctx, state, W) {
   const pend = pending(state);
   if (!pend.length) return;
-  const x = 10, y = Math.max(10, 54);
-  const w = Math.min(330, W - 20), h = 26;
+  const x = 10,
+    y = Math.max(10, 54);
+  const w = Math.min(330, W - 20),
+    h = 26;
   ctx.fillStyle = COLORS.scrim;
   ctx.fillRect(x, y, w, h);
   ctx.strokeStyle = COLORS.gold;
@@ -221,7 +232,9 @@ function drawFlashStrip(ctx, state, W) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   const tw = Math.min(W - 20, 260);
-  const x = (W - tw) / 2, y = 10, h = 28;
+  const x = (W - tw) / 2,
+    y = 10,
+    h = 28;
   ctx.fillStyle = COLORS.scrim;
   ctx.fillRect(x, y, tw, h);
   ctx.strokeStyle = COLORS.gold;
@@ -291,9 +304,17 @@ function ensurePanel() {
   if (typeof document === 'undefined' || !document) return null;
   if (UI.el && UI.el.parentNode) return UI.el;
   let el = null;
-  try { el = document.getElementById('feat-spar-circuit'); } catch { el = null; }
+  try {
+    el = document.getElementById('feat-spar-circuit');
+  } catch {
+    el = null;
+  }
   if (!el) {
-    try { el = document.createElement('div'); } catch { return null; }
+    try {
+      el = document.createElement('div');
+    } catch {
+      return null;
+    }
     el.id = 'feat-spar-circuit';
     el.setAttribute('aria-live', 'polite');
     stylePanel(el);

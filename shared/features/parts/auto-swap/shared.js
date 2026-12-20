@@ -2,7 +2,7 @@
 
 export const SWAP = Object.freeze({
   threshold: 0.35,
-  minGain: 0.10,
+  minGain: 0.1,
   rowCap: 16,
   cooldown: 0,
 });

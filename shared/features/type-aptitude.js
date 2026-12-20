@@ -127,12 +127,7 @@ export default {
 
     if (isDamaging(dm) && lvl >= LEVELS[0] && typeof sid === 'string' && !p.moves.includes(sid)) {
       // Weakest damaging own-type slot, else the weakest slot outright.
-      let slot = weakestSlot(
-        moves,
-        p.moves,
-        (m) => isDamaging(m) && p.types.includes(m.t),
-        null,
-      );
+      let slot = weakestSlot(moves, p.moves, m => isDamaging(m) && p.types.includes(m.t), null);
       if (slot < 0) {
         slot = weakestSlot(moves, p.moves, () => true, null);
       }
@@ -165,12 +160,7 @@ export default {
           const mid = last && typeof last[1] === 'string' ? last[1] : null;
           if (mid && !p.moves.includes(mid)) {
             // Weakest damaging own-type slot that is not the signature slot.
-            const slot = weakestSlot(
-              moves,
-              p.moves,
-              (m) => isDamaging(m) && p.types.includes(m.t),
-              sid,
-            );
+            const slot = weakestSlot(moves, p.moves, m => isDamaging(m) && p.types.includes(m.t), sid);
             if (slot >= 0) {
               p.moves[slot] = mid;
               if (Array.isArray(p.cd)) p.cd[slot] = 0;
@@ -208,7 +198,7 @@ export default {
 
     const humans = [];
     const seen = new Set();
-    const add = (q) => {
+    const add = q => {
       if (!isHumanPlayer(q)) return;
       if (seen.has(q.id)) return;
       seen.add(q.id);
