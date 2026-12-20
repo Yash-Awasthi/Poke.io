@@ -321,10 +321,12 @@ export function WorldMovement(Base) {
         if (any) this.fx.push({ k: 'txt', id: p.id, s: 'Intimidate!' });
       }
       if (p.status) {
-        if ((p.statusT -= dt) <= 0) p.status = null;
+        const sdt = typeof this.featurePass === 'function' ? this.featurePass('status-clock', 'statusDt', { p, dt }) : undefined;
+        const statusDt = Number.isFinite(sdt) ? Math.max(0, Math.min(dt, sdt)) : dt;
+        if ((p.statusT -= statusDt) <= 0) p.status = null;
         else if (DOT[p.status] && !A.magicGuard) {
-          if (A.poisonHeal && p.status === 'poison') p.hp = Math.min(p.mh, p.hp + (p.mh / 10) * dt);
-          else this.damage(p, p.mh * DOT[p.status] * dt, p.statusBy);
+          if (A.poisonHeal && p.status === 'poison') p.hp = Math.min(p.mh, p.hp + (p.mh / 10) * statusDt);
+          else this.damage(p, p.mh * DOT[p.status] * statusDt, p.statusBy);
         }
         if (p.dead) return;
       }
@@ -444,6 +446,7 @@ export function WorldMovement(Base) {
       else if (mx && TREES.has(this.tile(nx, p.y))) p.bump = [(nx / TILE) | 0, (p.y / TILE) | 0];
       if (stuck || !this.solid(p, p.x, ny)) p.y = clamp(p.y + my, TILE * 3, WORLD - TILE * 3);
       else if (my && TREES.has(this.tile(p.x, ny))) p.bump = [(p.x / TILE) | 0, (ny / TILE) | 0];
+      this.featurePass?.('arena-props', 'moved', { p, x: p.x, y: p.y });
     }
     // Dodge roll: brief invulnerability. Light, small, fast Pokémon roll farther and recharge sooner.
     dodge(p, ix, iy) {
