@@ -5,14 +5,80 @@ import { prep } from '/shared/rules.js';
 import { decodeReplay, applyReplayAction } from '/shared/replay-player.js';
 import { Renderer } from '/js/render.js';
 
-const statusEl = document.querySelector('#status');
+// FX filter helpers (pure, exported for tests)
+export const FX_FILTER_KINDS = Object.freeze([
+  'hit',
+  'dmg',
+  'heal',
+  'catch',
+  'ball',
+  'shiny',
+  'levelup',
+  'level',
+  'evolve',
+  'hatch',
+  'badge',
+  'medal',
+  'champ',
+  'candy',
+  'quest',
+  'achievement',
+  'dodge',
+  'dash',
+  'death',
+  'text',
+]);
+const FX_FILTER_SET = new Set(FX_FILTER_KINDS);
+
+export function parseFxFilter(input) {
+  let raw = '';
+  if (typeof input === 'string') raw = input;
+  else if (input && typeof input.get === 'function') {
+    try {
+      raw = input.get('fx') || '';
+    } catch {}
+  }
+  if (raw.includes('?')) {
+    try {
+      raw = new URLSearchParams(raw.slice(raw.indexOf('?') + 1)).get('fx') || '';
+    } catch {
+      raw = '';
+    }
+  } else if (raw.includes('=')) {
+    try {
+      raw = new URLSearchParams(raw).get('fx') || '';
+    } catch {
+      raw = '';
+    }
+  }
+  const out = [];
+  for (const part of raw.split(',')) {
+    const k = part.trim().toLowerCase();
+    if (k && FX_FILTER_SET.has(k) && !out.includes(k)) out.push(k);
+  }
+  return out.length ? Object.freeze(out) : null;
+}
+
+export function fxKind(fx) {
+  if (typeof fx === 'string') return fx.toLowerCase();
+  if (Array.isArray(fx) && typeof fx[0] === 'string') return fx[0].toLowerCase();
+  if (!fx || typeof fx !== 'object') return '';
+  const k = fx.kind ?? fx.k ?? fx.type ?? fx.ty ?? fx.t ?? fx.name;
+  return typeof k === 'string' ? k.toLowerCase() : '';
+}
+
+// replayview runtime
+const statusEl = typeof document !== 'undefined' ? document.querySelector('#status') : null;
 const say = text => {
-  statusEl.textContent = text;
+  if (statusEl) statusEl.textContent = text;
 };
 
 async function main() {
   const src = new URLSearchParams(location.search).get('r');
   if (!src) return say('no replay in the link: add ?r=/replays/name.json');
+  const fxFilter = parseFxFilter(new URLSearchParams(location.search).get('fx'));
+  const fxSet = fxFilter ? new Set(fxFilter) : null;
+  const filterNote = fxFilter ? ` - filter ${fxFilter.join(',')}` : '';
 
   let replay;
   try {
@@ -25,6 +91,14 @@ async function main() {
 
   const data = prep(await (await fetch('/data/game.json')).json());
   const renderer = new Renderer(document.querySelector('#game'), document.querySelector('#mini'), data);
+  renderer.featureContext = Object.freeze({
+    replay: true,
+    seed: replay.seed,
+    runMode: 'replay',
+    inGame: false,
+    spectating: false,
+    life: null,
+  });
   const total = replay.log.length;
 
   let w, byName, i, paused, ended, acc, actList, actAt, actionsDone;
@@ -93,7 +167,10 @@ async function main() {
     w.tick(replay.dt);
     const snap = w.snapshot();
     const players = new Map(snap.p.map(q => [q.id, q]));
-    for (const fx of w.fx) renderer.addFx(fx, players, focusId(snap));
+    for (const fx of w.fx) {
+      if (fxSet && !fxSet.has(fxKind(fx))) continue;
+      renderer.addFx(fx, players, focusId(snap));
+    }
     w.flush();
   };
 
@@ -103,7 +180,7 @@ async function main() {
     const follower = id === undefined ? null : [...w.players.values()].find(q => q.id === id);
     renderer.draw(snap, follower ? w.mine(follower) : null, w.orbs);
     const state = paused ? 'paused' : ended ? 'end - space to play again' : 'space to pause';
-    say(`frame ${i} / ${total} - ${state}`);
+    say(`frame ${i} / ${total} - ${state}${filterNote}`);
   };
 
   addEventListener('keydown', e => {
@@ -139,4 +216,4 @@ async function main() {
   requestAnimationFrame(frame);
 }
 
-main();
+if (typeof document !== 'undefined') main();

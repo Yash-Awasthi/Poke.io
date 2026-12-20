@@ -1,4 +1,4 @@
-import { MIX_DEFAULT, MIX_KEY, cryPitch, normalizeMix, masterGain, channelGains, cryVolume } from './sound.js';
+import { MIX_DEFAULT, MIX_KEY, cueProfile, sanitizeFeatureCue, cryPitch, normalizeMix, masterGain, channelGains, cryVolume } from './sound.js';
 
 // Original route-style chiptune and SFX synthesized with WebAudio (no audio files).
 const NOTE = { C: 0, 'C#': 1, D: 2, 'D#': 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A: 9, 'A#': 10, B: 11 };
@@ -258,5 +258,49 @@ export class Audio {
       this.hiss(t, 0.2, 0.22, 250);
       this.tone(t, 140, 0.22, { type: 'triangle', vol: 0.28, to: 55 });
     }
+  }
+
+  // Feature cue handoff: public wrapper around play() with pre-start/mute guards, 45 ms coalescing
+  // and a bounded recent-cue queue. All timing comes from the audio clock; nothing starts the synth.
+  playCue(cue, ty, opts = {}) {
+    void opts;
+    if (!this.ctx || !this.on) return false;
+    if (typeof cue !== 'string' || !cueProfile(cue)) return false;
+    const type = typeof ty === 'string' ? ty : '';
+    const now = this.ctx.currentTime;
+    const hasClock = typeof now === 'number' && Number.isFinite(now);
+    const atMs = hasClock ? Math.round(now * 1000) : 0;
+    if (!this._lastCueAt) this._lastCueAt = new Map();
+    const key = `${cue}|${type}`;
+    if (hasClock) {
+      const last = this._lastCueAt.get(key);
+      if (typeof last === 'number' && now - last >= 0 && now - last < 0.045) return false;
+      this._lastCueAt.set(key, now);
+    }
+    if (!Array.isArray(this._cueQueue)) this._cueQueue = [];
+    this._cueQueue.push({ cue, ty: type, atMs });
+    while (this._cueQueue.length > 6) this._cueQueue.shift();
+    try {
+      this.play(cue, type);
+    } catch {
+      return false;
+    }
+    return true;
+  }
+
+  handoff(ev) {
+    let cue;
+    try {
+      cue = sanitizeFeatureCue(ev);
+    } catch {
+      return false;
+    }
+    if (!cue) return false;
+    return this.playCue(cue.cue, cue.ty, { vol: cue.vol });
+  }
+
+  cueLog() {
+    const queue = Array.isArray(this._cueQueue) ? this._cueQueue : [];
+    return queue.slice(-8).map(row => ({ cue: row.cue, ty: row.ty, atMs: row.atMs }));
   }
 }

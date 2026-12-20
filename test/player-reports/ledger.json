@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "reports": [
+    {
+      "id": "PR-1",
+      "feature": "odds-card",
+      "rollLabel": "damage-roll",
+      "bug": "KO percent ignored level scaling",
+      "status": "fixed",
+      "allow": false
+    },
+    {
+      "id": "PR-2",
+      "feature": "duration-odds",
+      "rollLabel": "accuracy",
+      "bug": "Memo row stayed stale after target swap",
+      "status": "allowlisted",
+      "allow": true
+    },
+    {
+      "id": "PR-3",
+      "feature": "roll-ledger",
+      "rollLabel": "crit",
+      "bug": "Crit count reset on duel end",
+      "status": "fixed",
+      "allow": false
+    },
+    {
+      "id": "PR-4",
+      "feature": "hit-explain",
+      "rollLabel": "crit",
+      "bug": "Trace row order changed between ticks",
+      "status": "fixed",
+      "allow": false
+    },
+    {
+      "id": "PR-5",
+      "feature": "duration-odds",
+      "rollLabel": "damage-roll",
+      "bug": "Roll count capped below expected tail",
+      "status": "open",
+      "allow": true
+    }
+  ]
+}

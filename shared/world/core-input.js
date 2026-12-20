@@ -8,6 +8,17 @@ function ensureInputState(p) {
   return p;
 }
 
+// Windup input flags stay non-enumerable so player rows and JSON snapshots keep their existing keys.
+function ensureWindupInput(p) {
+  if (typeof p.inputRelease !== 'boolean') Object.defineProperty(p, 'inputRelease', { value: false, writable: true, configurable: true });
+  if (!Number.isInteger(p.inputHeld)) Object.defineProperty(p, 'inputHeld', { value: -1, writable: true, configurable: true });
+  return p;
+}
+
+function readHeld(v) {
+  return Number.isInteger(v) && v >= 0 && v < 4 ? v : -1;
+}
+
 export function inputEpoch(p) {
   return ensureInputState(p).inputEpoch;
 }
@@ -49,6 +60,9 @@ export function WorldCoreInput(Base) {
       p.aim = n(i.aim, -7, 7);
       p.ad = n(i.ad, 0, 2000) || 250;
       p.use = Number.isInteger(i.use) && i.use >= 0 && i.use < 4 ? i.use : -1;
+      ensureWindupInput(p);
+      p.inputRelease = i.release === true;
+      p.inputHeld = readHeld(i.held);
       p.wantDodge = !!i.dodge;
       p.wantCatch = !!(i.throw || i.catch);
       return true;

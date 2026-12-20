@@ -7,7 +7,7 @@
 
 import { DODGE_GUARD, STEADY, MAX_ROWS, MSG, S, stateOf, isHuman, actor, isBusy, pushTxt, playerValues, round1, isLocked } from './parts/emerald-controls/shared.js';
 import { doDodge } from './parts/emerald-controls/dodge.js';
-import { doHold } from './parts/emerald-controls/aim.js';
+import { doHold, doWindup, doRelease, advanceWindup } from './parts/emerald-controls/aim.js';
 
 export { DODGE_GUARD, STEADY, MAX_ROWS, MSG };
 
@@ -27,21 +27,26 @@ export function input(world, p, msg) {
   const st = stateOf(world);
   if (msg.op === 'dodge') doDodge(world, me, msg, st);
   else if (msg.op === 'hold') doHold(world, me, msg, st);
+  else if (msg.op === 'windup') doWindup(world, me, msg, st);
+  else if (msg.op === 'release') doRelease(world, me, msg, st);
   else pushTxt(world, me.id, MSG.bad());
 }
 
-// Advances hold-to-aim charge up to one second while the holder can act.
+// Advances hold-to-aim charge up to one second while the holder can act, then
+// advances any pending windup/buffer timers for this player.
 export function playerTick(world, p, dt) {
   if (!world || !p || p.id == null) return;
   if (!(dt > 0)) return;
-  const st = S.get(world);
-  if (!st) return;
+  let st = S.get(world);
+  if (!st) {
+    if (world.opts?.windupInput !== true) return;
+    st = stateOf(world);
+  }
   const rec = st.aim.get(p.id);
-  if (!rec) return;
   // Charge only advances while the holder is alive, human and free to act;
   // dying or getting stunned freezes the charge without decaying it.
-  if (!isHuman(p) || p.dead || isBusy(p)) return;
-  rec.t = Math.min(STEADY.max, rec.t + dt);
+  if (rec && isHuman(p) && !p.dead && !isBusy(p)) rec.t = Math.min(STEADY.max, rec.t + dt);
+  advanceWindup(world, p, dt, st);
 }
 
 function pruneKeys(map, players) {
@@ -57,6 +62,9 @@ export function tick(world, dt) {
   if (!st) return;
   pruneKeys(st.aim, world.players);
   pruneKeys(st.guard, world.players);
+  if (st.windup instanceof Map) pruneKeys(st.windup, world.players);
+  if (st.landing instanceof Map) pruneKeys(st.landing, world.players);
+  if (st.prevUse instanceof Map) pruneKeys(st.prevUse, world.players);
 }
 
 // One snapshot row: [dodge ready, charge seconds, holding flag, cooldown].

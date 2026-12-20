@@ -8,6 +8,7 @@ import { eggPouchDefaults } from '../../shared/eggs.js';
 import { medalDefaults } from '../../shared/activities.js';
 import { climateCodexDefaults } from '../../shared/climates.js';
 import { coopMedalDefaults } from '../../shared/coop.js';
+import { migrateProfile, PROFILE_SCHEMA_VERSION, profileSchemaOk } from '../../shared/profileMigrate.js';
 // Trainer profile kept in this browser: Pokédex, unlocked starters, per-line catch mastery, shiny unlocks, lifetime stats.
 const KEY = 'pokeio-profile';
 export const STARTERS = [
@@ -50,7 +51,10 @@ export class Profile {
     try {
       saved = JSON.parse(localStorage.getItem(KEY)) || {};
     } catch {}
-    this.p = { seen: {}, caught: {}, lines: {}, shiny: {}, best: 0, kos: 0, wins: 0, raids: 0, games: 0, ...saved };
+    const migrated = migrateProfile(saved);
+    this.p = { seen: {}, caught: {}, lines: {}, shiny: {}, best: 0, kos: 0, wins: 0, raids: 0, games: 0, ...migrated.profile };
+    this.migrated = migrated.changed;
+    this.migrateInfo = { from: migrated.from, to: migrated.to };
     // BR-QUESTLINE: region trail ledger; legacy or malformed saved values collapse to a clean object.
     this.p.questlines = questlineDefaults(this.p.questlines);
     // BR-ACHIEVEMENTS: unlocked milestones and the selected title; legacy or malformed values collapse cleanly.
@@ -72,6 +76,7 @@ export class Profile {
     // BR-COOP-S2: expedition medal ledger and clear counters.
     this.p.coopMedals = coopMedalDefaults(this.p.coopMedals);
     this.dirty = false;
+    this.dirty = this.dirty || migrated.changed;
   }
 
   save() {
