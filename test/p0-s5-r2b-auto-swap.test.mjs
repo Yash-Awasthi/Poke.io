@@ -35,7 +35,7 @@ test('range partition 1-347 with synthetic gaps in pick', () => {
 
 test('parent export surface and default shell', () => {
   assert.deepEqual(Object.keys(mod).filter(k => k !== 'default').sort(),
-    ['MSG', 'SWAP', 'init', 'input', 'playerTick', 'snapshot']);
+    ['MSG', 'SWAP', 'bestCounter', 'init', 'input', 'playerTick', 'snapshot']);
   assert.equal(feature.id, 'auto-swap');
   assert.equal(feature.on, true);
   for (const hook of ['init', 'input', 'playerTick', 'snapshot']) {
