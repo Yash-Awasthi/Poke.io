@@ -6,28 +6,23 @@ import * as old from '../shared/rules.js';
 const EXPECTED_EXPORTS = [
   'TYPE_TUTOR', 'TYPE_COLORS', 'calcStat', 'NATURES', 'natureMul',
   'UPGRADE_MAX', 'UPGRADE_STEP', 'calcDamage', 'typeMul', 'stageMul',
-  'cooldown', 'CRIT', 'WEATHER', 'FIELD_WEATHER', 'FIELD_WEATHER_RULE',
+  'cooldown', 'CRIT', 'critFromTable', 'damageRulesFromTable',
+  'WEATHER', 'FIELD_WEATHER', 'FIELD_WEATHER_RULE',
   'moveKind', 'meleeStyle', 'KIND', 'prep',
 ];
 const PRIVATE_EXPORTS = ['NAT_ORDER', 'SELF', 'AOE', 'PROTECT', 'HAZARD', 'STRIKE', 'BEAM'];
-const OTHER_PART_EXPORTS = ['ARENA', 'arenaSoftMul', 'STALEMATE', 'BOT_TIERS'];
+const OTHER_PART_EXPORTS = ['ARENA', 'arenaSoftMul', 'STALEMATE', 'BOT_TIERS', 'arenaFromTable', 'stalemateFromTable'];
 
-// Partition: core owns old rules.js lines 1-147; other ranges stay outside this part.
-const CORE_RANGE = [1, 147];
-const OTHER_RANGES = [[149, 208], [210, 223], [225, 245], [247, 258]];
+// Partition: core started as old rules.js lines 1-147; F3 appended the two table helpers (>= 147 lines).
+const CORE_MIN = 147;
 const sourceLines = file => readFileSync(new URL(`../shared/${file}`, import.meta.url), 'utf8')
   .replace(/\r\n/g, '\n').replace(/\n$/, '').split('\n');
 const coreLines = sourceLines('rules-core.js');
-const parentLines = sourceLines('rules.js');
-assert.equal(coreLines.length, CORE_RANGE[1], 'rules-core.js has exactly 147 lines');
-for (const [a, b] of OTHER_RANGES) {
-  assert.ok(b < CORE_RANGE[0] || a > CORE_RANGE[1], `core range disjoint from ${a}-${b}`);
-}
-if (parentLines.length > CORE_RANGE[1]) {
-  assert.deepEqual(coreLines, parentLines.slice(CORE_RANGE[0] - 1, CORE_RANGE[1]), 'core matches old rules.js 1-147 verbatim');
-}
+assert.ok(coreLines.length >= CORE_MIN, `rules-core.js keeps the ${CORE_MIN}-line core contract`);
+assert.match(coreLines.join('\n'), /export const CRIT = \[1 \/ 24, 1 \/ 8, 1 \/ 2, 1\];/);
+assert.match(coreLines.join('\n'), /export const WEATHER = \{/);
 
-// Export surface: exactly the 19 contract names once each; private/other-part names stay absent.
+// Export surface: exactly the contract names once each; private/other-part names stay absent.
 assert.deepEqual(Object.keys(core).sort(), [...EXPECTED_EXPORTS].sort());
 for (const name of [...PRIVATE_EXPORTS, ...OTHER_PART_EXPORTS]) assert.equal(name in core, false, `${name} is not exported`);
 

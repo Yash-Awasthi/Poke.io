@@ -990,7 +990,14 @@ test('makeMon builds a deterministic mon without consuming RNG when iv and nat a
 test('makeMon default fields roll 6 IV draws and 1 nature draw deterministically', () => {
   const a = world(),
     control = world();
+  let progressDraws = 0;
+  const origRoll = a.roll;
+  a.roll = function (label, source, consumer) {
+    if (source === 'progress') progressDraws++;
+    return origRoll.call(this, label, source, consumer);
+  };
   const ma = a.makeMon('pidgey', 12);
+  delete a.roll;
   const mb = world().makeMon('pidgey', 12);
   assert.ok(ma && mb, 'makeMon returned mons');
   assert.deepEqual(ma, mb, 'fresh same-seed worlds produce identical default mons');
@@ -998,9 +1005,10 @@ test('makeMon default fields roll 6 IV draws and 1 nature draw deterministically
   assert.ok(ma.nat >= 0 && ma.nat < 25, 'default nature is in range');
   assert.equal(ma.hp, ma.mh, 'the mon starts at full health');
   assert.equal(!!ma.fainted, false, 'the mon is not fainted');
-  // Landed makeMon RNG contract: 6 IV draws then 1 nature draw (7 total).
-  for (let i = 0; i < 7; i++) control.rand();
-  assert.equal(a.rand(), control.rand(), 'default makeMon consumed exactly 7 RNG draws');
+  // Landed makeMon RNG contract: 6 IV draws then 1 nature draw (7 total) on the progress stream.
+  assert.equal(progressDraws, 7, 'default makeMon consumed exactly 7 progress-stream draws');
+  for (let i = 0; i < 7; i++) control.stream('progress').next();
+  assert.equal(a.stream('progress').next(), control.stream('progress').next(), 'progress stream synchronized after 7 draws');
 });
 
 test('giveMon fills party then PC', () => {

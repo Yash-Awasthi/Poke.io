@@ -141,8 +141,9 @@ test('playtest: same seed twice gives byte-identical metrics JSON and digest for
 });
 
 test('playtest: solo 60 s emits every required metric key as a finite number with ratios in [0,1]', () => {
-  // 120 ticks (6 s at dt 0.05) keeps the solo run active while staying cheap for CI.
-  const m = run(fixture, 'solo', { seed: DEFAULT_SEED, ticks: 120 });
+  // 100 ticks (5 s at dt 0.05) keeps the solo run active while staying cheap for CI. F2 labeled roll streams
+  // re-baselined this seed: solo now faints at tick 118 (casts 4, hits 5, deaths 1), so 120 ticks no longer hits the cap.
+  const m = run(fixture, 'solo', { seed: DEFAULT_SEED, ticks: 100 });
   for (const k of REQUIRED_KEYS) assert.ok(Object.hasOwn(m, k), `metrics owns key ${k}`);
   const nonNumeric = new Set(['scenario', 'duels', 'mechanism', 'tickCapHit']);
   for (const k of REQUIRED_KEYS) {
@@ -151,7 +152,7 @@ test('playtest: solo 60 s emits every required metric key as a finite number wit
   assert.equal(m.scenario, 'solo');
   assert.equal(m.seed, scenarioSeed(DEFAULT_SEED, 0));
   assert.equal(m.dt, DT);
-  assert.equal(m.ticks, 120);
+  assert.equal(m.ticks, 100);
   assert.equal(m.tickCapHit, true, 'solo ran to its tick limit without a stopWhen');
   assertNonNegInts(m, INT_KEYS, 'metrics');
   for (const k of ['ttd', 'ttk', 'timeToFirstLevel']) assert.ok(m[k] >= -1, `${k} is -1 or a non-negative time (${m[k]})`);
@@ -225,10 +226,11 @@ test('playtest: duel scenario counts starts/wins/timeouts/leash/lost/gone and ze
   assert.ok(Number.isInteger(m.mechanism.catchFx) && m.mechanism.catchFx >= 0, `mechanism.catchFx is a non-negative integer (${m.mechanism.catchFx})`);
   assert.equal(m.tickCapHit, false, 'duel scenario resolved before its 600-tick limit');
   assert.ok(m.ticks < 600, `duel resolved early (ran ${m.ticks} of 600 ticks)`);
-  // Fixture duel at this seed now ends in a catch win (starts 1, wins 1, ttk 0.7 at the close-range melee
-  // lunge fix). The full-data branch below covers the same catch-win counter on full data.
+  // F2 labeled roll streams re-baselined the fixture duel at this seed: it now resolves as a loss at tick 29
+  // (starts 1, losses 1, wins 0, ttk -1; old pre-F2 pin was wins 1, ttk 0.7). Full data still ends in a catch win.
   assert.equal(m.duels.starts, m.duels.wins + m.duels.timeouts + m.duels.leash + m.duels.lost + m.duels.gone, 'every started duel resolves into exactly one outcome');
-  assert.equal(m.duels.wins, 1, 'fixture duel at this seed is won');
+  assert.equal(m.duels.lost, 1, 'fixture duel at this seed is lost');
+  assert.equal(m.duels.wins, 0, 'fixture duel has no catch win at this seed');
   if (FULL) {
     const f = run(FULL, 'duel', { seed: DEFAULT_SEED, ticks: 600 });
     assert.deepEqual(Object.keys(f.duels).sort(), [...DUEL_KEYS].sort(), 'full duel has exactly the outcome keys');

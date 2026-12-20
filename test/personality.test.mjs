@@ -47,9 +47,15 @@ test('trait assignment: addPlayer and makeMon get a valid trait with no extra ma
   };
   const p = w.addPlayer('p', 'charmander', { lvl: 20, at: [3000, 3000] });
   assert.ok(TRAITS.includes(p.tr), `player trait valid (${p.tr})`);
-  draws = 0;
+  let progressRolls = 0;
+  const origRoll = w.roll;
+  w.roll = function (label, source, consumer) {
+    if (source === 'progress') progressRolls++;
+    return origRoll.call(this, label, source, consumer);
+  };
   w.reset(p, 'charmander', 20, [3000, 3000]);
-  assert.equal(draws, 8, 'reset still draws exactly 8 main RNG values (shiny, 6 IV, nat)');
+  delete w.roll;
+  assert.equal(progressRolls, 8, 'reset still draws exactly 8 progress-stream values (shiny, 6 IV, nat)');
   const before = draws;
   const mon = w.makeMon('squirtle', 20, { iv: [1, 2, 3, 4, 5, 6], nat: 3 });
   assert.ok(TRAITS.includes(mon.tr), 'makeMon trait valid');
@@ -57,7 +63,8 @@ test('trait assignment: addPlayer and makeMon get a valid trait with no extra ma
   assert.equal(w.makeMon('squirtle', 20, { iv: [1, 2, 3, 4, 5, 6], nat: 3, tr: 'bold' }).tr, 'bold', 'extra.tr override honoured');
   const w2 = world();
   const p2 = w2.addPlayer('p', 'charmander', { lvl: 20, at: [3000, 3000] });
-  assert.equal(p.tr, p2.tr, 'same seed and id produce the same trait');
+  w2.reset(p2, 'charmander', 20, [3000, 3000]);
+  assert.equal(p.tr, p2.tr, 'same seed and action sequence produce the same trait');
 });
 
 test('trait persists through pack/load and swapTo, snapshot and mine expose tr', () => {
@@ -81,6 +88,8 @@ test('trait persists through pack/load and swapTo, snapshot and mine expose tr',
 });
 
 test('combat traits: aggressive +8% outgoing, protective -8% incoming, bold +1 crit stage when healthy', () => {
+  // Higher-power tackle copy keeps integer damage floors from hiding the 8% multipliers.
+  const MOVE = { ...data.moves.tackle, p: 120 };
   const hit = (attackerTr, defenderTr, hpFrac = 1) => {
     const w = world();
     const a = w.addPlayer('a', 'charmander', { lvl: 20, at: [3000, 3000] });
@@ -90,10 +99,10 @@ test('combat traits: aggressive +8% outgoing, protective -8% incoming, bold +1 c
     a.hp = Math.ceil(a.mh * hpFrac);
     b.prot = 0;
     w.signatureMove = () => null;
-    w.rand = () => 0.5;
+    w.roll = () => 0.5;
     w.fx.length = 0;
     const hp0 = b.hp;
-    w.hit(a, b, data.moves.tackle, {});
+    w.hit(a, b, MOVE, { cap: 1 });
     return hp0 - b.hp;
   };
   const base = hit('calm', 'calm');
@@ -114,9 +123,9 @@ test('combat traits: aggressive +8% outgoing, protective -8% incoming, bold +1 c
     a.hp = Math.ceil(a.mh * hpFrac);
     b.prot = 0;
     w.signatureMove = () => null;
-    w.rand = () => 0.05;
+    w.roll = () => 0.05;
     w.fx.length = 0;
-    w.hit(a, b, data.moves.tackle, {});
+    w.hit(a, b, MOVE, { cap: 1 });
     return w.fx.find(f => f.k === 'dmg')?.c || 0;
   };
   assert.equal(crit('calm', 1), 0, 'calm does not crit at r=0.05');

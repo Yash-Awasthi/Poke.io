@@ -37,6 +37,8 @@ function makeFixture(world) {
     return value;
   };
   world.pick = function pick(list) { return list[(this.rand() * list.length) | 0]; };
+  // Legacy draws directly on rand; the split chunk uses roll seams, so route them to the same stream in this fixture.
+  world.roll = function roll() { return this.rand(); };
   world.expAt = function expAt(sp, lvl) { return lvl * lvl * 13 + sp.length; };
   world.startMoves = function startMoves(form, lvl) { return ['tackle', lvl >= 10 && form !== 'sprout' ? 'spark' : 'growl']; };
   world.recalc = function recalc(p) { p.recalcStamp = (p.recalcStamp || 0) + 1; };

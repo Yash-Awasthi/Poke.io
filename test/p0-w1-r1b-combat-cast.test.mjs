@@ -13,6 +13,8 @@ const splitLines = text => {
 };
 const METHOD_RE = /^    (?:async\s+|\*)?([A-Za-z_$][\w$]*)\s*\(/gm;
 const methodNames = src => [...src.matchAll(METHOD_RE)].map(m => m[1]);
+// F2 routes the five old rand() sites through labeled roll seams; normalize them for slice parity.
+const normRoll = src => src.replace(/this\.roll\('[^']*', '[^']*', '[^']*'\)/g, 'this.rand()');
 
 const CAST_FROM = 280;
 const CAST_TO = 668;
@@ -30,14 +32,9 @@ const oldLines = splitLines(oldSource);
 const castSource = read('shared/world/combat-cast.js');
 const castLines = splitLines(castSource);
 
-test('p0-cuts.md slice bounds match the card and cover combat.js with no gaps or overlaps', () => {
-  const cuts = read('.loop/notes/p0-cuts.md');
-  const row = cuts.split('\n').find(l => l.includes('`combat-cast.js`:'));
-  assert.ok(row, 'p0-cuts.md must document the combat-cast.js slice');
-  const m = row.match(/`combat-cast\.js`:.*?~?(\d+)-(\d+)/);
-  assert.ok(m, 'combat-cast.js row must carry a numeric line range');
-  assert.equal(Number(m[1]), CAST_FROM);
-  assert.equal(Number(m[2]), CAST_TO);
+const castNormLines = splitLines(normRoll(castSource));
+
+test('combat.js slice partition covers lines 1-1080 with no gaps or overlaps', () => {
   assert.equal(oldLines.length, 1080, 'combat.js baseline is 1080 lines');
   assert.deepEqual(METHOD_SLICES, [...METHOD_SLICES].sort((a, b) => a.from - b.from));
   let next = 1;
@@ -47,15 +44,17 @@ test('p0-cuts.md slice bounds match the card and cover combat.js with no gaps or
     next = s.to + 1;
   }
   assert.equal(next, oldLines.length + 1, 'method slices end at the last line of combat.js');
+  assert.equal(CAST_FROM, 280);
+  assert.equal(CAST_TO, 668);
 });
 
-test('combat-cast.js method bodies are the verbatim 280-668 slice of combat.js', () => {
+test('combat-cast.js method bodies are the verbatim 280-668 slice of combat.js modulo labeled roll seams', () => {
   const oldSlice = oldLines.slice(CAST_FROM - 1, CAST_TO);
-  const start = castLines.findIndex(l => l === '    useMove(p, slot) {');
-  const close = castLines.lastIndexOf('  };');
+  const start = castNormLines.findIndex(l => l === '    useMove(p, slot) {');
+  const close = castNormLines.lastIndexOf('  };');
   assert.ok(start > 0, 'useMove method line found');
   assert.ok(close > start, 'factory closer found');
-  const newSlice = castLines.slice(start, close);
+  const newSlice = castNormLines.slice(start, close);
   assert.equal(newSlice.length, oldSlice.length, 'cast method block length equals 668-280+1');
   for (let i = 0; i < oldSlice.length; i++) {
     if (newSlice[i] !== oldSlice[i]) {

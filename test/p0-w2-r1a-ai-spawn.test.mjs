@@ -71,8 +71,9 @@ test('WorldAiSpawn prototype matches expected method set', () => {
   assert.deepEqual(names, [...SPAWN_METHODS].sort());
 });
 
-test('ai-spawn keeps old spawn/upkeep ranges verbatim', () => {
-  const src = readFileSync(path.join(root, 'shared/world/ai-spawn.js'), 'utf8').split(/\r?\n/);
+test('ai-spawn keeps old spawn/upkeep ranges verbatim modulo labeled roll seams', () => {
+  const normRoll = src => src.replace(/this\.roll\('[^']*', '[^']*', '[^']*'\)/g, 'this.rand()');
+  const src = readFileSync(path.join(root, 'shared/world/ai-spawn.js'), 'utf8').split(/\r?\n/).map(normRoll);
   for (const [name, [lo, hi]] of Object.entries(SPAWN_RANGES)) {
     const block = legacy.slice(lo - 1, hi);
     const at = src.findIndex((line, i) => block.every((bl, j) => src[i + j] === bl));
@@ -81,13 +82,14 @@ test('ai-spawn keeps old spawn/upkeep ranges verbatim', () => {
   assert.ok(!readFileSync(path.join(root, 'shared/world/ai-spawn.js'), 'utf8').includes("from './ai.js'"));
 });
 
-test('composed chunk methods equal legacy WorldAi methods by source', () => {
+test('composed chunk methods equal legacy WorldAi methods by source modulo labeled roll seams', () => {
+  const normRoll = src => src.replace(/this\.roll\('[^']*', '[^']*', '[^']*'\)/g, 'this.rand()');
   const base = class Base {};
   const chunk = WorldAiSpawn(base).prototype;
   const old = WorldAi(base).prototype;
   for (const name of SPAWN_METHODS) {
     assert.equal(typeof old[name], 'function', `legacy WorldAi.${name}`);
-    assert.equal(chunk[name].toString(), old[name].toString(), `body parity for ${name}`);
+    assert.equal(normRoll(chunk[name].toString()), normRoll(old[name].toString()), `body parity for ${name}`);
   }
   const inst = new (WorldAiSpawn(class { constructor() { this.ok = true; } }))();
   assert.equal(inst.ok, true);

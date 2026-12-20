@@ -226,15 +226,15 @@ test('smart bots lead moving targets and score status without RNG while wilds ke
   wild.tier = null;
   wild.npc = null;
   let draws = 0;
-  const r = w.rand;
-  w.rand = () => {
+  const r = w.roll;
+  w.roll = function (...args) {
     draws++;
-    return r();
+    return r.apply(this, args);
   };
   w.fight(wild, target, 150);
   const straight = Math.atan2(target.y - wild.y, target.x - wild.x);
   assert.ok(Math.abs(wild.aim - straight) < 1e-9, 'wild aims where the target is now');
-  assert.ok(draws > 0, 'wild shield/status path keeps its random draws');
+  assert.ok(draws > 0, 'wild shield/status path keeps its labeled roll draws');
 
   const bot = place(w, sp, 20, 3100, 3000);
   bot.tier = 'normal';

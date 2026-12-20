@@ -38,6 +38,19 @@ const countRand = w => {
     return n;
   };
 };
+// F2 routes addPlayer/reset creation rolls through the labeled 'progress' stream.
+const countProgressRolls = w => {
+  let n = 0;
+  const orig = w.roll;
+  w.roll = function (label, source, consumer) {
+    if (source === 'progress') n++;
+    return orig.call(this, label, source, consumer);
+  };
+  return () => {
+    delete w.roll;
+    return n;
+  };
+};
 function fakeSocket() {
   const handlers = {};
   const sent = [];
@@ -335,9 +348,9 @@ test('fly and catch duels are refused while racing; reset clears race and cooldo
   w.players.delete(wild.id);
   // Reset clears race state and cooldown, keeping the normal 8 RNG draws.
   p.dead = true;
-  const draws = countRand(w);
+  const progressDraws = countProgressRolls(w);
   w.reset(p, w.starters[0], 5, [w.towns[0].x, w.towns[0].y]);
-  assert.equal(draws(), 8, 'reset still draws 8 values');
+  assert.equal(progressDraws(), 8, 'reset still draws 8 progress-stream values');
   assert.equal(p.race, null);
   assert.equal(p.raceCd, 0);
 });

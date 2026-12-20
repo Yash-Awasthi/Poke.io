@@ -57,7 +57,8 @@ test('the local player is predicted, corrections blend without a teleport, and a
   Object.defineProperty(globalThis, 'performance', { value: { now: () => clock * 1000 }, configurable: true, writable: true });
   globalThis.location = { protocol: 'http:', host: 'virtual' };
 
-  const world = new World(data, { seed: 9, wilds: 0, quiet: true });
+  // F2 labeled roll streams shift the post-join spawn position; seed 6 keeps a >1500-unit clear lane for the movement test.
+  const world = new World(data, { seed: 6, wilds: 0, quiet: true });
   world.sites = []; // BR-EXPLORE: keep seeded discovery sites out of the prediction stability run
   const room = createRoom({ world, bots: 0, now: () => clock * 1000, log: { log() {}, warn() {} } });
 

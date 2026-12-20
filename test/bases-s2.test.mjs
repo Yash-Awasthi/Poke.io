@@ -49,6 +49,18 @@ const countRand = w => {
     return n;
   };
 };
+const countProgressRolls = w => {
+  let n = 0;
+  const orig = w.roll;
+  w.roll = function (label, source, consumer) {
+    if (source === 'progress') n++;
+    return orig.call(this, label, source, consumer);
+  };
+  return () => {
+    delete w.roll;
+    return n;
+  };
+};
 const addBench = (w, p, sp = 'squirtle') => {
   const m = w.giveMon(p, w.makeMon(sp, 20, { iv: IV, nat: 0 })) && p.party[p.party.length - 1];
   assert.ok(m, 'bench partner added');
@@ -578,7 +590,7 @@ test('camp defense waves: seeded spawn (8 RNG per foe), three waves, clear payou
   p.y = oy;
   p.exp = w.expAt(p.sp, p.lvl);
   p.bd = 40;
-  const draws = countRand(w);
+  const draws = countProgressRolls(w);
   w.fx.length = 0;
   assert.equal(w.startDefense(p), true);
   const def = w.defense;
@@ -586,7 +598,7 @@ test('camp defense waves: seeded spawn (8 RNG per foe), three waves, clear payou
   assert.equal(def.waves, 3);
   assert.equal(def.foes.length, 2, 'wave 1 spawns two foes');
   assert.equal(def.owner, p.id);
-  assert.equal(draws(), 16, 'two wild foes draw 8 values each through addPlayer');
+  assert.equal(draws(), 16, 'two wild foes draw 8 progress-stream values each through addPlayer');
   assert.ok(w.fx.some(f => f.k === 'txt' && f.s === BASE_S2_FEED.defWave(1, 3, 2)));
   const first = makeFoe(w, def, 0);
   assert.equal(first.lvl, 21, 'wave 1 level is reference + 1');
@@ -895,9 +907,9 @@ test('S2 camp flow is deterministic, draws zero RNG for non-spawn actions and su
   const storeBefore = JSON.parse(JSON.stringify(p.campStore));
   const travelBefore = p.campTravelCd;
   p.dead = true;
-  const resetDraws = countRand(w);
+  const resetDraws = countProgressRolls(w);
   w.reset(p, w.starters[0], 5, [p.camp.x, p.camp.y]);
-  assert.equal(resetDraws(), 8, 'reset still draws 8 values');
+  assert.equal(resetDraws(), 8, 'reset still draws 8 progress-stream values');
   assert.deepEqual(p.camp, campBefore, 'camp survives respawn');
   assert.deepEqual(p.campCraft, craftBefore, 'crafted arts survive respawn');
   assert.deepEqual(p.campStore, storeBefore, 'camp chest survives respawn');

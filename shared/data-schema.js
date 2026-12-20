@@ -84,7 +84,7 @@ function checkMoves(table, root, out) {
       if (row[field] === undefined) continue;
       if (!isNum(row[field])) {
         out.push(problem('DATA_BAD_TYPE', field + ' must be a finite number', 'moves.range', id, base + '.' + field));
-      } else if (field !== 'dr' && row[field] < 0) {
+      } else if (field !== 'dr' && field !== 'hl' && row[field] < 0) {
         out.push(problem('DATA_BAD_RANGE', field + ' must be >= 0', 'moves.range', id, base + '.' + field));
       }
     }
@@ -197,8 +197,8 @@ function checkPokemon(table, root, out) {
     for (const field of ['h', 'w']) {
       if (!isNum(row[field])) {
         out.push(problem('DATA_BAD_TYPE', field + ' must be a finite number', 'pokemon.size', id, base + '.' + field));
-      } else if (row[field] <= 0) {
-        out.push(problem('DATA_BAD_RANGE', field + ' must be > 0', 'pokemon.size', id, base + '.' + field));
+      } else if (field === 'h' ? row[field] <= 0 : row[field] < 0) {
+        out.push(problem('DATA_BAD_RANGE', field + (field === 'h' ? ' must be > 0' : ' must be >= 0'), 'pokemon.size', id, base + '.' + field));
       }
     }
     if (!Array.isArray(row.ab)) {

@@ -50,14 +50,15 @@ test('bond assignment, persistence through pack/load/swap, and no extra main RNG
   w.reset(p, 'charmander', 20, [3000, 3000]);
   assert.equal(p.bd, 123, 'respawn keeps earned bond');
   assert.equal(p.bdDist, 77);
-  let draws = 0;
-  const r = w.rand;
-  w.rand = () => {
-    draws++;
-    return r();
+  let progressRolls = 0;
+  const origRoll = w.roll;
+  w.roll = function (label, source, consumer) {
+    if (source === 'progress') progressRolls++;
+    return origRoll.call(this, label, source, consumer);
   };
   w.reset(p, 'charmander', 20, [3000, 3000]);
-  assert.equal(draws, 8, 'reset still draws 8 main RNG values');
+  delete w.roll;
+  assert.equal(progressRolls, 8, 'reset still draws 8 progress-stream values');
   const wild = w.addPlayer('', 'rattata', { wild: true, lvl: 5, at: [3200, 3000] });
   assert.equal(wild.bd, BOND.wildStart, 'wild starts at 25');
   const mon = w.makeMon('squirtle', 20, { iv: [1, 2, 3, 4, 5, 6], nat: 0 });
@@ -144,13 +145,12 @@ test('bond perks: friendly +8% max HP and +5% own damage, bonded +1 crit stage, 
     b.prot = 0;
     w.signatureMove = () => null;
     w.rand = () => rand;
-    w.fx.length = 0;
     let draws = 0;
-    const r = w.rand;
-    w.rand = () => {
+    w.roll = () => {
       draws++;
-      return r();
+      return rand;
     };
+    w.fx.length = 0;
     w.hit(a, b, data.moves.tackle, {});
     return { v: w.fx.find(f => f.k === 'dmg')?.v || 0, c: w.fx.find(f => f.k === 'dmg')?.c || 0, draws };
   };

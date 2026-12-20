@@ -322,6 +322,7 @@ test('spawnTiered wild filters follow inGen+biome+climate -> biome -> climate ->
     climateAt: () => 'alpine',
     isNight: () => true,
     rand: () => 0, // night roll succeeds
+    roll: () => 0, // F2 night roll uses the labeled seam
     lineAt: (stage, ...fs) => {
       filters = fs;
       return { base: 'gastly', sp: 'gastly' };

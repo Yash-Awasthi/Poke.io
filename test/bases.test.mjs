@@ -47,6 +47,18 @@ const countRand = w => {
     return n;
   };
 };
+const countProgressRolls = w => {
+  let n = 0;
+  const orig = w.roll;
+  w.roll = function (label, source, consumer) {
+    if (source === 'progress') n++;
+    return orig.call(this, label, source, consumer);
+  };
+  return () => {
+    delete w.roll;
+    return n;
+  };
+};
 const addBench = (w, p, sp = 'squirtle') => {
   const m = w.giveMon(p, w.makeMon(sp, 20, { iv: IV, nat: 0 })) && p.party[p.party.length - 1];
   assert.ok(m, 'bench partner added');
@@ -475,8 +487,8 @@ test('camp flow draws zero main RNG, stays deterministic and survives reset with
   // Reset preserves the camp and keeps 8 draws.
   const baseBefore = JSON.parse(JSON.stringify(p.camp));
   p.dead = true;
-  const resetDraws = countRand(w);
+  const resetDraws = countProgressRolls(w);
   w.reset(p, w.starters[0], 5, [p.x, p.y]);
-  assert.equal(resetDraws(), 8, 'reset still draws 8 values');
+  assert.equal(resetDraws(), 8, 'reset still draws 8 progress-stream values');
   assert.deepEqual(p.camp, baseBefore, 'camp survives respawn');
 });
