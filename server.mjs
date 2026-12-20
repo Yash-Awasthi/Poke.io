@@ -1,13 +1,13 @@
 // Wiring: data load, static files, one room, the tick interval and a graceful stop. The game rules live in
 // shared/world/*, the socket contract in server/room.mjs and the file handler in server/static.mjs.
 import http from 'node:http';
-import fs from 'node:fs';
+import fs, { readFileSync } from 'node:fs';
 import os from 'node:os';
-import path from 'node:path';
+import path, { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { World, starterList } from './shared/sim.js';
-import { dailySeed, dailyStarters, dayKey } from './shared/daily.js';
+import { dailySeed, dailyStarters, dayKey, parseContract, contractFor } from './shared/daily.js';
 import { makeStaticHandler } from './server/static.mjs';
 import { createRoom } from './server/room.mjs';
 
@@ -81,6 +81,32 @@ const server = http.createServer((req, res) => {
   if (req.url.split('?')[0] === '/join') {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     return res.end(JSON.stringify({ urls: lanUrls(server.address().port) }));
+  }
+  if (req.url.split('?')[0] === '/api/daily-contract') {
+    let body;
+    try {
+      const day = dayKey();
+      let contract = null,
+        source = 'default';
+      try {
+        const file = join(ROOT, 'data', 'events', day.slice(0, 7) + '.json');
+        const list = JSON.parse(readFileSync(file, 'utf8'));
+        const entry = Array.isArray(list) ? list.find(e => e && typeof e === 'object' && e.day === day) : null;
+        const parsed = entry ? parseContract(entry) : null;
+        if (parsed) {
+          contract = parsed;
+          source = 'events';
+        }
+      } catch {
+        /* missing or malformed month file: fall back to the default contract */
+      }
+      if (!contract) contract = contractFor(new Date());
+      body = JSON.stringify({ day, contract, source });
+    } catch {
+      body = JSON.stringify({ day: dayKey(), contract: contractFor(new Date()), source: 'default' });
+    }
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    return res.end(body);
   }
   serveStatic(req, res);
 });
