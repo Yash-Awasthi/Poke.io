@@ -108,6 +108,7 @@ export function WorldSnapWorld(Base) {
       };
       return {
         t: this.time,
+        rng: this.rngState(),
         p: P,
         pr,
         z,
