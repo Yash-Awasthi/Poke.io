@@ -3,7 +3,7 @@ import { BOT_FEEL, BOT_TIERS, MELEE, sameTeam } from '../rules.js';
 import { HERD } from '../herds.js';
 import { KIND, typeMul } from './util.js';
 import { BOT_FOE_RANGE, BOSS_AGGRO_RANGE, WILD_TELLS, noticeMul, traitOf } from './ai-util.js';
-import { profileFor } from '../aiProfiles.js';
+import { profileFor, pickDoctrine, doctrineFor } from '../aiProfiles.js';
 
 /** @param {new (...args: any[]) => any} Base */
 export function WorldAiBehave(Base) {
@@ -15,7 +15,8 @@ export function WorldAiBehave(Base) {
       if (p.npc && p.npc.kind === 'wanderer') return this.thinkWanderer(p, dt);
       if ((p.think -= dt) > 0) return;
       const tier = profileFor(p.tier);
-      p.think = tier.react[0] + this.roll('ai', 'ai', 'ai-behave') * tier.react[1];
+      const doc = this.opts?.foeDoctrine === false ? null : doctrineFor(pickDoctrine(this.seed, p.id));
+      p.think = tier.react[0] * (doc ? doc.commit : 1) + this.roll('ai', 'ai', 'ai-behave') * tier.react[1];
       if (p.npc) return this.thinkLeader(p);
       if (p.duel && !p.wild && !p.npc) return;
       if (p.wander > 0) return;
@@ -47,7 +48,8 @@ export function WorldAiBehave(Base) {
 
       // BR-FUN-FS: in a two-trainer bout with no living wilds the opponent is always the foe, however far apart they drifted.
       const bout = this.boutPressure();
-      const reach = bout ? Infinity : BOT_FOE_RANGE * noticeMul(trait);
+      const baseReach = BOT_FOE_RANGE * noticeMul(trait);
+      const reach = bout ? Infinity : doc ? baseReach * doc.engage + doc.hold : baseReach;
       const pressured = bout && this.staleN > 0;
       let foe = null,
         fd = reach,
@@ -80,7 +82,7 @@ export function WorldAiBehave(Base) {
       const hpR = p.hp / p.mh;
       // Under stalemate pressure bots stop kiting away and fight to the finish.
       if (foe && !pressured && trait === 'timid' && hpR < 0.35) return this.flee(p, foe);
-      if (foe && !pressured && hpR < 0.3 && foe.lvl >= p.lvl - 5) return this.steer(p, p.x - foe.x, p.y - foe.y);
+      if (foe && !pressured && hpR < (doc && doc.retreatHp > 0 ? doc.retreatHp : 0.3) && foe.lvl >= p.lvl - 5) return this.steer(p, p.x - foe.x, p.y - foe.y);
       if (foe && (bout || foe.lvl <= p.lvl + 4 || p.lastHit === foe.id)) return this.fight(p, foe, fd);
       let best = null,
         bd = Infinity;
@@ -241,6 +243,7 @@ export function WorldAiBehave(Base) {
     }
     fight(p, f, d) {
       const tier = BOT_TIERS[p.tier] || BOT_TIERS.normal;
+      const doc = this.opts?.foeDoctrine === false ? null : doctrineFor(pickDoctrine(this.seed, p.id));
       const smart = p.tier != null || !!p.npc;
       let aim = Math.atan2(f.y - p.y, f.x - p.x);
       // BR-FUN-R3: trained bots and leaders lead moving targets; wilds keep the old aim and draw order.
@@ -249,7 +252,8 @@ export function WorldAiBehave(Base) {
         aim = Math.atan2(f.y + (f.vy || 0) * lt - p.y, f.x + (f.vx || 0) * lt - p.x);
       }
       // Aim error is the only aiming change: normal has none, so it does not consume a random draw.
-      if (tier.aim) aim += (this.roll('ai', 'ai', 'ai-behave') - 0.5) * 2 * tier.aim;
+      const aimErr = Math.max(0, tier.aim + (doc ? doc.aim : 0));
+      if (aimErr) aim += (this.roll('ai', 'ai', 'ai-behave') - 0.5) * 2 * aimErr;
       p.aim = aim;
       p.ad = d;
       let best = -1,
