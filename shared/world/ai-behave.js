@@ -3,6 +3,7 @@ import { BOT_FEEL, BOT_TIERS, MELEE, sameTeam } from '../rules.js';
 import { HERD } from '../herds.js';
 import { KIND, typeMul } from './util.js';
 import { BOT_FOE_RANGE, BOSS_AGGRO_RANGE, WILD_TELLS, noticeMul, traitOf } from './ai-util.js';
+import { profileFor } from '../aiProfiles.js';
 
 /** @param {new (...args: any[]) => any} Base */
 export function WorldAiBehave(Base) {
@@ -13,7 +14,7 @@ export function WorldAiBehave(Base) {
       else p.wantDodge = false;
       if (p.npc && p.npc.kind === 'wanderer') return this.thinkWanderer(p, dt);
       if ((p.think -= dt) > 0) return;
-      const tier = BOT_TIERS[p.tier] || BOT_TIERS.normal;
+      const tier = profileFor(p.tier);
       p.think = tier.react[0] + this.roll('ai', 'ai', 'ai-behave') * tier.react[1];
       if (p.npc) return this.thinkLeader(p);
       if (p.duel && !p.wild && !p.npc) return;

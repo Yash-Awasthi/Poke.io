@@ -6,6 +6,7 @@ import {
   actor,
   alive,
   bestEff,
+  extraTenths,
   finite,
   fmtSec,
   idOrder,
@@ -19,6 +20,18 @@ import {
   targetLevel,
   targetName,
 } from './read.js';
+import { telegraphFor } from '../../aim-model.js';
+
+function telegraphTenths(world, botId) {
+  let tg = null;
+  try {
+    tg = telegraphFor(world, botId);
+  } catch {
+    tg = null;
+  }
+  if (!tg) return [0, 0];
+  return [extraTenths(tg.lock * 10), extraTenths(tg.wind * 10)];
+}
 
 function say(world, p, text) {
   if (!world || !world.fx || typeof world.fx.push !== 'function') return;
@@ -63,12 +76,7 @@ function scanBlocked(world, me) {
 }
 
 function threatText(world, me, q) {
-  return MSG.scan(
-    targetName(q),
-    targetLevel(q),
-    primaryType(world, q),
-    bestEff(world, me, q)
-  );
+  return MSG.scan(targetName(q), targetLevel(q), primaryType(world, q), bestEff(world, me, q));
 }
 
 export function input(world, p, msg) {
@@ -125,18 +133,8 @@ function livingHumans(world) {
 }
 
 export function threatRow(world, p, q) {
-  return [
-    p.id,
-    q.id,
-    roundCoord(q.x),
-    roundCoord(q.y),
-    (q.lvl) | 0,
-    roundCoord(q.hp),
-    roundCoord(q.mh),
-    q.boss ? 1 : 0,
-    bestEff(world, p, q),
-    primaryType(world, q),
-  ];
+  const extra = telegraphTenths(world, q?.id);
+  return [p.id, q.id, roundCoord(q.x), roundCoord(q.y), q.lvl | 0, roundCoord(q.hp), roundCoord(q.mh), q.boss ? 1 : 0, bestEff(world, p, q), primaryType(world, q), extra[0], extra[1]];
 }
 
 export function snapshot(world) {
@@ -155,4 +153,3 @@ export function snapshot(world) {
 export function init(world) {
   stateOf(world);
 }
-
