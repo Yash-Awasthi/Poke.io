@@ -26,12 +26,32 @@ export function WorldCoreState(Base = class {}) {
      * @param {any} data the fetched game data (`data/game.json` or a fixture)
      * @param {{seed?: number, wilds?: number, mode?: string, quiet?: boolean, teams?: boolean, tier?: string, events?: boolean, trainers?: boolean, story?: boolean, mapFeatures?: boolean, herds?: boolean}} [opts]
      */
-    constructor(
-      data,
-      { seed = randomSeed(), wilds = WILDS, mode = 'ffa', quiet = false, teams = false, tier = 'normal', events = true, trainers = false, story = true, mapFeatures = true, herds = true } = {},
-    ) {
+    constructor(data, opts = {}) {
+      const { seed = randomSeed(), wilds = WILDS, mode = 'ffa', quiet = false, teams = false, tier = 'normal', events = true, trainers = false, story = true, mapFeatures = true, herds = true } = opts && typeof opts === 'object' ? opts : {};
       super();
       this.d = prep(data);
+      // Effective world options (including unknown feature opts) are exposed for feature modules
+      // through the generic `world.opts` seam; non-enumerable so world own-key parity is preserved
+      // and they are never serialized into snapshots.
+      Object.defineProperty(this, 'opts', {
+        value: {
+          ...(opts && typeof opts === 'object' ? opts : {}),
+          seed,
+          wilds,
+          mode,
+          quiet: !!quiet,
+          teams: !!teams,
+          tier: BOT_TIERS[tier] ? tier : 'normal',
+          events: events !== false,
+          trainers: trainers === true,
+          story: story !== false,
+          mapFeatures: mapFeatures !== false,
+          herds: herds !== false,
+        },
+        enumerable: false,
+        writable: false,
+        configurable: true,
+      });
       this.seed = seed;
       // Every random choice below draws from this stream, so a seed plus an input log is a replay.
       this.rand = rng(seed);
