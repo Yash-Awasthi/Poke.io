@@ -12,7 +12,7 @@ const NAMES = [
 ];
 const READ_NAMES = NAMES.slice(0, 16);
 const SCAN_NAMES = NAMES.slice(16);
-const CUTS = { read: [[1, 205]], scan: [[206, 341]] };
+const CUTS = { read: [[1, 210]], scan: [[211, 365]] };
 
 function cutSet(ranges) {
   const out = new Set();
@@ -41,29 +41,28 @@ function makeWorld() {
   return { world, human, wild };
 }
 
-test('parts partition old lines 1-205 / 206-341, no gap or overlap', () => {
+test('parts partition old lines 1-210 / 211-365, no gap or overlap', () => {
   const r = cutSet(CUTS.read);
   const s = cutSet(CUTS.scan);
   for (const i of r) assert.ok(!s.has(i), `overlap at ${i}`);
   const covered = [...new Set([...r, ...s])].sort((a, b) => a - b);
   const expected = [];
-  for (let i = 1; i <= 341; i++) expected.push(i);
+  for (let i = 1; i <= 365; i++) expected.push(i);
   assert.deepEqual(covered, expected);
-  assert.deepEqual(CUTS.read, [[1, 205]]);
-  assert.deepEqual(CUTS.scan, [[206, 341]]);
+  assert.deepEqual(CUTS.read, [[1, 210]]);
+  assert.deepEqual(CUTS.scan, [[211, 365]]);
 
   const readLines = linesOf('../shared/features/parts/threat-marker/read.js');
-  assert.equal(readLines.length, 205);
+  assert.equal(readLines.length, 210);
   assert.equal(readLines[0], "import { typeMul, sameTeam } from '../../../rules.js';");
   assert.equal(readLines[2], "export const ID = 'threat-marker';");
-  assert.equal(readLines[29], 'export const H = new WeakMap();');
-  assert.equal(readLines[203], '}');
-  assert.equal(readLines[204], '');
+  assert.equal(readLines[35], 'export const H = new WeakMap();');
+  assert.equal(readLines[209], '}');
 
   const scanLines = linesOf('../shared/features/parts/threat-marker/scan.js');
   const start = scanLines.indexOf('function say(world, p, text) {');
   assert.ok(start > 0);
-  assert.equal(scanLines.length - start, 136);
+  assert.equal(scanLines.length - start, 120);
   assert.equal(scanLines[start - 1], '');
   assert.equal(scanLines[0], 'import {');
 
@@ -113,7 +112,7 @@ test('snapshot keeps { t: rows } shape and MAX_ROWS cap', () => {
   const { world } = makeWorld();
   const snap = parent.snapshot(world);
   assert.deepEqual(Object.keys(snap), ['t']);
-  assert.deepEqual(snap, { t: [['h1', 'w1', 120, 104, 5, 20, 30, 0, 1, 'electric']] });
+  assert.deepEqual(snap, { t: [['h1', 'w1', 120, 104, 5, 20, 30, 0, 1, 'electric', 0, 0]] });
   assert.equal(parent.MAX_ROWS, 8);
 
   const cap = { time: 0, fx: [], players: new Map(), d: { pokemon: {} } };

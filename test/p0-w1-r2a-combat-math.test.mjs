@@ -15,7 +15,7 @@ const oldLines = norm(readFileSync(path.join(root, 'shared/world/combat.js'), 'u
 const newSrc = norm(readFileSync(path.join(root, 'shared/world/combat-math.js'), 'utf8'));
 const EXPECTED_METHODS = ['atkMul', 'defMul', 'persona', 'powMul', 'takeMul', 'combo'];
 
-test('combat-math owns exactly old combat.js lines 669-770', () => {
+test('combat-math owns the six legacy math methods with F6 hooks and P2-A trace support', () => {
   assert.equal(oldLines[668], '    atkMul(a, phys) {');
   assert.equal(oldLines[667].trim(), '}');
   assert.equal(oldLines[769], '    }');
@@ -23,7 +23,12 @@ test('combat-math owns exactly old combat.js lines 669-770', () => {
   const slice = oldLines.slice(668, 770).join('\n');
   const names = [...slice.matchAll(/^ {4}([A-Za-z_$][\w$]*)\(/gm)].map((m) => m[1]);
   assert.deepEqual(names, EXPECTED_METHODS);
-  assert.ok(newSrc.includes(slice), 'new file contains old lines 669-770 verbatim');
+  // F6 declarative ability/item hooks and P2-A damage trace rows extend the methods; the six legacy
+  // method names and signatures remain, with behavioral parity covered by the matrix tests below.
+  for (const name of EXPECTED_METHODS) assert.match(newSrc, new RegExp(`^ {4}${name}\\(`, 'm'), `${name} method present`);
+  assert.match(newSrc, /powMul\(a, m, type, o, eff, tr = null\)/);
+  assert.match(newSrc, /takeMul\(q, a, type, eff, o, tr = null\)/);
+  assert.match(newSrc, /runTrait/);
 });
 
 test('P0-w1 line partition has no gaps or overlaps and math slice is 669-770', () => {

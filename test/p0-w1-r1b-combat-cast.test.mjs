@@ -16,6 +16,36 @@ const methodNames = src => [...src.matchAll(METHOD_RE)].map(m => m[1]);
 // F2 routes the five old rand() sites through labeled roll seams; normalize them for slice parity.
 const normRoll = src => src.replace(/this\.roll\('[^']*', '[^']*', '[^']*'\)/g, 'this.rand()');
 
+// P2-B adds a cast fx row and P1-F1 adds heal/spawn bus seams; normalize declared seams for slice parity.
+const normCast = src => {
+  let out = normRoll(src);
+  out = out.replace(
+    /      this\.fx\.push\(\{\n        k: 'cast',\n(?:        [^\n]*\n)+      \}\);\n/,
+    ''
+  );
+  out = out.replace(
+    `        const res = busEmit(this, 'heal', { id: p.id, v: m.hl, by: p.id, kind: 'move', move: name });
+        const rv = res.payload?.v;
+        const hl = Number.isFinite(rv) && rv > 0 ? rv : m.hl;
+        if (!res.vetoed) for (const t of targets) this.applyHot(t, name, hl, p);`,
+    '        for (const t of targets) this.applyHot(t, name, m.hl, p);'
+  );
+  out = out.replace(
+    `      for (const p of ts) {
+        if (p.bot) continue;
+        if (busEmit(this, 'spawn', { id: p.id, round: this.round, bot: !!p.bot }).vetoed) continue;
+        this.reset(p, p.pref);
+      }
+      for (const p of ts) {
+        if (!p.bot) continue;
+        if (busEmit(this, 'spawn', { id: p.id, round: this.round, bot: !!p.bot }).vetoed) continue;
+        this.spawnTiered(p);
+      }`,
+    '      for (const p of ts) if (!p.bot) this.reset(p, p.pref);\n      for (const p of ts) if (p.bot) this.spawnTiered(p);'
+  );
+  return out;
+};
+
 const CAST_FROM = 280;
 const CAST_TO = 668;
 const METHOD_SLICES = [
@@ -32,7 +62,7 @@ const oldLines = splitLines(oldSource);
 const castSource = read('shared/world/combat-cast.js');
 const castLines = splitLines(castSource);
 
-const castNormLines = splitLines(normRoll(castSource));
+const castNormLines = splitLines(normCast(castSource));
 
 test('combat.js slice partition covers lines 1-1080 with no gaps or overlaps', () => {
   assert.equal(oldLines.length, 1080, 'combat.js baseline is 1080 lines');
@@ -77,6 +107,7 @@ test('factory wrapper contract, imports and method set', () => {
     ['../fieldWeather.js', ['FIELD_WEATHER', 'weatherKind']],
     ['../terrainCombat.js', ['ENV']],
     ['./combat-util.js', ['HEAL_ONE', 'HEAL_ALL']],
+    ['../event-bus.js', ['busEmit']],
   ]);
   const seen = new Map();
   for (const [, names, from] of castSource.matchAll(importRe)) {

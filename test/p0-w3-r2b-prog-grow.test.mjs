@@ -20,9 +20,22 @@ const SLICES = [
   ['prog-grow.js', 535, 747],
 ];
 
-test('prog-grow source is exactly legacy progression.js lines 535-747', () => {
+test('prog-grow source is exactly legacy progression.js lines 535-747 modulo the featureHoldEvo seam', () => {
   const legacy = splitLines(readFileSync(legacyUrl, 'utf8'));
-  const grow = splitLines(readFileSync(growUrl, 'utf8'));
+  const GROW_SEAM = [
+    '      let held = false;',
+    "      if (evo && typeof this.featureHoldEvo === 'function') {",
+    '        try {',
+    '          held = this.featureHoldEvo(p, evo) === true;',
+    '        } catch {',
+    '          held = false;',
+    '        }',
+    '      }',
+    '      if (evo && !held) this.evolve(p, evo.to);',
+  ].join('\n');
+  const growSrc = readFileSync(growUrl, 'utf8').replace(/\r\n/g, '\n');
+  assert.ok(growSrc.includes(GROW_SEAM), 'featureHoldEvo seam present');
+  const grow = splitLines(growSrc.replace(GROW_SEAM, '      if (evo) this.evolve(p, evo.to);'));
   const covered = new Set();
   let expectedStart = 1;
   for (const [name, start, end] of SLICES) {

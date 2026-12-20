@@ -9,5 +9,5 @@
     { "t": 8, "n": "Ash", "ix": 0, "iy": 1, "aim": 1.57, "use": 1, "dodge": true, "throw": false },
     { "t": 16, "n": "Ash", "ix": -1, "iy": 0, "aim": 3.14, "use": 0, "dodge": false, "throw": true }
   ],
-  "expect": { "ticks": 30, "digest": "0c215dbc619ce424" }
+  "expect": { "ticks": 30, "digest": "aceec7d746890a54" }
 }

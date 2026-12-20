@@ -6,7 +6,7 @@ import { init as initLedger, input, ledgerOf, snapshot } from '../shared/feature
 const TAGS = new Set(['combat', 'award', 'ai', 'spawn', 'world', 'progress']);
 const OWNED = {
   'combat-cast.js': { consumer: 'combat-cast', labels: ['status', 'multi-hit', 'spawn', 'zone'], count: 5 },
-  'combat-hit.js': { consumer: 'combat-hit', labels: ['accuracy', 'crit', 'damage-roll', 'status', 'secondary'], count: 8 },
+  'combat-hit.js': { consumer: 'combat-hit', labels: ['accuracy', 'crit', 'damage-roll', 'status', 'secondary'], count: 9 },
   'combat-reward.js': { consumer: 'combat-reward', labels: ['drop', 'award'], count: 2 },
   'ai-spawn.js': { consumer: 'ai-spawn', labels: ['spawn'], count: 18 },
   'ai-behave.js': { consumer: 'ai-behave', labels: ['ai'], count: 10 },

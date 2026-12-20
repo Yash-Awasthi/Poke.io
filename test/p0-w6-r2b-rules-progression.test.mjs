@@ -78,7 +78,7 @@ test('part files keep the original rules.js contract and partition its 50 legacy
   // F3 reformatted rules-arena.js and appended helpers to rules-core/rules-arena; progression and bots stay line-stable.
   assert.ok(readLines('shared/rules-core.js').length >= 147, 'core keeps its legacy slice and F3 helpers');
   assert.equal(readLines('shared/rules-progression.js').length, 82);
-  assert.equal(readLines('shared/rules-bots.js').length, 14);
+  assert.equal(readLines('shared/rules-bots.js').length, 16);
   assert.ok(readLines('shared/rules-arena.js').length >= 12, 'arena keeps its legacy slice and F3 helpers');
   assert.deepEqual(declaredNames(readLines('shared/rules-bots.js')), BOTS_NAMES);
   assert.deepEqual(declaredNames(readLines('shared/rules-arena.js')), ARENA_NAMES);
