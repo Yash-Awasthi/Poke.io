@@ -210,3 +210,91 @@ export function pickAbility(list = []) {
   const PICK_FIRST = { 'arena-trap': 1, 'rain-dish': 1, 'ice-body': 1, 'dry-skin': 1, unaware: 1 };
   return (ok.find(([n, h]) => !h && PICK_FIRST[n]) || ok.find(a => !a[1]) || ok[0] || list.find(a => !a[1]) || list[0] || [''])[0];
 }
+
+// Hook compile map (P1-F6-2a): sparse id -> { hook: { flag: value } } derived from flat ABIL flags.
+// Read-only consumption by trait-forge; no new ability rows. Unmapped flags stay on the flat path.
+const ABIL_HOOK_OF = Object.freeze({
+  weather: 'onStart',
+  intimidate: 'onStart',
+  immune: 'onBeforeHit',
+  absorb: 'onBeforeHit',
+  noStatus: 'onBeforeHit',
+  resist: 'onBeforeHit',
+  multiscale: 'onBeforeHit',
+  filter: 'onBeforeHit',
+  furCoat: 'onBeforeHit',
+  iceScales: 'onBeforeHit',
+  fluffy: 'onBeforeHit',
+  noCrit: 'onBeforeHit',
+  superLuck: 'onBeforeHit',
+  marvel: 'onBeforeHit',
+  evio: 'onBeforeHit',
+  spd: 'onBeforeHit',
+  crit: 'onBeforeHit',
+  drySkin: 'onBeforeHit',
+  sturdy: 'onBeforeHit',
+  wonderGuard: 'onBeforeHit',
+  expert: 'onBasePower',
+  power: 'onBasePower',
+  atk: 'onBasePower',
+  spa: 'onBasePower',
+  pinch: 'onBasePower',
+  pinchAll: 'onBasePower',
+  adaptability: 'onBasePower',
+  guts: 'onBasePower',
+  technician: 'onBasePower',
+  sheerForce: 'onBasePower',
+  ironFist: 'onBasePower',
+  strongJaw: 'onBasePower',
+  toughClaws: 'onBasePower',
+  megaLauncher: 'onBasePower',
+  sharpness: 'onBasePower',
+  reckless: 'onBasePower',
+  sniper: 'onBasePower',
+  tintedLens: 'onBasePower',
+  boost: 'onBasePower',
+  protean: 'onBasePower',
+  solar: 'onBasePower',
+  contact: 'onDamagingHit',
+  spiky: 'onDamagingHit',
+  helmet: 'onDamagingHit',
+  gooey: 'onDamagingHit',
+  poisonTouch: 'onDamagingHit',
+  aftermath: 'onDamagingHit',
+  sash: 'onDamagingHit',
+  'focus-sash': 'onDamagingHit',
+  bell: 'onDamagingHit',
+  recoil: 'onDamagingHit',
+  rockHead: 'onDamagingHit',
+  serene: 'onDamagingHit',
+  stench: 'onDamagingHit',
+  speed: 'onModifySpeed',
+  speedBoost: 'onModifySpeed',
+  wSpeed: 'onModifySpeed',
+  quickFeet: 'onModifySpeed',
+  cd: 'onModifySpeed',
+  regen: 'onEnd',
+  rainDish: 'onEnd',
+  iceBody: 'onEnd',
+  poisonHeal: 'onEnd',
+  exp: 'onEnd',
+  magicGuard: 'onEnd',
+});
+
+function compileAbilityHooks(table) {
+  const out = {};
+  for (const id of Object.keys(table)) {
+    const src = table[id];
+    let hooks;
+    for (const flag of Object.keys(src)) {
+      const hook = ABIL_HOOK_OF[flag];
+      if (!hook) continue;
+      hooks ??= {};
+      (hooks[hook] ??= {})[flag] = src[flag];
+    }
+    if (hooks) out[id] = hooks;
+  }
+  return Object.freeze(out);
+}
+
+export const ABIL_HOOKS = compileAbilityHooks(ABIL);

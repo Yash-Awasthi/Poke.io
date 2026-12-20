@@ -16,3 +16,42 @@ export const HELD = {
   eviolite: { n: 'Eviolite', e: 'Def and Sp. Def +50% if it can still evolve', evio: 1 },
 };
 export const HELD_NAMES = Object.keys(HELD);
+
+// Hook compile map (P1-F6-2a): sparse id -> { hook: { flag: value } } derived from flat HELD flags.
+// Read-only consumption by trait-forge; no new item rows.
+const HELD_HOOK_OF = Object.freeze({
+  atk: 'onBasePower',
+  spa: 'onBasePower',
+  power: 'onBasePower',
+  expert: 'onBasePower',
+  regen: 'onEnd',
+  exp: 'onEnd',
+  sash: 'onDamagingHit',
+  'focus-sash': 'onDamagingHit',
+  bell: 'onDamagingHit',
+  helmet: 'onDamagingHit',
+  recoil: 'onDamagingHit',
+  crit: 'onBeforeHit',
+  evio: 'onBeforeHit',
+  spd: 'onBeforeHit',
+  cd: 'onModifySpeed',
+  speed: 'onModifySpeed',
+});
+
+function compileHeldHooks(table) {
+  const out = {};
+  for (const id of Object.keys(table)) {
+    const src = table[id];
+    let hooks;
+    for (const flag of Object.keys(src)) {
+      const hook = HELD_HOOK_OF[flag];
+      if (!hook) continue;
+      hooks ??= {};
+      (hooks[hook] ??= {})[flag] = src[flag];
+    }
+    if (hooks) out[id] = hooks;
+  }
+  return Object.freeze(out);
+}
+
+export const HELD_HOOKS = compileHeldHooks(HELD);
