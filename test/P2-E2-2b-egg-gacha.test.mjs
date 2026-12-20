@@ -207,6 +207,9 @@ test('renders tickets, odds, pity bars, featured, batch grid and memoises DOM', 
     assert.equal(root.children[0], child);
     assert.equal(doc.hud.all().filter(n => n.id === 'feat-egg-gacha').length, 1);
     assert.equal(sent.length, 3);
+    const stale = { ...mkState().state, f: {} };
+    onSnapshot(stale, mkF(frag));
+    assert.ok(panel(stale).textContent.includes('Tickets: 10'));
   });
 });
 

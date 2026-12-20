@@ -467,7 +467,7 @@ export function panel(state) {
     if (isObj(state)) {
       UI.state = state;
       UI.localNear = detectNear(state);
-      if (isObj(state.f)) sync(state, state.f);
+      if (isObj(state.f) && Object.prototype.hasOwnProperty.call(state.f, FRAG)) sync(state, state.f);
     }
     const root = ensureRoot(doc);
     if (!root) return null;
