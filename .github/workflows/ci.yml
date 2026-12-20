@@ -25,6 +25,9 @@ jobs:
       - name: 'Install (no data download: the tests use the committed fixture)'
         run: npm ci
 
+      - name: Generate feature indexes
+        run: node tools/gen-features.mjs
+
       - name: Audit for high and critical advisories
         run: npm audit --audit-level=high
 
@@ -36,6 +39,9 @@ jobs:
 
       - name: Type-check the simulation (tsc --checkJs)
         run: npm run typecheck
+
+      - name: Smoke feature registry
+        run: node tools/smoke-features.mjs
 
       - name: Test (10 s message fuzz included)
         run: npm test
