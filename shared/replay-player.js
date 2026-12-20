@@ -25,6 +25,11 @@ export function makeReplay({ seed, players, log, bots = 0, mode = 'ffa', dt = DE
 
 export const encodeReplay = replay => JSON.stringify(replay);
 
+function checkSeqFields(o, where) {
+  if (!o || typeof o !== 'object') return;
+  for (const k of ['q', 'e']) if (o[k] !== undefined && (!Number.isInteger(o[k]) || o[k] < 0)) throw new Error(`replay ${where} has invalid ${k}`);
+}
+
 export function decodeReplay(text) {
   let replay;
   try {
@@ -37,12 +42,16 @@ export function decodeReplay(text) {
   if (!Array.isArray(replay.players) || !replay.players.length) throw new Error('replay has no players');
   if (!Array.isArray(replay.log)) throw new Error('replay has no input log');
   if (!(replay.dt > 0 && replay.dt < 1)) throw new Error(`replay tick length ${replay.dt} is out of range`);
+  for (const f of replay.log) checkSeqFields(f, 'input frame');
   if (replay.actions !== undefined) {
     if (!Array.isArray(replay.actions)) throw new Error('replay actions must be a list');
     for (const a of replay.actions) {
       if (!a || typeof a !== 'object' || !Number.isInteger(a.t) || a.t < 0 || typeof a.n !== 'string' || !a.n || !a.m || typeof a.m !== 'object' || typeof a.m.t !== 'string') {
         throw new Error('replay has a malformed action entry');
       }
+      checkSeqFields(a, 'action entry');
+      checkSeqFields(a.m, 'action message');
+      checkSeqFields(a.m.i, 'action input');
     }
   }
   return replay;
@@ -55,6 +64,8 @@ export function decodeReplay(text) {
 export function applyReplayAction(w, p, m) {
   if (!w || !p || !m || typeof m !== 'object') return false;
   switch (m.t) {
+    case 'in':
+      return m.i && typeof m.i === 'object' && typeof w.setInput === 'function' ? w.setInput(p, m.i) : false;
     case 'race':
       if (typeof w.startCircuit !== 'function' || typeof w.startRace !== 'function') return false;
       return m.op === 'circuit' ? w.startCircuit(p) : m.op === 'start' ? w.startRace(p) : false;
@@ -113,7 +124,10 @@ export function playReplay(data, replay) {
     const f = replay.log[frame];
     const p = byName.get(f.n);
     if (!p) throw new Error(`replay frame names unknown player ${f.n}`);
-    w.setInput(p, { ix: f.ix, iy: f.iy, aim: f.aim, use: f.use, dodge: f.dodge, throw: f.throw });
+    const inp = { ix: f.ix, iy: f.iy, aim: f.aim, use: f.use, dodge: f.dodge, throw: f.throw };
+    if (f.q !== undefined) inp.q = f.q;
+    if (f.e !== undefined) inp.e = f.e;
+    w.setInput(p, inp);
     w.tick(replay.dt);
     w.flush();
   }

@@ -8,6 +8,31 @@ const CORR_FLOOR = 6; // world units: below this a correction is smaller than th
 const CORR_BLEND = 12; // per-second rate a blended correction is eased out at
 const EXTRAP_MAX = 0.25; // seconds: how far a stale snapshot is extrapolated before it counts as lost
 const BACKLOG = 96; // FX_CAPS.backlog: keep at most 96 unrendered fx events, dropping oldest
+const ERR_CAP = 8; // typed server errors kept for HUD hints
+const ERR_TEXT = {
+  'stale-epoch': 'Respawned: stale input dropped.',
+  'duplicate-q': 'Input already applied.',
+  'bad-input': 'Invalid input ignored.',
+  'tick-window': 'Input out of time window.',
+  illegal: 'Action not legal.',
+  'unknown-action': 'Unknown action ignored.',
+};
+
+export function errText(c) {
+  return (typeof c === 'string' && Object.hasOwn(ERR_TEXT, c) && ERR_TEXT[c]) || ERR_TEXT['bad-input'];
+}
+
+const nonNegInt = v => Number.isInteger(v) && v >= 0;
+
+export function normalizeErr(m) {
+  const src = m && typeof m === 'object' ? m : {};
+  const c = typeof src.c === 'string' && Object.hasOwn(ERR_TEXT, src.c) ? src.c : 'bad-input';
+  const out = { c, text: errText(c) };
+  if (nonNegInt(src.q)) out.q = src.q;
+  if (nonNegInt(src.e)) out.e = src.e;
+  if (nonNegInt(src.n)) out.n = src.n;
+  return out;
+}
 
 // The local player is drawn where the client predicts it, not where the last snapshot (one link behind) put it.
 // Speed comes from the snapshots themselves: the projection of the authoritative motion on the held input direction.
@@ -114,6 +139,10 @@ export class Net {
     this.lastCorrection = this.predict.lastCorrection;
     this.tick = undefined; // the last tick the orb mirror is complete to
     this.seen = 0; // the newest tick a snapshot has named
+    this.q = 0; // monotonic input sequence, kept across respawns
+    this.epoch = 0; // input epoch; bumped on respawn or a scene change
+    this.errors = []; // last ERR_CAP typed server errors
+    this.lastErr = null;
   }
 
   connect(name, sp, opts) {
@@ -132,6 +161,7 @@ export class Net {
           this.map = genMap(m.seed);
           this.towns = this.map.towns;
           this.mode = m.mode;
+          this.epoch = Number.isInteger(m.epoch) && m.epoch >= 0 ? m.epoch : 0;
           for (const o of m.orbs) this.orbs.set(o.id, o);
           resolve();
         } else if (m.t === 's') {
@@ -161,9 +191,29 @@ export class Net {
           for (const o of m.a || []) this.orbs.set(o.id, o);
           for (const id of m.r || []) this.orbs.delete(id);
           this.tick = this.seen;
+        } else if (m.t === 'err') {
+          this.handleErr(m);
         } else if (m.t === 'chat') this.onChat(m);
       };
     });
+  }
+
+  handleErr(m) {
+    const err = normalizeErr(m);
+    this.errors.push(err);
+    if (this.errors.length > ERR_CAP) this.errors.splice(0, this.errors.length - ERR_CAP);
+    this.lastErr = err;
+    if (Number.isInteger(err.e) && err.e >= 0) this.epoch = err.e;
+    try {
+      if (typeof this.onChat === 'function') this.onChat({ t: 'err', c: err.c, q: err.q, e: err.e, n: err.n, s: err.text });
+    } catch {
+      // A broken chat sink must not break the socket handler.
+    }
+  }
+
+  clearErrors() {
+    this.errors.length = 0;
+    this.lastErr = null;
   }
 
   send(o) {
@@ -179,13 +229,19 @@ export class Net {
     if (now - (this.lastSent || 0) < 33) return;
     this.lastKey = key;
     this.lastSent = now;
-    this.send({ t: 'in', ...i });
+    this.q += 1;
+    this.send({ t: 'in', ...i, q: this.q, n: Number.isInteger(this.seen) ? this.seen : 0, e: this.epoch });
   }
   learn(slot) {
     this.send({ t: 'learn', slot });
   }
   respawn(sp, opts) {
     this.send({ t: 'respawn', sp, opts });
+    this.epoch += 1;
+  }
+  bumpEpoch() {
+    this.epoch += 1;
+    return this.epoch;
   }
   swap(i) {
     this.send({ t: 'swap', i });
