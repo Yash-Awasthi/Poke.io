@@ -4,77 +4,10 @@
 // shared/world/combat.js hit() without editing either file. The registry
 // feature never draws RNG and only reads player state; on a malformed damage
 // event it pushes a txt warning to the attacker and one feed warning per reason.
-import { calcDamage } from '../rules.js';
-
-const MAX_N = 1e9;
-const DMG_FX = 'dmg';
-
-export function clamp01(v) {
-  return Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0;
-}
-
-export function num(v, fallback) {
-  return Number.isFinite(v) ? v : fallback;
-}
-
-// Damage roll using the combat 0.85..1.0 factor: mul is scaled by
-// (0.85 + 0.15 * roll) before calcDamage so the result matches a real hit at
-// roll 1. Inputs are sanitized (level 1..100, power/atk/def/mul non-negative
-// defaults, roll clamped to [0, 1]). Always returns an integer >= 1.
-export function damageRoll(lvl, power, atk, def, mul = 1, roll = 0.85) {
-  const L = Math.max(1, Math.min(100, Math.floor(num(lvl, 5))));
-  const pw = Math.max(0, num(power, 50));
-  const a = Math.max(1, num(atk, 50));
-  const d = Math.max(1, num(def, 50));
-  const m = Math.max(0, num(mul, 1));
-  const factor = 0.85 + 0.15 * clamp01(roll);
-  return calcDamage(L, pw, a, d, m * factor);
-}
-
-// Accuracy check: acc <= 0 always hits (matches combat data where ac: 0 means
-// always hits); otherwise compares clamp01(roll) * 100 < acc. With roll uniform
-// on [0, 1) the hit probability for acc in (0, 100] equals acc / 100. Strict
-// '<' means acc 100 still misses at roll = 1 (outside the [0, 1) roll range).
-export function accuracyHit(acc, roll = 0.5) {
-  const ac = num(acc, 0);
-  if (ac <= 0) return true;
-  return clamp01(roll) * 100 < ac;
-}
-
-// Returns a new array ordered by prio desc, speed desc, seq asc, id asc.
-// Missing keys default to 0; ties are fully broken by seq then id, and the
-// underlying sort is stable for rows with identical keys. Input is not mutated.
-export function orderActions(actions) {
-  const rows = Array.isArray(actions) ? actions : [];
-  return rows
-    .map(row => {
-      const o = row && typeof row === 'object' ? row : {};
-      const rawId = o.id === undefined || o.id === null ? 0 : o.id;
-      return {
-        row,
-        prio: num(o.prio, 0),
-        speed: num(o.speed, 0),
-        seq: num(o.seq, 0),
-        id: String(rawId),
-      };
-    })
-    .sort((a, b) => b.prio - a.prio || b.speed - a.speed || a.seq - b.seq || a.id.localeCompare(b.id))
-    .map(x => x.row);
-}
-
-// Validates a combat damage fx { k: 'dmg', id, by, v, e, c }. Returns null when
-// valid, else a short reason string: 'ev' (not a damage event), 'v' (damage not
-// a finite non-negative integer), 'e' (effectiveness outside 0..8), 'c' (crit
-// flag not 0/1/undefined) or 'cap' (damage exceeds ceil(targetMh * 1.5), which
-// tolerates the per-hit overkill/cap used by combat).
-export function checkDamageEvent(ev, targetMh = Infinity) {
-  if (!ev || typeof ev !== 'object' || ev.k !== DMG_FX) return 'ev';
-  if (!Number.isFinite(ev.v) || ev.v < 0 || Math.floor(ev.v) !== ev.v) return 'v';
-  if (!Number.isFinite(ev.e) || ev.e < 0 || ev.e > 8) return 'e';
-  if (!(ev.c === 0 || ev.c === 1 || ev.c === undefined)) return 'c';
-  if (Number.isFinite(targetMh) && targetMh > 0 && ev.v > Math.ceil(targetMh * 1.5)) return 'cap';
-  return null;
-}
+import { MAX_N, DMG_FX } from './parts/battle-props/math.js';
+import { checkDamageEvent } from './parts/battle-props/check.js';
+export { clamp01, num, damageRoll, accuracyHit, orderActions } from './parts/battle-props/math.js';
+export { checkDamageEvent } from './parts/battle-props/check.js';
 
 const S = new WeakMap();
 
