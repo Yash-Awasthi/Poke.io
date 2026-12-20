@@ -2071,7 +2071,15 @@ label {
     left: 148px;
     right: 8px;
     width: auto;
+    padding: 6px 8px;
     transform: translateY(-8px);
+  }
+  #areaSign b,
+  #areaSign span {
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   #areaSign.show {
     transform: translateY(0);
