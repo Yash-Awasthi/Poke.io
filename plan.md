@@ -1195,3 +1195,19 @@ baseline; live browser QA desktop + 360x640 (boot menu, HUD, panels hidden defau
 trigger per new feature, zero page/console errors); `docs/REPO_SYNTHESIS.md` filled with measured impact;
 CONSOLIDATED rows/subitems ticked `verified-here:`; BR-13/BR-15 ticked only then; no leftover worktrees/branches
 or temp/generated artifacts; final `.loop/state.md`.
+
+## Playtest notes - future work (2026-12-20)
+
+Clear instructions from the latest playtest. These are deferred follow-up items, not implemented yet.
+
+1. **Fast pace and HUD decluttering:** the game feels too fast-paced and the screen is too bloated with things. Reduce on-screen clutter and simplify the play view so a new player can actually play without visual overload.
+2. **Evolution level UI:** change the evolution level UI; the note marks it as not needed as-is (defer until the owner confirms the replacement layout).
+3. **Fixed attack values and level-up growth:** attacks must use fixed values, not percentages. Level-ups must automatically increase health and other stats, and also award additional stat points.
+4. **Release a Pokemon:** add a feature to release a Pokemon from the player's collection/party.
+5. **Type/ability traversal rules:** Flying-type Pokemon can move through anything except caves; Water-type Pokemon can go through water; Ghost-type Pokemon can go anywhere; any Pokemon with the ability to fly can traverse rivers and forest areas.
+6. **Move tracking and panels to menus:** put all tasks/tracking and related panels into the pause menu and the starting screen. Remove unwanted widgets from gameplay HUD; the screen is heavily crowded and was hard to play.
+7. **Slower evolution:** evolution currently happens too fast. Let stats increase as usual through level-ups, but require more time before evolution.
+8. **Berry stat bonuses:** berries have random colors; each berry color increases a particular stat and grants a bit of EXP.
+9. **Baseline berry/stat growth:** berries always increase basic stats, and level-ups additionally grant extra stat points.
+10. **Pause-menu shop and evolution stones:** allow opening a shop from the pause menu to buy evolution stones. Stones force evolution: they unlock moves, but do not increase stats; stats continue to follow the normal level-up trend.
+11. **Natural vs. forced evolution stats:** natural evolution significantly increases stats. Forced evolution does not raise stats at all and only unlocks attack moves; instead it grants an "enlightenment" marker at the level where the Pokemon was supposed to evolve naturally, which later gives the usual evolution stat gains at that level.
