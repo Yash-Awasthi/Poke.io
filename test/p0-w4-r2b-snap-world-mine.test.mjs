@@ -169,11 +169,12 @@ test('split mixins match legacy WorldSnapshot snapshot() and mine(p) JSON, keys 
   }
 
   if (hasFull) {
-    // F2 added the serialisable rng state ({main, streams}) to snapshot(); digests/bounds re-baselined.
-    assert.equal(sha16(bSnap), '811b653314a57a96');
+    // F2 added the serialisable rng state ({main, streams}) to snapshot(); P2-A adds arena-soft/move-fx f keys;
+    // digests/bounds re-baselined.
+    assert.equal(sha16(bSnap), 'e91f2e0c5e7c5719');
     assert.equal(sha16(bMine), 'e8ea8d031eec1d01');
-    assert.equal(Buffer.byteLength(JSON.stringify(bSnap)), 7937);
-    assert.equal(Object.keys(bSnap.f).length, 59);
-    assert.equal(Buffer.byteLength(JSON.stringify(bSnap.f)), 3663);
+    assert.equal(Buffer.byteLength(JSON.stringify(bSnap)), 7990);
+    assert.equal(Object.keys(bSnap.f).length, 61);
+    assert.equal(Buffer.byteLength(JSON.stringify(bSnap.f)), 3716);
   }
 });

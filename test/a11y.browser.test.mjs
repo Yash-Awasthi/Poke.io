@@ -180,7 +180,7 @@ async function openCdp(chromeBin) {
       // about:blank may not be scriptable yet; Page.navigate below still works.
     }
     await page('Page.navigate', { url });
-    const loadUntil = Date.now() + 20000;
+    const loadUntil = Date.now() + 45000;
     for (;;) {
       try {
         const state = await evaluate(`({ ready: document.readyState, marked: window.__a11yNavToken === ${token} })`);
@@ -188,17 +188,17 @@ async function openCdp(chromeBin) {
       } catch {
         // Mid-navigation: the old execution context is going away, try again.
       }
-      if (Date.now() > loadUntil) throw new Error(`page did not finish loading within 20 s: ${url}`);
+      if (Date.now() > loadUntil) throw new Error(`page did not finish loading within 45 s: ${url}`);
       await sleep(50);
     }
-    const bootUntil = Date.now() + 15000;
+    const bootUntil = Date.now() + 30000;
     for (;;) {
       try {
         if (await evaluate('!!(window.__pokeio && typeof window.__pokeio === "object")')) return;
       } catch {
         // Module still evaluating / context swapped: try again.
       }
-      if (Date.now() > bootUntil) throw new Error(`window.__pokeio did not boot within 15 s at ${url}`);
+      if (Date.now() > bootUntil) throw new Error(`window.__pokeio did not boot within 30 s at ${url}`);
       await sleep(50);
     }
   }

@@ -8,7 +8,7 @@ import { angDiff } from '../shared/world/util.js';
 
 const FULL = new URL('../data/game.json', import.meta.url);
 const data = JSON.parse(fs.readFileSync(fs.existsSync(FULL) ? FULL : new URL('./fixtures/game.fixture.json', import.meta.url)));
-const TIERS = ['easy', 'normal', 'hard'];
+const TIERS = ['easy', 'normal', 'hard', 'ace'];
 const SPECIES = 'charmander';
 const LEVEL = 20;
 const DT = 1 / 100;
@@ -59,7 +59,7 @@ function duel(seed, left, right) {
   return a.dead && b.dead ? 'draw' : a.dead ? 'right' : b.dead ? 'left' : 'draw';
 }
 
-test('three tiers expose only reaction and aim knobs', () => {
+test('four tiers expose only reaction and aim knobs', () => {
   assert.deepEqual(BOT_TIER_NAMES, TIERS);
   for (const tier of TIERS) {
     assert.deepEqual(Object.keys(BOT_TIERS[tier]).sort(), ['aim', 'react']);
@@ -68,11 +68,11 @@ test('three tiers expose only reaction and aim knobs', () => {
     assert.ok(BOT_TIERS[tier].aim >= 0, `${tier} aim ${BOT_TIERS[tier].aim}`);
   }
   const mean = tier => BOT_TIERS[tier].react[0] + BOT_TIERS[tier].react[1] / 2;
-  assert.ok(mean('easy') > mean('normal') && mean('normal') > mean('hard'));
-  assert.ok(BOT_TIERS.easy.aim > BOT_TIERS.hard.aim && BOT_TIERS.hard.aim > BOT_TIERS.normal.aim);
+  assert.ok(mean('easy') > mean('normal') && mean('normal') > mean('hard') && mean('hard') > mean('ace'));
+  assert.ok(BOT_TIERS.easy.aim > BOT_TIERS.hard.aim && BOT_TIERS.hard.aim > BOT_TIERS.ace.aim && BOT_TIERS.ace.aim > BOT_TIERS.normal.aim);
 });
 
-test('measured reaction time matches each tier and orders easy > normal > hard', () => {
+test('measured reaction time matches each tier and orders easy > normal > hard > ace', () => {
   const seen = {};
   for (const tier of TIERS) {
     const [lo, span] = BOT_TIERS[tier].react;
@@ -82,17 +82,20 @@ test('measured reaction time matches each tier and orders easy > normal > hard',
   }
   assert.ok(seen.easy > seen.normal + 0.05, `easy ${seen.easy} normal ${seen.normal}`);
   assert.ok(seen.normal > seen.hard + 0.05, `normal ${seen.normal} hard ${seen.hard}`);
+  assert.ok(seen.hard > seen.ace + 0.02, `hard ${seen.hard} ace ${seen.ace}`);
 });
 
 test('measured aim error is the configured uniform error', () => {
   const easy = aimError('easy');
   const normal = aimError('normal');
   const hard = aimError('hard');
+  const ace = aimError('ace');
   // Uniform +-aim has mean absolute error aim/2; normal is exact.
   assert.ok(Math.abs(easy - BOT_TIERS.easy.aim / 2) < 0.02, `easy ${easy}`);
   assert.equal(normal, 0);
   assert.ok(Math.abs(hard - BOT_TIERS.hard.aim / 2) < 0.005, `hard ${hard}`);
-  assert.ok(easy > hard && hard > normal);
+  assert.ok(Math.abs(ace - BOT_TIERS.ace.aim / 2) < 0.005, `ace ${ace}`);
+  assert.ok(easy > hard && hard > ace && ace > normal);
 });
 
 test('a tier changes no stat, move or level', () => {

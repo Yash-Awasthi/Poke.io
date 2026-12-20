@@ -77,8 +77,8 @@ test('rules-bots is standalone: no imports from rules.js or sibling rules-*.js',
   assert.equal(/require\s*\(/.test(src), false, 'no require');
 });
 
-test('BOT_TIERS tier key order is easy, normal, hard', () => {
-  assert.deepEqual(Object.keys(BOT_TIERS), ['easy', 'normal', 'hard']);
+test('BOT_TIERS tier key order is easy, normal, hard, ace', () => {
+  assert.deepEqual(Object.keys(BOT_TIERS), ['easy', 'normal', 'hard', 'ace']);
 });
 
 test('BOT_TIERS preserves exact react spreads and aim errors', () => {
@@ -86,8 +86,9 @@ test('BOT_TIERS preserves exact react spreads and aim errors', () => {
     easy: { react: [0.34, 0.14], aim: 0.5 },
     normal: { react: [0.15, 0.1], aim: 0 },
     hard: { react: [0.09, 0.05], aim: 0.04 },
+    ace: { react: [0.05, 0.03], aim: 0.015 },
   });
-  for (const tier of ['easy', 'normal', 'hard']) {
+  for (const tier of ['easy', 'normal', 'hard', 'ace']) {
     assert.equal(Array.isArray(BOT_TIERS[tier].react), true, `${tier}.react is an array`);
     assert.equal(BOT_TIERS[tier].react.length, 2, `${tier}.react has lo and span`);
     assert.deepEqual(Object.keys(BOT_TIERS[tier]).sort(), ['aim', 'react']);
@@ -113,13 +114,17 @@ test('easy, normal, hard ordering: easy is slowest and least accurate, hard fast
   assert.ok(aim('easy') > aim('normal'));
   assert.ok(aim('hard') > aim('normal'));
   assert.ok(aim('easy') > aim('hard'));
+  assert.ok(lo('hard') > lo('ace'));
+  assert.ok(span('hard') > span('ace'));
+  assert.ok(aim('hard') > aim('ace'));
+  assert.ok(aim('easy') > aim('ace'));
 });
 
-test('BOT_TIER_NAMES equals Object.keys(BOT_TIERS) and joins in easy,normal,hard order', () => {
+test('BOT_TIER_NAMES equals Object.keys(BOT_TIERS) and joins in easy,normal,hard,ace order', () => {
   assert.deepEqual(BOT_TIER_NAMES, Object.keys(BOT_TIERS));
-  assert.deepEqual([...BOT_TIER_NAMES], ['easy', 'normal', 'hard']);
-  assert.equal(BOT_TIER_NAMES.join(), 'easy,normal,hard');
-  assert.equal(BOT_TIER_NAMES.length, 3);
+  assert.deepEqual([...BOT_TIER_NAMES], ['easy', 'normal', 'hard', 'ace']);
+  assert.equal(BOT_TIER_NAMES.join(), 'easy,normal,hard,ace');
+  assert.equal(BOT_TIER_NAMES.length, 4);
 });
 
 test('BOT_FEEL is frozen with exact smart-bot feel values and keys', () => {
