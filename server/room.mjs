@@ -4,6 +4,7 @@ import { CANDY } from '../shared/candy.js';
 import { eggPouchDefaults, eggPouchEmpty } from '../shared/eggs.js';
 import { achievementPublicTitle } from '../shared/achievements.js';
 import { featureInput } from '../shared/features/registry.js';
+import { bumpEpoch, inputEpoch } from '../shared/world/core-input.js';
 
 // One snapshot, serialised once. Every entity becomes a string a single time; a client's message is then just a
 // filter over references plus a join, so a full room costs one serialisation per entity, not one per client.
@@ -81,6 +82,8 @@ export function unionDeltas(entries) {
 export const VIEW = 1800; // how far a client can see, in world units
 export const RATE = 60; // messages per second a client may send
 export const BURST = 90; // …and the burst allowed before it is cut off
+const INPUT_WINDOW_BACK = 120; // a client's last-seen tick may trail the server by this many ticks
+const INPUT_WINDOW_AHEAD = 2; // …and lead it by at most this many
 
 // Client intent is untrusted: only finite numbers inside the ranges the simulation expects reach the world.
 const num = (v, lo, hi, d = 0) => (Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d);
@@ -102,7 +105,8 @@ export function cleanOpts(o) {
 
 export function intent(m) {
   if (!Number.isFinite(m.ix) || !Number.isFinite(m.iy) || !Number.isFinite(m.aim)) return null;
-  return {
+  for (const k of ['q', 'n', 'e']) if (m[k] !== undefined && (!Number.isInteger(m[k]) || m[k] < 0)) return null;
+  const out = {
     ix: num(m.ix, -1, 1),
     iy: num(m.iy, -1, 1),
     aim: num(m.aim, -7, 7),
@@ -111,12 +115,20 @@ export function intent(m) {
     dodge: m.dodge === true,
     throw: m.throw === true || m.catch === true,
   };
+  for (const k of ['q', 'n', 'e']) if (m[k] !== undefined) out[k] = m[k];
+  return out;
+}
+
+// P1-F5 round 2 (#6 action oracle) replaces this gate: return a reason code string to reject, or null to accept.
+function defaultValidateInput() {
+  return null;
 }
 
 const REWARDS = new Set(['balls', 'candy', 'item', 'exp', 'egg']);
 
-export function createRoom({ world, mode = 'ffa', max = 30, bots = 20, view = VIEW, now = Date.now, log = console, daily = false }) {
+export function createRoom({ world, mode = 'ffa', max = 30, bots = 20, view = VIEW, now = Date.now, log = console, daily = false, validateInput = defaultValidateInput }) {
   const clients = new Map(); // socket → player entity
+  const clientState = new Map(); // socket → { epoch, lastQ }: survives socket attach and bumps with respawn
   const viewers = new Map(); // socket → { name, x, y }: a spectator has no entity, only a camera
   const stats = { rejectedInput: 0, rejectedMessage: 0, handlerErrors: 0 };
   let tableAt = -Infinity; // the first tick posts the daily table, then at most every 30 s
@@ -255,6 +267,7 @@ export function createRoom({ world, mode = 'ffa', max = 30, bots = 20, view = VI
   }
 
   function handleClose(ws) {
+    clientState.delete(ws);
     const v = viewers.get(ws);
     if (v) {
       viewers.delete(ws);
@@ -297,7 +310,7 @@ export function createRoom({ world, mode = 'ffa', max = 30, bots = 20, view = VI
         if (viewers.size >= max) return ws.close(1013, 'Server full');
         const at = leader() || { x: 0, y: 0 };
         viewers.set(ws, { name, x: at.x, y: at.y });
-        ws.send(JSON.stringify({ t: 'init', id: 0, seed: world.seed, mode, orbs: [...world.orbs.values()], spectate: true }));
+        ws.send(JSON.stringify({ t: 'init', id: 0, seed: world.seed, mode, orbs: [...world.orbs.values()], spectate: true, epoch: 0 }));
         broadcast({ t: 'chat', s: `${name} is watching.` });
         log.log(`+ ${name} (watching)`);
         return;
@@ -305,7 +318,9 @@ export function createRoom({ world, mode = 'ffa', max = 30, bots = 20, view = VI
       if (clients.size >= max) return ws.close(1013, 'Server full');
       const pl = world.addPlayer(name, String(m.sp), { opts: cleanOpts(m.opts) });
       clients.set(ws, pl);
-      ws.send(JSON.stringify({ t: 'init', id: pl.id, seed: world.seed, mode, orbs: [...world.orbs.values()] }));
+      const ep = inputEpoch(pl);
+      clientState.set(ws, { epoch: ep, lastQ: Number.isInteger(pl.lastQ) ? pl.lastQ : -1 });
+      ws.send(JSON.stringify({ t: 'init', id: pl.id, seed: world.seed, mode, orbs: [...world.orbs.values()], epoch: ep }));
       broadcast({ t: 'chat', s: `${name} joined the battle!` });
       log.log(`+ ${name} (${pl.id})`);
       fillBots();
@@ -319,18 +334,57 @@ export function createRoom({ world, mode = 'ffa', max = 30, bots = 20, view = VI
       if (!Number.isInteger(m.from) || m.from < 0) rejectMessage('malformed orbs');
       else if (open(ws)) ws.send(JSON.stringify(orbReply(m.from)));
     } else if (m.t === 'in') {
+      const cs = clientState.get(ws) || { epoch: inputEpoch(p), lastQ: Number.isInteger(p.lastQ) ? p.lastQ : -1 };
+      clientState.set(ws, cs);
       const i = intent(m);
-      if (i) world.setInput(p, i);
+      let code = null;
+      if (!i) code = 'bad-input';
+      else if (i.n !== undefined && (i.n < tickNo - INPUT_WINDOW_BACK || i.n > tickNo + INPUT_WINDOW_AHEAD)) code = 'tick-window';
+      else if (i.q !== undefined && i.q <= cs.lastQ) code = 'duplicate-q';
+      else if (i.e !== undefined && i.e !== cs.epoch) code = 'stale-epoch';
       else {
+        const why = validateInput(world, p, i);
+        if (typeof why === 'string' && why) code = why;
+      }
+      if (!code) {
+        const ok = world.setInput(p, i);
+        if (ok === false) {
+          const wEpoch = inputEpoch(p);
+          code = i.e !== undefined && i.e !== wEpoch ? 'stale-epoch' : 'duplicate-q';
+          cs.epoch = wEpoch;
+          cs.lastQ = Number.isInteger(p.lastQ) ? p.lastQ : -1;
+        } else if (i.q !== undefined) {
+          cs.lastQ = i.q;
+          actions.push({ t: tickNo, n: p.name, q: i.q, m: { t: 'in', i: { ...i } } });
+        }
+      }
+      if (code) {
         const n = ++stats.rejectedInput;
-        if (n <= 3 || n % 100 === 0) log.warn(`dropped malformed input (${n} total)`);
+        if (n <= 3 || n % 100 === 0) log.warn(`dropped malformed input (${n} total): ${code}`);
+        if (open(ws)) {
+          const q = Number.isInteger(m.q) && m.q >= 0 ? m.q : undefined;
+          ws.send(JSON.stringify({ t: 'err', c: code, ...(q !== undefined ? { q } : {}), e: cs.epoch, n: tickNo }));
+        }
       }
     } else if (typeof m.t !== 'string' || !Object.hasOwn(SCHEMAS, m.t)) {
       rejectMessage(`unknown message type ${String(m.t).slice(0, 20)}`);
     } else if (SCHEMAS[m.t](m, p)) {
       if (RECORDED_ACTIONS.has(m.t)) {
         const ok = ACTIONS[m.t](m, p);
-        if (ok) actions.push({ t: tickNo, n: p.name, m: { t: m.t, op: m.op } });
+        if (ok) {
+          const entry = { t: tickNo, n: p.name, m: { t: m.t, op: m.op } };
+          if (Number.isInteger(m.q) && m.q >= 0) entry.q = m.q;
+          actions.push(entry);
+        }
+      } else if (m.t === 'respawn') {
+        const ok = ACTIONS.respawn(m, p);
+        if (ok !== false && ok !== null) {
+          const ep = bumpEpoch(p);
+          const cs = clientState.get(ws) || { epoch: 0, lastQ: -1 };
+          cs.epoch = ep;
+          cs.lastQ = -1;
+          clientState.set(ws, cs);
+        }
       } else ACTIONS[m.t](m, p);
     } else {
       rejectMessage(`malformed ${m.t}`);
