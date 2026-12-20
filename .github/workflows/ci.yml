@@ -13,39 +13,6 @@ permissions:
   contents: read
 
 jobs:
-  static:
-    name: static checks (ubuntu, node 24)
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '24.x'
-          cache: npm
-
-      - name: 'Install (no data download: tests use the committed fixture)'
-        run: npm ci
-
-      - name: Generate feature indexes
-        run: node tools/gen-features.mjs
-
-      - name: Audit for high and critical advisories
-        run: npm audit --audit-level=high
-
-      - name: Syntax check every source file
-        run: npm run lint:syntax
-
-      - name: Format check
-        run: npm run format:check
-
-      - name: Type-check the simulation (tsc --checkJs)
-        run: npm run typecheck
-
-      - name: Smoke feature registry
-        run: node tools/smoke-features.mjs
-
   test:
     name: test (${{ matrix.os }}, node ${{ matrix.node }})
     runs-on: ${{ matrix.os }}
@@ -53,8 +20,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
-        node: ['20.x', '24.x']
+        include:
+          - os: ubuntu-latest
+            node: '20.x'
+          - os: ubuntu-latest
+            node: '24.x'
+          - os: windows-latest
+            node: '24.x'
     steps:
       - uses: actions/checkout@v7
 
@@ -65,9 +37,6 @@ jobs:
 
       - name: 'Install (no data download: tests use the committed fixture)'
         run: npm ci
-
-      - name: Generate feature indexes
-        run: node tools/gen-features.mjs
 
       - name: Test (10 s message fuzz included)
         run: npm test

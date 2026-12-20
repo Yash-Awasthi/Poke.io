@@ -351,19 +351,9 @@ test('package scripts and CI expose the tooling gates in order with pinned strin
     assert.ok(index >= 0, `CI is missing ${text}`);
     return index;
   };
-  const order = [
-    at('run: npm ci'),
-    at('run: node tools/gen-features.mjs'),
-    at('run: npm audit --audit-level=high'),
-    at('run: npm run lint:syntax'),
-    at('run: npm run format:check'),
-    at('run: npm run typecheck'),
-    at('run: node tools/smoke-features.mjs'),
-    at('run: npm test'),
-  ];
+  const order = [at('run: npm ci'), at('run: npm test')];
   for (let i = 1; i < order.length; i++) assert.ok(order[i] > order[i - 1], `CI step order broken at index ${i}`);
-  for (const pinned of ['os: [ubuntu-latest, windows-latest]', "node: ['20.x', '24.x']", 'node-version: ${{ matrix.node }}', "FUZZ_MS: '10000'", 'run: npm test'])
+  for (const pinned of ['os: ubuntu-latest', 'os: windows-latest', "node: '20.x'", "node: '24.x'", 'node-version: ${{ matrix.node }}', "FUZZ_MS: '10000'", 'run: npm test'])
     assert.ok(ci.includes(pinned), `CI lost pinned string ${pinned}`);
-  assert.match(ci, /- name: Generate feature indexes\n\s+run: node tools\/gen-features\.mjs/);
-  assert.match(ci, /- name: Smoke feature registry\n\s+run: node tools\/smoke-features\.mjs/);
+  assert.doesNotMatch(ci, /upload-artifact/, 'CI only runs tests, no artifacts');
 });

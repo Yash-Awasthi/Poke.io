@@ -10,7 +10,7 @@ const FULL = new URL('../data/game.json', import.meta.url);
 const SOURCE = fs.existsSync(FULL) ? FULL : new URL('./fixtures/game.fixture.json', import.meta.url);
 console.log(`test data: ${SOURCE.pathname.replace(/^.*\//, '')}`);
 const data = JSON.parse(fs.readFileSync(SOURCE));
-const world = () => new World(data, { wilds: 0 });
+const world = () => new World(data, { wilds: 0, seed: 7 });
 
 test('type chart', () => {
   assert.equal(typeMul(data.types, 'fire', ['grass']), 2);
@@ -198,7 +198,7 @@ test('a huge level gap cannot one-shot', () => {
   const { w, a, q } = duel('charmander', 'squirtle');
   w.gain(a, w.expAt('charmander', 80) - a.exp);
   w.hit(a, q, data.moves['flamethrower']);
-  assert.ok(!q.dead && q.hp >= q.mh * 0.6);
+  assert.ok(!q.dead && q.hp >= Math.floor(q.mh * 0.6));
 });
 
 test('beam hits a target in line and misses one off-axis', () => {

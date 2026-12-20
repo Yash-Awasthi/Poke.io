@@ -14,6 +14,20 @@ function indexSource(names) {
   return lines.join('\n') + '\n';
 }
 
+function renameIndex(tmp, out) {
+  const attempts = process.platform === 'win32' ? 20 : 1;
+  for (let i = 0; ; i++) {
+    try {
+      fs.renameSync(tmp, out);
+      return;
+    } catch (err) {
+      if (i >= attempts - 1 || !['EPERM', 'EBUSY', 'EACCES'].includes(err.code)) throw err;
+      // Windows refuses to replace an index another handle (loader, editor, scanner) is reading; retry briefly.
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5);
+    }
+  }
+}
+
 function writeIndex(dir) {
   fs.mkdirSync(dir, { recursive: true });
   const names = listFeatureFiles(dir);
@@ -28,7 +42,7 @@ function writeIndex(dir) {
     } finally {
       fs.closeSync(fd);
     }
-    fs.renameSync(tmp, out);
+    renameIndex(tmp, out);
   } catch (err) {
     try {
       fs.rmSync(tmp, { force: true });
