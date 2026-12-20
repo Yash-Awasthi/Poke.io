@@ -47,29 +47,38 @@ function loadTerrainModule() {
   return import('data:text/javascript;base64,' + Buffer.from(code, 'utf8').toString('base64'));
 }
 
-test('source slice 950-1124 moves with 4-space class body indentation', () => {
-  assert.match(renderLines[950], /^  drawChunkProps\(g, x0, x1, y0, y1\) \{$/);
-  assert.match(renderLines[949], /^  \/\/ BR-MAP-S2: chunk-local ambient ground props/);
-  assert.match(renderLines[1124], /^  drawZone2\(br, cx, cy, z, now, M\) \{$/);
+test('terrain mixin owns the five methods and render.js composes it with drawZone2', () => {
+  // render.js keeps drawZone2 and delegates the terrain helpers to the mixin.
+  assert.ok(renderSrc.includes("import { RendererTerrain } from './render-terrain.js';"), 'render.js imports RendererTerrain');
+  assert.match(renderSrc, /class RendererBase \{/);
+  assert.ok(renderSrc.includes('export class Renderer extends RendererTerrain(RendererBase) {}'));
+  for (const name of METHODS) {
+    assert.equal(renderLines.some((l) => new RegExp(`^  ${name}\\(`).test(l)), false, `render.js no longer defines ${name}`);
+  }
+  assert.ok(renderLines.some((l) => /^  drawZone2\(br, cx, cy, z, now, M\) \{$/.test(l)), 'drawZone2 stays in render.js');
+  // PROP constants were moved out of render.js with the mixin.
+  assert.equal(renderLines.some((l) => /^const PROP_GROUND = /.test(l)), false, 'PROP constants moved to render-terrain.js');
 
   const openIdx = terrainLines.findIndex((l) => l === '  return class extends Base {');
   assert.ok(openIdx > 0, 'mixin class opener present');
   const closeIdx = terrainLines.findIndex((l, i) => i > openIdx && l === '  };');
   assert.ok(closeIdx > openIdx, 'mixin class closer present');
   assert.equal(trimEnd(terrainLines).at(-1), '}', 'factory closes after mixin class');
-
-  const oldBody = renderLines.slice(949, 1124);
-  const newBody = terrainLines.slice(openIdx + 1, closeIdx);
-  assert.deepEqual(dedent(trimEnd(newBody), 4), dedent(trimEnd(oldBody), 2));
+  const newBody = terrainLines.slice(openIdx + 1, closeIdx).map((l) => (l.trim() === '' ? '' : l.slice(2)));
+  for (const name of METHODS) {
+    const newM = collectMethod(newBody, name, 2);
+    assert.ok(newM && newM.length > 1, `render-terrain.js defines ${name}`);
+  }
+  assert.deepEqual(
+    [...newBody.join('\n').matchAll(/^  ([A-Za-z_$][\w$]*)\(/gm)].map((m) => m[1]),
+    METHODS,
+    'mixin exposes exactly the five terrain methods',
+  );
 });
 
-test('each terrain method has normalized text parity with render.js', () => {
+test('terrain methods stay out of render.js and keep their comments', () => {
   for (const name of METHODS) {
-    const oldM = collectMethod(renderLines, name, 2);
-    const newM = collectMethod(terrainLines, name, 4);
-    assert.ok(oldM && oldM.length > 1, `render.js defines ${name}`);
-    assert.ok(newM && newM.length > 1, `render-terrain.js defines ${name}`);
-    assert.deepEqual(newM, oldM, `${name} parity`);
+    assert.equal(renderSrc.includes(`  ${name}(`), false, `render.js no longer defines ${name}`);
   }
   assert.ok(
     terrainSrc.includes('// BR-MAP-S2: chunk-local ambient ground props (pure hashes from shared/chunkgen.js) drawn on wild ground under entities.'),
@@ -78,6 +87,10 @@ test('each terrain method has normalized text parity with render.js', () => {
   assert.ok(!terrainSrc.includes('drawZone2'), 'drawZone2 stays in render.js');
   assert.ok(!terrainSrc.includes('drawDuels'), 'drawDuels stays in render.js');
   assert.ok(!terrainSrc.includes('brFill') && !terrainSrc.includes('brInner'), 'no drawZone2 colour references');
+  assert.ok(renderSrc.includes('drawZone2(snap.br, cx, cy, z, now, M)'), 'render.js still calls drawZone2');
+  assert.ok(renderSrc.includes('this.drawChunkProps(g, x0, x1, y0, y1);'), 'render.js still calls drawChunkProps');
+  assert.ok(renderSrc.includes('this.drawTerrainChunks('), 'render.js still calls drawTerrainChunks');
+  assert.ok(renderSrc.includes('this.drawTreeShakes('), 'render.js still calls drawTreeShakes');
 });
 
 test('imports are only the referenced helpers and never render.js', () => {
@@ -98,12 +111,12 @@ test('imports are only the referenced helpers and never render.js', () => {
   );
 });
 
-test('PROP constants match old render.js values', () => {
-  assert.match(renderLines[78], /^const PROP_GROUND = new Set\(\[/);
-  const oldConsts = renderLines.slice(78, 89).join('\n');
-  assert.ok(oldConsts.includes('const PROP_CACHE_MAX = 256;'));
-  assert.ok(terrainSrc.includes(oldConsts), 'PROP constants copied verbatim');
-  assert.ok(terrainSrc.includes(renderLines[77].trim()), 'constant comment kept');
+test('PROP constants live in render-terrain.js with the expected values', () => {
+  assert.match(terrainSrc, /^const PROP_GROUND = new Set\(\[/m);
+  assert.ok(terrainSrc.includes('const PROP_GROUND = new Set([T.GRASS, T.TALL, T.FLOWER, T.SAND, T.SNOW, T.HILL, T.ASH, T.MUD, T.DEADGRASS, T.SWAMP, T.CAVE, T.ICE]);'));
+  assert.ok(terrainSrc.includes('const PROP_DRAW_MAX = 96;'));
+  assert.ok(terrainSrc.includes('const PROP_CACHE_MAX = 256;'));
+  assert.ok(terrainSrc.includes('// BR-MAP-S2: chunk-local ambient ground props drawn over wild ground only; colours come from FX_TOKENS.'));
 });
 
 test('factory prototype has exactly the five terrain methods and no own constructor', async () => {

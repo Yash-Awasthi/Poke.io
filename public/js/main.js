@@ -6,7 +6,7 @@ import { Renderer } from './render.js';
 import { Input } from './input.js';
 import { Offline } from './offline.js';
 import { Net } from './net.js';
-import { featureOnSnapshot, featureKey, featurePanel } from './features/registry.js';
+import { featureOnSnapshot, featureOnEvent, featureKey, featurePanel } from './features/registry.js';
 import { Audio } from './audio.js';
 import { evolutionStage, cueForEvent } from './sound.js';
 import { Profile, SHINY_AT } from './profile.js';
@@ -182,6 +182,14 @@ const pickable = [...starterList(data), ...Object.keys(data.species).filter(n =>
 );
 
 const audio = new Audio();
+// Read-only presentation bridge for client features (#58): forwards text to the existing dialog,
+// banner, feed and toast channels without exposing their private queues. Features must not mutate it.
+const presentationQueue = Object.freeze({
+  say: s => say(s),
+  feed: (s, hot) => feed(s, hot),
+  banner: s => banner(s),
+  toast: s => toast(s),
+});
 const renderer = new Renderer($('#game'), $('#mini'), data);
 const moveBtns = [...document.querySelectorAll('#moves .move')];
 const input = new Input($('#game'), moveBtns);
@@ -578,6 +586,21 @@ startAttract();
 function startAttract() {
   attract = new Offline(data, null, null, 'ffa');
   renderer.setMap(attract.map);
+  // Attract mode runs only the draw hooks (no snapshot/event dispatch) with an explicit menu context
+  // and no stale main-game life/runMode.
+  renderer.featureContext = {
+    seed: attract?.w?.seed ?? attract?.map?.seed ?? 0,
+    life: null,
+    runMode: null,
+    inGame: false,
+    spectating: false,
+    menu: true,
+    replay: false,
+    inDeath: false,
+    audio,
+    presentationQueue,
+    settings,
+  };
   let focus = 0,
     t0 = performance.now(),
     prev = t0;
@@ -689,16 +712,29 @@ const stats = (window.__pokeio = {
   },
 });
 
+const sendWarned = new Set();
 const clientState = {
   id: null,
   snap: null,
   f: {},
   me: null,
   now: 0,
+  // Contract: every action includes `f: '<shared feature id>'` (1-40 chars) paired with a shared
+  // module exposing input(world, player, msg). The server ignores unknown/disabled ids and sends no
+  // ack; this bypasses Net.input rate limits/epochs, so features must self-throttle.
   send(msg) {
     if (!src) return;
-    if (typeof src.send === 'function') src.send({ t: 'f', ...msg });
-    else if (typeof src.feat === 'function') src.feat({ t: 'f', ...msg });
+    const payload = msg && typeof msg === 'object' ? msg : {};
+    const fid = payload.f;
+    if (typeof fid !== 'string' || !fid || fid.length > 40) {
+      const key = typeof fid === 'string' ? fid : String(fid);
+      if (!sendWarned.has(key) && typeof console !== 'undefined') {
+        sendWarned.add(key);
+        console.warn('[features] state.send needs f: <shared feature id> (1-40 chars), got ' + JSON.stringify(fid));
+      }
+    }
+    if (typeof src.send === 'function') src.send({ t: 'f', ...payload });
+    else if (typeof src.feat === 'function') src.feat({ t: 'f', ...payload });
   },
 };
 
@@ -723,11 +759,40 @@ function loop(now) {
   const f = src.frame(dt);
   snap = f.snap;
   me = f.me;
+  const seed = src?.w?.seed ?? src?.map?.seed ?? 0;
   clientState.id = me?.id ?? null;
   clientState.snap = snap;
   clientState.f = snap?.f || {};
   clientState.me = me ?? null;
   clientState.now = performance.now();
+  // Per-frame client feature context (assigned here, never in the clientState literal, because
+  // `life` is declared below and is reassigned on respawn by newLife()).
+  clientState.seed = seed;
+  clientState.life = life;
+  clientState.runMode = runMode;
+  clientState.inGame = true;
+  clientState.spectating = !!spectating;
+  clientState.menu = false;
+  clientState.replay = false;
+  clientState.inDeath = !!me?.dead;
+  clientState.audio = audio;
+  clientState.settings = settings;
+  clientState.presentationQueue = presentationQueue;
+  // renderer.featureContext handoff (consumed by render.js: builds one fstate per frame and passes
+  // it to drawUnderWorld/drawWorld/drawHud; drawPoke consults featureEntityTint(fstate, p)).
+  renderer.featureContext = {
+    seed,
+    life,
+    runMode,
+    inGame: true,
+    spectating: !!spectating,
+    menu: false,
+    replay: false,
+    inDeath: !!me?.dead,
+    audio,
+    settings,
+    presentationQueue,
+  };
   featureOnSnapshot(clientState, clientState.f);
   // BR-QUESTLINE-S2: remember the region of an active hosted Shared Survey so its clear feed can credit the region goal.
   if (snap && snap.sv && Number.isInteger(snap.sv.region) && snap.sv.region >= 0 && snap.sv.region < REGIONS.length) lastSurveyRegion = snap.sv.region;
@@ -740,6 +805,7 @@ function loop(now) {
   for (const e of f.fx) {
     renderer.addFx(e, players, me?.id);
     onFx(e, players);
+    featureOnEvent(clientState, e);
   }
   renderer.draw(snap, me, src.orbs, input.touch, input);
   stats.frames++;

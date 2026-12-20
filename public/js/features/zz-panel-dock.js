@@ -5,6 +5,10 @@
 // opens a drawer that lists the mounted feature panels; picking one moves its
 // root into the drawer sheet (static flow, no fixed positioning) and closing
 // the drawer returns the root to `#hud`, hidden again.
+//
+// Root contract: panels are direct children of `#hud` with id `feat-<feature-id>`.
+// Always-visible overlays opt out of the dock with `data-feat-overlay="1"` on the
+// root: they stay visible over the HUD and are never listed or moved by the drawer.
 
 const STYLE_ID = 'feat-panel-dock-css';
 const BUTTON_ID = 'feat-panel-dock-btn';
@@ -21,7 +25,7 @@ const RESERVED = new Set(['feat-context-hint', 'feat-safe-probe', 'feat-rotate-h
 const SELF_IDS = new Set([BUTTON_ID, DRAWER_ID, SHEET_ID, HEAD_ID, TITLE_ID, LIST_ID, BODY_ID, BACK_ID, CLOSE_ID, STYLE_ID]);
 
 const CSS_TEXT = [
-  '#hud > [id^="feat-"]:not(.' + OPEN_CLASS + '):not(#feat-context-hint):not(#feat-safe-probe):not(#feat-rotate-hint){display:none!important;}',
+  '#hud > [id^="feat-"]:not(.' + OPEN_CLASS + '):not(#feat-context-hint):not(#feat-safe-probe):not(#feat-rotate-hint):not([data-feat-overlay="1"]){display:none!important;}',
   '#' + BUTTON_ID + '{position:fixed;right:8px;top:50%;transform:translateY(-50%);z-index:70;box-sizing:border-box;min-width:44px;min-height:44px;padding:8px 10px;background:var(--pk-paper,#fff);color:var(--pk-ink,#111);border:2px solid var(--pk-trim,#222);border-radius:8px;font:700 12px/1.2 system-ui,-apple-system,Segoe UI,sans-serif;box-shadow:0 2px 0 rgba(0,0,0,.25);cursor:pointer;}',
   '#' + BUTTON_ID + '[hidden]{display:none!important;}',
   '#' + BUTTON_ID + ':focus-visible,#' + DRAWER_ID + ' button:focus-visible{outline:2px solid var(--pk-ink,#111);outline-offset:2px;}',
@@ -106,11 +110,26 @@ function ensureStyle(doc) {
   return style;
 }
 
+function isOverlay(el) {
+  if (!el || el.nodeType !== 1) return false;
+  try {
+    if (typeof el.getAttribute === 'function') {
+      const v = el.getAttribute('data-feat-overlay');
+      if (v === '1' || v === 'true' || v === '') return true;
+    }
+  } catch {}
+  try {
+    if (el.dataset && (el.dataset.featOverlay === '1' || el.dataset.featOverlay === 'true')) return true;
+  } catch {}
+  return false;
+}
+
 function isPanelRoot(el) {
   if (!el || el.nodeType !== 1) return false;
   const id = el.id || '';
   if (id.indexOf('feat-') !== 0) return false;
   if (RESERVED.has(id) || SELF_IDS.has(id)) return false;
+  if (isOverlay(el)) return false;
   return true;
 }
 
