@@ -50,7 +50,15 @@ export function WorldProgGrow(Base) {
       if (p.bot) this.autoUpgrade(p);
       this.learn(p, p.lvl);
       const evo = !p.temp && this.d.species[p.sp].evo?.find(e => e.lvl && p.lvl >= e.lvl);
-      if (evo) this.evolve(p, evo.to);
+      let held = false;
+      if (evo && typeof this.featureHoldEvo === 'function') {
+        try {
+          held = this.featureHoldEvo(p, evo) === true;
+        } catch {
+          held = false;
+        }
+      }
+      if (evo && !held) this.evolve(p, evo.to);
       else this.recalc(p);
       this.fx.push({ k: 'lvl', id: p.id });
     }
