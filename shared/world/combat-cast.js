@@ -32,6 +32,20 @@ export function WorldCombatCast(Base) {
       const react = damaging ? this.envReaction(type, p.x, p.y, true) : null;
       const f = { k: kind, mv: name, t: type, id: p.id, x: Math.round(p.x), y: Math.round(p.y), a: +p.aim.toFixed(2), r: Math.round(p.r) };
       if (sg) f.sg = 1;
+      this.fx.push({
+        k: 'cast',
+        id: p.id,
+        slot,
+        mv: String(name || '').slice(0, 40),
+        ty: String(type || '').slice(0, 16),
+        kind: String(kind || '').slice(0, 16),
+        c: typeof m.c === 'string' ? m.c.slice(0, 16) : '',
+        cd: +cd.toFixed(2),
+        x: Math.round(p.x),
+        y: Math.round(p.y),
+        a: +p.aim.toFixed(2),
+        r: Math.round(p.r),
+      });
       // First synchronous hit of this cast (map order) and any synchronously hit entity standing in water.
       let primary = null,
         wetHit = null;

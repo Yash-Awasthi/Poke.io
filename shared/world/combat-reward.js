@@ -81,7 +81,7 @@ export function WorldCombatReward(Base) {
         p.prot = 1.5;
         p.swapCd = 1.5;
         p.status = null;
-        this.fx.push({ k: 'feed', s: killer ? `${this.label(killer)} KO'd ${label}` : `${label} fainted` }, { k: 'swap', id: p.id, s: `Go! ${this.spName(p)}!` });
+        this.fx.push({ k: 'feed', s: killer ? `${this.label(killer)} KO'd ${label}` : `${label} fainted` }, { k: 'swap', id: p.id, slot: next, s: `Go! ${this.spName(p)}!` });
         return;
       }
       p.dead = true;
