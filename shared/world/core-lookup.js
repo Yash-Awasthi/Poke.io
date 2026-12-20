@@ -66,6 +66,7 @@ export function WorldCoreLookup(Base) {
       return p.types.includes('fire') || p.types.includes('flying') || !!p.A.hover;
     }
     solid(p, x, y) {
+      if (typeof this.featurePass === 'function' && this.featurePass('arena-props', 'blocked', { p, x, y }) === true) return true;
       const t = this.tile(x, y);
       return SOLID.has(t) || (t === T.WATER && !p?.swim) || (t === T.LAVA && (!p || (p.bot && !this.lavaSafe(p))));
     }
