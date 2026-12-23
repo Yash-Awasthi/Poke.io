@@ -63,6 +63,8 @@ On phones, drag anywhere to move and tap the move buttons. Aiming is automatic.
 
 ## Mechanics
 
+- **Elemental marks:** every damaging hit puts its type's debuff on the target for 5 s, and a hit with one of your own types gives you that type's buff for 6 s. Each stacks to 3; a different type replaces it. Buffs raise damage, defence or speed, or heal; debuffs weaken, expose, slow, burn or drain. Water and ice put out Scorched, and fire ends Chilled. Your status card names both, and small arrows over each Pokémon show its stacks. The table is in `shared/elements.js`.
+- **Levelling:** quick early and slow late, mostly from fights. Rivals stop a few levels above you and leave you alone until level 8. A knockout keeps 60% of your level. The numbers are in `shared/solo.js`.
 - **Sizes** come from each Pokémon's real height (compressed so giants stay playable). Weight sets how far hits knock you back.
 - **Abilities**: each Pokémon gets its real ability, 192 abilities have game effects, covering 94% of forms (Blaze, Levitate, Static, Intimidate, Huge Power, Drought...).
 - **Move types**: every move plays as one of these archetypes:

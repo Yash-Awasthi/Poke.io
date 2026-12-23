@@ -5,6 +5,8 @@ import { HELD } from '/shared/items.js';
 import { Renderer } from './render.js';
 import { Input } from './input.js';
 import { Offline } from './offline.js';
+import { concernsMe, feedConcernsMe, routeText } from './relevance.js';
+import { elementInfo } from '/shared/elements.js';
 import { Net } from './net.js';
 import { featureOnSnapshot, featureOnEvent, featureKey, featurePanel } from './features/registry.js';
 import { Audio } from './audio.js';
@@ -784,7 +786,10 @@ function loop(now) {
   }
   const players = new Map(snap.p.map(p => [p.id, p]));
   for (const e of f.fx) {
-    renderer.addFx(e, players, me?.id);
+    if (e.k === 'dmg' && e.by === me?.id && e.id !== me?.id) focus = { id: e.id, t: now };
+    const line = routeText(e, me?.id);
+    if (line) feed(line);
+    else if (line === null && concernsMe(e, me?.id, now - focus.t < 3000 ? focus.id : 0)) renderer.addFx(e, players, me?.id);
     onFx(e, players);
     featureOnEvent(clientState, e);
   }
@@ -986,6 +991,9 @@ let lastSurveyRegion = -1;
 const DISC_SAY_MS = 1000;
 let discFxAt = -Infinity,
   discFxKey = '';
+// The last Pokemon the player hit; its status text stays visible for 3 s.
+let focus = { id: 0, t: -Infinity };
+const REGION_NAMES = REGIONS.map(r => r.n);
 function onFx(e, players) {
   stats.fxEvents = (stats.fxEvents || 0) + 1;
   const mine = e.id === me?.id;
@@ -1132,7 +1140,7 @@ function onFx(e, players) {
       profile.save();
     }
   } else if (e.k === 'feed') {
-    feed(e.s, e.boss || e.streak >= 5);
+    if (feedConcernsMe(e, players, me?.id, REGIONS[me?.region]?.n, REGION_NAMES)) feed(e.s, e.boss || e.streak >= 5);
     // BR-QUESTLINE-S2: a cleared Shared Survey (hosted event) records the hosted region goal in the profile ledger and saves it.
     if (lastSurveyRegion >= 0 && questlineHostedClear(e.s)) {
       if (profile?.p && me && !me.dead && runMode !== 'br' && me.mode !== 'br') {
@@ -1228,7 +1236,7 @@ function banner(s) {
 function feed(s, hot) {
   const d = el('div', hot ? 'boss' : '', s);
   $('#feed').prepend(d);
-  while ($('#feed').children.length > 5) $('#feed').lastChild.remove();
+  while ($('#feed').children.length > 3) $('#feed').lastChild.remove();
   setTimeout(() => {
     d.style.opacity = 0;
     setTimeout(() => d.remove(), MOTION.feedFadeMs ?? 500);
@@ -1659,7 +1667,7 @@ function hud(players, now) {
     const bond = bondValue(rawBond) !== null ? bondRead(rawBond) : null;
     setOnce(
       'st',
-      `${p.s}|${me.temp?.k}|${me.temp?.t}|${me.wx?.t}|${me.wx?.s}|${p.pt}|${me.streak}|${me.duel ? 1 : 0}|${p.dl ? 1 : 0}|${me.race ? `R:${me.race.cp}:${Math.ceil(me.race.lim - me.race.t)}` : ''}${(me.raceCd ?? 0) > 0 && !me.race ? `|rc:${Math.ceil(me.raceCd)}` : ''}${me.fish ? `|F:${me.fish.bite ? 1 : 0}:${me.fish.pts}:${me.fish.cast}:${Math.ceil(me.fish.lim - me.fish.t)}` : ''}${me.contest ? `|C:${me.contest.round}:${me.contest.pts}:${Math.ceil(me.contest.lim - me.contest.t)}` : ''}${me.bracket ? `|B:${me.bracket.round}:${me.bracket.wins}:${Math.ceil(me.bracket.lim - me.bracket.t)}` : ''}${(me.actCd ?? 0) > 0 && !me.fish && !me.contest && !me.bracket ? `|ac:${Math.ceil(me.actCd)}` : ''}|${me.ex ? `E:${me.ex.wave}:${me.ex.foes}:${Math.ceil(me.ex.lim - me.ex.t)}` : ''}${me.ex ? `|ex2:${me.ex.room}:${me.ex.boss}:${me.ex.raid ? 1 : 0}:${me.ex.dmg || 0}:${me.ex.kos || 0}` : ''}|${snap?.tc ? `TC:${snap.tc.red}:${snap.tc.blue}:${Math.ceil(snap.tc.lim - snap.tc.t)}` : ''}|${snap?.sv ? `SV:${snap.sv.have}:${snap.sv.need}:${Math.ceil(snap.sv.lim - snap.sv.t)}` : ''}|${assist ? `${assist.cls}:${assist.text}` : ''}${hot ? '|' + hot.key : ''}${env ? '|' + env.kind : ''}${tr ? '|' + tr.name : ''}${bond ? '|bd:' + bond.value + ':' + bond.key : ''}${herd ? `|hd:${herd.id}:${herd.n}:${Math.ceil(herd.t || 0)}` : ''}${me.incubator ? `|eg:${Math.floor(eggProgress(me.incubator) * 100)}:${me.eggs ?? 0}:${me.incubator.need}:${Math.round(me.incubator.walked)}` : (me.eggs ?? 0) > 0 ? `|egs:${me.eggs}` : ''}`,
+      `${p.el ? `${p.el.b}/${p.el.d}|` : ''}${p.s}|${me.temp?.k}|${me.temp?.t}|${me.wx?.t}|${me.wx?.s}|${p.pt}|${me.streak}|${me.duel ? 1 : 0}|${p.dl ? 1 : 0}|${me.race ? `R:${me.race.cp}:${Math.ceil(me.race.lim - me.race.t)}` : ''}${(me.raceCd ?? 0) > 0 && !me.race ? `|rc:${Math.ceil(me.raceCd)}` : ''}${me.fish ? `|F:${me.fish.bite ? 1 : 0}:${me.fish.pts}:${me.fish.cast}:${Math.ceil(me.fish.lim - me.fish.t)}` : ''}${me.contest ? `|C:${me.contest.round}:${me.contest.pts}:${Math.ceil(me.contest.lim - me.contest.t)}` : ''}${me.bracket ? `|B:${me.bracket.round}:${me.bracket.wins}:${Math.ceil(me.bracket.lim - me.bracket.t)}` : ''}${(me.actCd ?? 0) > 0 && !me.fish && !me.contest && !me.bracket ? `|ac:${Math.ceil(me.actCd)}` : ''}|${me.ex ? `E:${me.ex.wave}:${me.ex.foes}:${Math.ceil(me.ex.lim - me.ex.t)}` : ''}${me.ex ? `|ex2:${me.ex.room}:${me.ex.boss}:${me.ex.raid ? 1 : 0}:${me.ex.dmg || 0}:${me.ex.kos || 0}` : ''}|${snap?.tc ? `TC:${snap.tc.red}:${snap.tc.blue}:${Math.ceil(snap.tc.lim - snap.tc.t)}` : ''}|${snap?.sv ? `SV:${snap.sv.have}:${snap.sv.need}:${Math.ceil(snap.sv.lim - snap.sv.t)}` : ''}|${assist ? `${assist.cls}:${assist.text}` : ''}${hot ? '|' + hot.key : ''}${env ? '|' + env.kind : ''}${tr ? '|' + tr.name : ''}${bond ? '|bd:' + bond.value + ':' + bond.key : ''}${herd ? `|hd:${herd.id}:${herd.n}:${Math.ceil(herd.t || 0)}` : ''}${me.incubator ? `|eg:${Math.floor(eggProgress(me.incubator) * 100)}:${me.eggs ?? 0}:${me.incubator.need}:${Math.round(me.incubator.walked)}` : (me.eggs ?? 0) > 0 ? `|egs:${me.eggs}` : ''}`,
       () => {
         const box = $('#meStatus');
         if (!box) return;
@@ -1681,6 +1689,15 @@ function hud(players, now) {
         if (hot?.party) {
           const b = el('span', 'badge regen', hot.party.text);
           b.title = hot.party.title;
+          box.append(b, ' ');
+        }
+        for (const side of ['buff', 'debuff']) {
+          const [type, n] = p.el?.[side === 'buff' ? 'b' : 'd'] || [];
+          const info = elementInfo(type, side, n);
+          if (!info) continue;
+          const b = el('span', 'badge el', `${side === 'buff' ? '▲' : '▼'} ${info.name.toUpperCase()}${n > 1 ? ' ×' + n : ''}`);
+          b.title = `${info.name}: ${info.rule}`;
+          paintType(b, type);
           box.append(b, ' ');
         }
         if (p.s && STATUS_UI[p.s]) {

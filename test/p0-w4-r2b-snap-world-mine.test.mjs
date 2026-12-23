@@ -1,4 +1,4 @@
-import test from 'node:test';
+import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -7,6 +7,9 @@ import path from 'node:path';
 import { World } from '../shared/sim.js';
 import { WorldSnapWorld } from '../shared/world/snap-world.js';
 import { WorldSnapMine } from '../shared/world/snap-mine.js';
+
+// The pinned digests include the daily draft, so they only hold for the day they were recorded.
+mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 11, 20, 12) });
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = p => readFileSync(path.join(root, p), 'utf8');

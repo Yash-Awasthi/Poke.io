@@ -59,6 +59,7 @@ export function WorldAiBehave(Base) {
         if (bout && (q.wild || q.npc)) continue;
         const provoked = p.lastHit === q.id || q.aggro === p.id;
         // Bots leave much weaker trainers alone unless provoked, so fresh spawns get room to grow.
+        if (!provoked && !bout && typeof this.leavesAlone === 'function' && this.leavesAlone(p, q)) continue;
         if (!provoked && !bout && (q.lvl < p.lvl - 8 || (q.wild && q.lvl > p.lvl + 3))) continue;
         const d = Math.hypot(q.x - p.x, q.y - p.y);
         if (d >= reach) continue;

@@ -13,6 +13,9 @@ export const HELD_BACK = new Set([...CONFLICTS, ...NEEDS_HUMANS]);
 // Modules allowed to draw on the HUD canvas. The rest show their state in the MORE drawer.
 export const HUD_DRAW = new Set(['boss-segments', 'cvd-glyphs', 'impact-stop', 'juice-burst', 'juice-pack', 'ko-zoom-punch', 'pickup-pulse']);
 
+// Modules allowed to draw over Pokemon. The world drawings of the rest go on the ground beneath them.
+export const OVER_WORLD = new Set(['boss-segments', 'proj-glow']);
+
 // Panels allowed to float over the HUD instead of living in the drawer.
 export const HUD_OVERLAYS = new Set(['feat-boss-segments']);
 

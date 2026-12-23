@@ -53,6 +53,8 @@ import {
 import { drawRelicMarker, drawRelicMapMarker, drawRelicMiniMarker, drawSiteMarker, drawAssistMark, emitSparks, drawRaceGate } from './render-world-art-markers.js';
 import { drawFishBobber, drawBaseMarker, drawDefenseMarker, drawExpeditionMarker } from './render-world-art-bases.js';
 
+const GROWTH = new Set(['lvl', 'evo', 'form']);
+
 const FONT = THEME.type.font;
 const ITEMS = [
   'oran-berry',
@@ -465,7 +467,7 @@ class RendererBase {
     else if (ev.k === 'pop') emit(ev.x, ev.y, 10, [col, lt], { spd: 160, life: 0.3 });
     else if (ev.k === 'ko') emit(ev.x, ev.y, ev.b ? 24 : 20, [FX_TOKENS.white, FX_TOKENS.resist, FX_TOKENS.paper], { spd: 120, up: 40, life: 0.9, size: 7 });
     else if (ev.k === 'evo' || ev.k === 'form' || ev.k === 'lvl')
-      emit(ev.x, ev.y + 20, ev.k === 'lvl' ? 14 : 24, ev.k === 'form' ? FORM_BURST : [FX_TOKENS.white, FX_TOKENS.orbExp], { spd: 160, up: 60, life: 1, size: 4, shape: 'star' });
+      emit(ev.x, ev.y - (p?.r || 16), ev.k === 'lvl' ? 5 : 12, ev.k === 'form' ? FORM_BURST : [FX_TOKENS.white, FX_TOKENS.orbExp], { spd: 160, up: 60, life: 1, size: 4, shape: 'star' });
     else if (ev.k === 'pick') emit(ev.x, ev.y, 6, [FX_TOKENS.level, FX_TOKENS.white], { spd: 90, up: 40, life: 0.4, size: 3, cls: 'decor' });
     else if (ev.k === 'assist') {
       const ax = Number.isFinite(ev.x) ? ev.x : Number.isFinite(p?.x) ? p.x : NaN;
@@ -487,6 +489,11 @@ class RendererBase {
         emit(px, py, 14, [FX_TOKENS.level, FX_TOKENS.buff, FX_TOKENS.paper], { dir: -Math.PI / 2, spread: 2.4, spd: 110, up: 80, life: 0.7, size: 3, jit: 20, shape: 'star' });
     }
     const life = lifeFor(ev) || (ev.k === 'heal' ? HEAL_FX_LIFE : 0);
+    // One floating line at a time over the player, and growth news wins.
+    if (ev.id === meId && meId !== undefined && (ev.k === 'txt' || GROWTH.has(ev.k))) {
+      if (ev.k === 'txt' && this.fx.some(q => q.id === meId && GROWTH.has(q.k) && now - q.t0 < q.life)) return;
+      this.fx = this.fx.filter(q => q.id !== meId || (q.k !== 'txt' && q.k !== ev.k));
+    }
     if (life > 0 && ev.x !== undefined) this.pushFx({ ...ev, t0: now, life });
     if (ev.sg) {
       const ax = Number.isFinite(ev.x) ? ev.x : Number.isFinite(p?.x) ? p.x : NaN;
@@ -779,6 +786,10 @@ class RendererBase {
         drawGroundShadow(g, it.x, it.y, it.r, { step: st ? st.step : 0, kind: fainted ? 'faint' : 'tail' });
       }
     }
+    // Growth rings are wide and slow to fade, so they go under the Pokemon they celebrate.
+    const growth = this.fx.filter(f => GROWTH.has(f.k) && now - f.t0 < f.life);
+    this.growing = growth.some(f => f.id === meId);
+    if (growth.length) drawFxList(g, growth, now, z, { motion: !!M.motion, trailLen: M.trailLen, labels, isHeal: null });
     for (const it of feet) {
       if (it.kind === -1) this.drawTailItem(it, now, M, z, me);
       else if (it.kind === 0) {
@@ -871,7 +882,7 @@ class RendererBase {
       if (now - f.t0 < f.life) this.fx[w++] = f;
     }
     this.fx.length = w;
-    drawFxList(g, this.fx, now, z, { motion: !!M.motion, trailLen: M.trailLen, labels, isHeal: null });
+    drawFxList(g, growth.length ? this.fx.filter(f => !GROWTH.has(f.k)) : this.fx, now, z, { motion: !!M.motion, trailLen: M.trailLen, labels, isHeal: null });
     drawParticles(g, this.parts, now, dt, { partsCap: M.partsCap, motion: !!M.motion, particles: this.opts.particles });
 
     // 10b. Client features in world space (camera transform is active).
@@ -1360,6 +1371,7 @@ class RendererBase {
       by = p.y - p.r * 2.1 - 8 / z;
     const ratio = Math.max(0, p.hp / p.mh);
     drawHpBar(g, p, z, bx, w, by, ratio);
+    if (p.el) this.drawElementPips(g, p, z, bx, by);
     if (!this.opts.names && !isMe && !p.np && !p.b) {
       g.textAlign = 'left';
       return;
@@ -1368,6 +1380,11 @@ class RendererBase {
     g.textAlign = 'center';
     const prefix = `${p.np ? '★ ' : ''}${isMe ? 'YOU ' : p.bt ? 'AI ' : ''}`;
     const text = `${prefix}${this.label(p)} Lv${p.l}${p.ks >= 3 ? ` ×${p.ks}` : ''}`;
+    // The level-up label sits where the player's name tag is.
+    if (isMe && this.growing) {
+      g.textAlign = 'left';
+      return;
+    }
     g.lineWidth = 3 / z;
     g.strokeStyle = OUTLINE.color;
     g.strokeText(text, p.x, by - 4 / z);
@@ -1375,6 +1392,33 @@ class RendererBase {
     g.fillText(text, p.x, by - 4 / z);
     if (p.s && STATUS_UI[p.s]) drawStatusBadge(g, p, z, p.s, bx, w, by, { font: FONT });
     g.textAlign = 'left';
+  }
+
+  // Stacks beside the HP bar in the type's colour: buffs as up triangles, debuffs as down triangles.
+  drawElementPips(g, p, z, bx, by) {
+    const s = 5 / z;
+    let x = bx;
+    for (const [mark, up] of [
+      [p.el.b, true],
+      [p.el.d, false],
+    ]) {
+      if (!mark) continue;
+      for (let i = 0; i < mark[1]; i++, x += s * 1.7) {
+        const y = by + 11 / z,
+          tip = up ? -s * 0.6 : s * 0.6;
+        g.beginPath();
+        g.moveTo(x, y - tip);
+        g.lineTo(x + s * 1.4, y - tip);
+        g.lineTo(x + s * 0.7, y + tip);
+        g.closePath();
+        g.lineWidth = 2 / z;
+        g.strokeStyle = OUTLINE.color;
+        g.stroke();
+        g.fillStyle = typeColor(mark[0]);
+        g.fill();
+      }
+      x += s;
+    }
   }
 
   drawFallbackMon(g, p, type, z) {

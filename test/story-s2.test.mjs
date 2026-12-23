@@ -521,7 +521,6 @@ test('client, renderer, map, room and docs wiring: keys, journal, markers, wrapp
   assert.ok(main.includes('relicJournal(me?.relics, me?.myst)'));
   assert.ok(main.includes('Relics: ${relicFoundN}/${relicRows.length} found'));
   assert.ok(main.includes('| Relics ${journalFound}/${journal.length}'));
-  assert.ok(main.includes('K: relic hint'));
   assert.ok(main.includes('K ask a keeper for a hint, L trade relics with nearest trainer'));
   const render = src('../public/js/render.js');
   assert.ok(render.includes("import { buildRelics, RELIC } from '/shared/story.js'"));

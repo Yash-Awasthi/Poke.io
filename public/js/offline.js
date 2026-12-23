@@ -1,4 +1,5 @@
-import { World, randomSeed } from '/shared/sim.js';
+import { randomSeed } from '/shared/sim.js';
+import { SoloWorld } from '/shared/solo.js';
 import { featureInput } from '/shared/features/registry.js';
 import { bumpEpoch, inputEpoch } from '/shared/world/core-input.js';
 
@@ -31,7 +32,7 @@ function validSpawn(sp) {
 
 export class Offline {
   constructor(data, name, sp, mode = 'ffa', opts = {}) {
-    this.w = new World(data, { mode, quiet: !!opts.quiet, teams: !!opts.teams, seed: opts.seed ?? randomSeed(), trainers: opts.trainers !== false });
+    this.w = new SoloWorld(data, { mode, quiet: !!opts.quiet, teams: !!opts.teams, seed: opts.seed ?? randomSeed(), trainers: opts.trainers !== false });
     this.me = name === null ? null : this.w.addPlayer(name, sp, { opts });
     this.w.addBots(mode === 'br' ? 19 : 24);
     this.map = this.w.world;

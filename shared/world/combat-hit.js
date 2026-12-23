@@ -20,8 +20,8 @@ export function WorldCombatHit(Base) {
       if (this.teamsOn && sameTeam(a, q)) return this.fx.push({ k: 'txt', id: q.id, s: 'Team!' });
       if (q.prot > 0) return;
       // BR-FUN-FS: under stalemate pressure a roll no longer negates incoming hits, so kiting loops cannot run out the clock.
-      if (q.roll > 0 && !(this.staleN > 0)) return this.fx.push({ k: 'txt', id: q.id, s: 'Dodged!' });
-      if (q.shield > 0 && !a.A.infiltrator) return this.fx.push({ k: 'txt', id: q.id, s: 'Protected!' });
+      if (q.roll > 0 && !(this.staleN > 0)) return this.fx.push({ k: 'txt', id: q.id, by: a.id, s: 'Dodged!' });
+      if (q.shield > 0 && !a.A.infiltrator) return this.fx.push({ k: 'txt', id: q.id, by: a.id, s: 'Protected!' });
       if (q.wild) {
         q.aggro = a.id;
         q.aggroT = 12;
@@ -40,7 +40,7 @@ export function WorldCombatHit(Base) {
         wonderGuard = defH && hDef.wonderGuard !== undefined ? hDef.wonderGuard : qA.wonderGuard;
       if (immune?.includes(type)) return this.absorb(q, type, a);
       const aimed = !o.zone && m.k !== 'aoe' && m.k !== 'quake';
-      if (this.roll('accuracy', 'combat', 'combat-hit') < (qA.dodge || 0) + (aimed ? this.sizeEvade(q) : 0)) return this.fx.push({ k: 'txt', id: q.id, s: 'Missed!' });
+      if (this.roll('accuracy', 'combat', 'combat-hit') < (qA.dodge || 0) + (aimed ? this.sizeEvade(q) : 0)) return this.fx.push({ k: 'txt', id: q.id, by: a.id, s: 'Missed!' });
       if (m.c !== 'status' || o.pw) {
         const phys = m.c === 'physical',
           wasWet = q.wet > 0;

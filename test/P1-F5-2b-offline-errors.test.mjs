@@ -9,11 +9,13 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const offlinePath = path.join(here, '..', 'public', 'js', 'offline.js');
 
 let src = fs.readFileSync(offlinePath, 'utf8');
-const simImport = "import { World, randomSeed } from '/shared/sim.js';";
+const simImport = "import { randomSeed } from '/shared/sim.js';";
+const soloImport = "import { SoloWorld } from '/shared/solo.js';";
 const featImport = "import { featureInput } from '/shared/features/registry.js';";
 const coreImport = "import { bumpEpoch, inputEpoch } from '/shared/world/core-input.js';";
 assert.ok(src.includes(simImport) && src.includes(featImport) && src.includes(coreImport), 'offline imports changed');
-src = src.replace(simImport, ['class World { constructor(...args) { return globalThis.__OFFLINE_TEST__.makeWorld(...args); } }', 'function randomSeed() { return 424242; }'].join('\n'));
+src = src.replace(simImport, 'function randomSeed() { return 424242; }');
+src = src.replace(soloImport, 'class SoloWorld { constructor(...args) { return globalThis.__OFFLINE_TEST__.makeWorld(...args); } }');
 src = src.replace(featImport, 'const featureInput = (...args) => globalThis.__OFFLINE_TEST__.featureInput(...args);');
 src = src.replace(coreImport, ['const bumpEpoch = (p) => globalThis.__OFFLINE_TEST__.bumpEpoch(p);', 'const inputEpoch = (p) => globalThis.__OFFLINE_TEST__.inputEpoch(p);'].join('\n'));
 assert.ok(!/from ['"]\/shared\//.test(src), 'absolute shared import left in wrapper');

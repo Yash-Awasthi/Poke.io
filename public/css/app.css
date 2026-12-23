@@ -2264,6 +2264,71 @@ label {
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+
+  /* !important: the safe-area module injects its own !important offsets for these boxes. */
+  #hud #me .abl,
+  #hud #me #pcHud,
+  #hud #me #held,
+  #hud #me #meStatus .badge:not(.el),
+  #hud #me #party > :nth-child(n + 2):not(:has(img)) {
+    display: none;
+  }
+  #hud #me {
+    max-height: none !important;
+  }
+  #hud #lb li:nth-child(n + 4) {
+    display: none !important;
+  }
+  #hud #areaSign {
+    top: calc(212px + env(safe-area-inset-top)) !important;
+    left: 8px !important;
+    right: auto !important;
+    width: calc(100vw - 128px) !important;
+    box-sizing: border-box;
+  }
+  #hud #feed {
+    top: calc(212px + env(safe-area-inset-top)) !important;
+    bottom: auto !important;
+    left: calc(8px + env(safe-area-inset-left)) !important;
+    right: 120px !important;
+    width: auto !important;
+    height: auto !important;
+    max-height: 44px;
+    overflow: hidden;
+    transform: none !important;
+    align-content: start;
+    justify-items: start;
+  }
+  #hud #tools {
+    top: calc(230px + env(safe-area-inset-top)) !important;
+    bottom: auto !important;
+    left: auto !important;
+    right: calc(8px + env(safe-area-inset-right)) !important;
+    width: 100px !important;
+    display: grid !important;
+    grid-template-columns: 1fr !important;
+    transform: none !important;
+  }
+  #hud #tools .kbd {
+    display: none !important;
+  }
+  body #feat-panel-dock-btn {
+    top: calc(422px + env(safe-area-inset-top)) !important;
+    right: calc(8px + env(safe-area-inset-right)) !important;
+    width: 100px;
+    transform: none !important;
+  }
+  #hud #prompt {
+    top: auto !important;
+    bottom: calc(150px + env(safe-area-inset-bottom)) !important;
+    left: 8px !important;
+    right: 8px !important;
+    width: auto !important;
+    max-width: none !important;
+    transform: none !important;
+    text-align: center;
+    padding: 6px;
+  }
 }
 
 @media (pointer: coarse) {
@@ -2549,6 +2614,40 @@ label {
   .setBox {
     max-height: none;
   }
+
+  /* !important: the safe-area module injects its own !important offsets for these boxes. */
+  #hud #areaSign {
+    top: calc(62px + env(safe-area-inset-top)) !important;
+    left: 220px !important;
+    width: 232px !important;
+  }
+  #hud #prompt {
+    bottom: calc(114px + env(safe-area-inset-bottom)) !important;
+    left: 216px !important;
+    right: 100px !important;
+  }
+  #hud #me {
+    width: 200px !important;
+  }
+  #hud #me #party {
+    display: none;
+  }
+  #hud #tools {
+    top: calc(8px + env(safe-area-inset-top)) !important;
+    right: calc(216px + env(safe-area-inset-right)) !important;
+    width: auto !important;
+    display: flex !important;
+  }
+  #hud #feed {
+    top: calc(62px + env(safe-area-inset-top)) !important;
+    left: 220px !important;
+    right: 216px !important;
+    max-height: 60px;
+  }
+  body #feat-panel-dock-btn {
+    top: calc(212px + env(safe-area-inset-top)) !important;
+    width: 84px;
+  }
 }
 
 /*
@@ -2619,107 +2718,4 @@ label {
 :root[data-motion='reduce'] #feed div,
 :root[data-motion='reduce'] #areaSign {
   transition: none !important;
-}
-
-/* Phone layout. Last in the file and !important because the safe-area module injects its own !important
-   offsets for the same boxes. Portrait: status left, toolbar column right, moves at the thumb. */
-@media (max-width: 900px), (pointer: coarse) {
-  #hud #me .abl,
-  #hud #me #pcHud,
-  #hud #me #held,
-  #hud #me #meStatus,
-  #hud #me #party > :nth-child(n + 2):not(:has(img)) {
-    display: none;
-  }
-  #hud #me {
-    max-height: none !important;
-  }
-  #hud #lb li:nth-child(n + 4) {
-    display: none !important;
-  }
-  #hud #areaSign {
-    top: calc(244px + env(safe-area-inset-top)) !important;
-    left: 8px !important;
-    right: auto !important;
-    width: calc(100vw - 128px) !important;
-    box-sizing: border-box;
-  }
-  #hud #feed {
-    top: calc(312px + env(safe-area-inset-top)) !important;
-    bottom: auto !important;
-    left: calc(8px + env(safe-area-inset-left)) !important;
-    right: 120px !important;
-    width: auto !important;
-    height: auto !important;
-    max-height: 70px;
-    overflow: hidden;
-    transform: none !important;
-    align-content: start;
-    justify-items: start;
-  }
-  #hud #tools {
-    top: calc(230px + env(safe-area-inset-top)) !important;
-    bottom: auto !important;
-    left: auto !important;
-    right: calc(8px + env(safe-area-inset-right)) !important;
-    width: 100px !important;
-    display: grid !important;
-    grid-template-columns: 1fr !important;
-    transform: none !important;
-  }
-  #hud #tools .kbd {
-    display: none !important;
-  }
-  body #feat-panel-dock-btn {
-    top: calc(422px + env(safe-area-inset-top)) !important;
-    right: calc(8px + env(safe-area-inset-right)) !important;
-    width: 100px;
-    transform: none !important;
-  }
-  #hud #prompt {
-    top: auto !important;
-    bottom: calc(150px + env(safe-area-inset-bottom)) !important;
-    left: 8px !important;
-    right: 8px !important;
-    width: auto !important;
-    max-width: none !important;
-    transform: none !important;
-    text-align: center;
-    padding: 6px;
-  }
-}
-
-@media (max-height: 480px) and (orientation: landscape) {
-  #hud #areaSign {
-    top: calc(62px + env(safe-area-inset-top)) !important;
-    left: 220px !important;
-    width: 232px !important;
-  }
-  #hud #prompt {
-    bottom: calc(114px + env(safe-area-inset-bottom)) !important;
-    left: 216px !important;
-    right: 100px !important;
-  }
-  #hud #me {
-    width: 200px !important;
-  }
-  #hud #me #party {
-    display: none;
-  }
-  #hud #tools {
-    top: calc(8px + env(safe-area-inset-top)) !important;
-    right: calc(216px + env(safe-area-inset-right)) !important;
-    width: auto !important;
-    display: flex !important;
-  }
-  #hud #feed {
-    top: calc(62px + env(safe-area-inset-top)) !important;
-    left: 220px !important;
-    right: 216px !important;
-    max-height: 60px;
-  }
-  body #feat-panel-dock-btn {
-    top: calc(212px + env(safe-area-inset-top)) !important;
-    width: 84px;
-  }
 }
