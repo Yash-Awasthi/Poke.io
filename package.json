@@ -12,7 +12,7 @@
     "smoke": "node tools/smoke-features.mjs",
     "api-map": "node tools/api-map.mjs",
     "loc-rate": "node tools/loc-rate.mjs",
-    "test": "node --test --test-concurrency=2",
+    "test": "node --import ./test/helpers/all-features.mjs --test --test-concurrency=2",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint:syntax": "node tools/check.mjs",

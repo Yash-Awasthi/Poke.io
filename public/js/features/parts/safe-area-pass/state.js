@@ -32,7 +32,7 @@ export const PROBE_CSS =
 export const SAFE_CSS = `
 :root{--feat-sat:env(safe-area-inset-top,0px);--feat-sar:env(safe-area-inset-right,0px);--feat-sab:env(safe-area-inset-bottom,0px);--feat-sal:env(safe-area-inset-left,0px);}
 #me{top:calc(10px + var(--feat-sat))!important;left:calc(10px + var(--feat-sal))!important;} #lb{top:calc(10px + var(--feat-sat))!important;right:calc(10px + var(--feat-sar))!important;}
-#mini{right:calc(10px + var(--feat-sar))!important;bottom:calc(10px + var(--feat-sab))!important;} #questBox{top:calc(190px + var(--feat-sat))!important;right:calc(10px + var(--feat-sar))!important;}
+#mini{right:calc(10px + var(--feat-sar))!important;bottom:calc(10px + var(--feat-sab))!important;} #questBox{top:calc(136px + var(--feat-sat))!important;right:calc(10px + var(--feat-sar))!important;}
 #tools{top:calc(10px + var(--feat-sat))!important;left:calc(282px + var(--feat-sal))!important;} #moves{bottom:calc(10px + var(--feat-sab))!important;}
 #chat{bottom:calc(240px + var(--feat-sab))!important;left:calc(10px + var(--feat-sal))!important;} #info{top:calc(254px + var(--feat-sat))!important;left:calc(10px + var(--feat-sal))!important;}
 #prompt{bottom:calc(176px + var(--feat-sab))!important;} #dialog{bottom:calc(84px + var(--feat-sab))!important;}

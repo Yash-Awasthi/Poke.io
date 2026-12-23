@@ -10,6 +10,7 @@
 // Always-visible overlays opt out of the dock with `data-feat-overlay="1"` on the
 // root: they stay visible over the HUD and are never listed or moved by the drawer.
 
+import { HUD_OVERLAYS, allFeatures } from '/shared/core-features.js';
 const STYLE_ID = 'feat-panel-dock-css';
 const BUTTON_ID = 'feat-panel-dock-btn';
 const DRAWER_ID = 'feat-panel-dock-drawer';
@@ -24,8 +25,24 @@ const OPEN_CLASS = 'feat-panel-open';
 const RESERVED = new Set(['feat-context-hint', 'feat-safe-probe', 'feat-rotate-hint']);
 const SELF_IDS = new Set([BUTTON_ID, DRAWER_ID, SHEET_ID, HEAD_ID, TITLE_ID, LIST_ID, BODY_ID, BACK_ID, CLOSE_ID, STYLE_ID]);
 
+// The attribute alone is not enough: too many modules claim it, and they pile up over the game.
+const OVERLAY_ATTR = '[data-feat-overlay="1"]';
+const OVERLAY_CSS = allFeatures() ? ':not(' + OVERLAY_ATTR + ')' : [...HUD_OVERLAYS].map(id => ':not(#' + id + ')').join('');
+
+const GROUPS = [
+  [
+    'Battle',
+    /^feat-(ace|aim|arena|boss|bout|combat|damage|drill|emerald|ground|hit|impact|juice|matchup|move|observe|odds|duration|slot|status|sustain|terrain|threat|trait|zone|auto|action|kill|provenance)/,
+  ],
+  ['Partner', /^feat-(ability|assist|bond|egg|evo|form|fossil|loadout|partner|ranch|coat|team|daily-draft|reward|idle)/],
+  ['Camp and items', /^feat-(camp|stew|coin|trail-recipes|activity|lure|relic-offer|tower)/],
+  ['Quests and goals', /^feat-(contract|courier|daily|first|hunt|milestone|region|relic|run|seasonal|site-trial|stop|tourney|world-goals|ascension|collection|start|respawn)/],
+  ['Settings', /^feat-(audio|cvd|device|input|keyboard|keymap|safe|sound|touch|onboarding|data)/],
+];
+const groupOf = id => (GROUPS.find(g => g[1].test(id)) || ['World'])[0];
+
 const CSS_TEXT = [
-  '#hud > [id^="feat-"]:not(.' + OPEN_CLASS + '):not(#feat-context-hint):not(#feat-safe-probe):not(#feat-rotate-hint):not([data-feat-overlay="1"]){display:none!important;}',
+  '#hud > [id^="feat-"]:not(.' + OPEN_CLASS + '):not(#feat-context-hint):not(#feat-safe-probe):not(#feat-rotate-hint)' + OVERLAY_CSS + '{display:none!important;}',
   '#' +
     BUTTON_ID +
     '{position:fixed;right:8px;top:50%;transform:translateY(-50%);z-index:70;box-sizing:border-box;min-width:44px;min-height:44px;padding:8px 10px;background:var(--pk-paper,#fff);color:var(--pk-ink,#111);border:2px solid var(--pk-trim,#222);border-radius:8px;font:700 12px/1.2 system-ui,-apple-system,Segoe UI,sans-serif;box-shadow:0 2px 0 rgba(0,0,0,.25);cursor:pointer;}',
@@ -54,6 +71,8 @@ const CSS_TEXT = [
   '#' +
     BODY_ID +
     ' > [id^="feat-"]{display:block!important;position:static!important;inset:auto!important;top:auto!important;right:auto!important;bottom:auto!important;left:auto!important;transform:none!important;float:none!important;width:auto!important;height:auto!important;max-width:100%!important;max-height:none!important;margin:0!important;z-index:auto!important;opacity:1!important;visibility:visible!important;pointer-events:auto!important;box-sizing:border-box;}',
+  '#' + LIST_ID + ' li.dock-group{margin-top:8px;font-weight:700;color:var(--pk-muted,#555);}',
+  '@media (min-width:901px){#' + BUTTON_ID + '{right:252px;top:10px;min-height:32px;padding:6px 8px;transform:none;}}',
   '@media (max-width:480px){#' + SHEET_ID + '{width:100vw;border-left:0;}}',
 ].join('\n');
 
@@ -131,6 +150,7 @@ function ensureStyle(doc) {
 
 function isOverlay(el) {
   if (!el || el.nodeType !== 1) return false;
+  if (!allFeatures()) return HUD_OVERLAYS.has(el.id);
   try {
     if (typeof el.getAttribute === 'function') {
       const v = el.getAttribute('data-feat-overlay');
@@ -191,8 +211,17 @@ function refreshList(doc) {
     UI.list.appendChild(li);
     return;
   }
+  const order = [...GROUPS.map(g => g[0]), 'World'];
+  if (!allFeatures()) ids.sort((a, b) => order.indexOf(groupOf(a)) - order.indexOf(groupOf(b)) || (a < b ? -1 : 1));
+  let group = '';
   for (let i = 0; i < ids.length; i++) {
     const id = ids[i];
+    if (!allFeatures() && groupOf(id) !== group) {
+      group = groupOf(id);
+      const head = makeEl(doc, 'li', '', group);
+      head.className = 'dock-group';
+      UI.list.appendChild(head);
+    }
     const li = makeEl(doc, 'li');
     const btn = makeEl(doc, 'button', '', labelOf(id));
     btn.type = 'button';
@@ -204,7 +233,7 @@ function refreshList(doc) {
 
 function showList() {
   if (!UI.list) return;
-  if (UI.title) UI.title.textContent = 'Feature panels';
+  if (UI.title) UI.title.textContent = 'More';
   UI.list.hidden = false;
   if (UI.body) UI.body.hidden = true;
   if (UI.back) UI.back.hidden = true;
@@ -359,7 +388,7 @@ function buildDom(doc) {
   UI.home = null;
   ensureStyle(doc);
 
-  const button = makeEl(doc, 'button', BUTTON_ID, 'Panels');
+  const button = makeEl(doc, 'button', BUTTON_ID, 'MORE');
   button.type = 'button';
   button.hidden = true;
   button.setAttribute('aria-haspopup', 'dialog');

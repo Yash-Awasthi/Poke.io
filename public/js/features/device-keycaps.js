@@ -121,7 +121,7 @@ function panel(state) {
   } catch {}
   try {
     root.textContent = '';
-    root.dataset = root.dataset || {};
+    if (!root.dataset) root.dataset = {};
     root.dataset.device = device;
   } catch {}
 
@@ -134,7 +134,7 @@ function panel(state) {
       const row = doc.createElement('div');
       row.className = 'feat-kc-row';
       row.textContent = `${action}: ${cap}`;
-      row.dataset = row.dataset || {};
+      if (!row.dataset) row.dataset = {};
       row.dataset.action = action;
       row.dataset.device = device;
       root.appendChild(row);

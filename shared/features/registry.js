@@ -2,10 +2,12 @@
 // generated index. Each world keeps its own initialised/disabled sets so one broken hook only stops that
 // module for that world. No world RNG is drawn here.
 import FEATURES from './index.js';
+import { HELD_BACK, allFeatures } from '../core-features.js';
 
 // Resolve the enabled module list once: non-string/empty ids, `on: false` modules and duplicate ids are
 // skipped (the first enabled module with an id wins). Map insertion order matches the index array.
 const mods = new Map();
+const everything = allFeatures();
 if (Array.isArray(FEATURES)) {
   for (const mod of FEATURES) {
     if (!mod || typeof mod !== 'object') continue;
@@ -14,6 +16,7 @@ if (Array.isArray(FEATURES)) {
     if (id === '__proto__' || id === 'constructor' || id === 'prototype') continue;
     if (mod.on === false) continue;
     if (mods.has(id)) continue;
+    if (!everything && HELD_BACK.has(id)) continue;
     mods.set(id, mod);
   }
 }

@@ -21,7 +21,6 @@ import { bondInfo } from '/shared/friendship.js';
 import { moveRows } from './movelist.js';
 import { regionRows } from './worldmap.js';
 import { stampRows, composeShot } from './share.js';
-import { joinLink, copyText } from './join.js';
 import { prefersReducedMotion, motionMode, nextMotion } from './feedback.js';
 import { THEME, MOTION, TYPE_UI, STATUS_UI, typeUi, statusUi, paintType, clearType } from './tokens.js';
 import { QUESTLINE, QUESTLINE_BADGES, QUESTLINE_FEED, questlineClaim, questlineHostedClear, questlineJournal, questlineProgress, questlineRecord, questlineStamp } from '/shared/questline.js';
@@ -664,29 +663,8 @@ async function start(mode, extra = {}) {
 }
 $('#offlineBtn').onclick = () => start('ffa');
 $('#brBtn').onclick = () => start('br');
-$('#lanBtn').onclick = () => start('lan');
-$('#watchBtn').onclick = () => start('lan', { spectate: true });
 $('#dailyBtn').onclick = () => start('daily');
 $('#teamBtn').onclick = () => start('team');
-
-// The start screen offers the address a friend on the same Wi-Fi opens; /join hands over the LAN IPs the server found.
-// Non-blocking: the module must finish binding every button, state variable and listener before the first click, so an
-// early click on #offlineBtn cannot hit a top-level await window with uninitialised state.
-$('#joinLink').value = joinLink({ origin: location.origin });
-fetch('/join')
-  .then(r => (r.ok ? r.json() : { urls: [] }))
-  .then(({ urls = [] } = {}) => {
-    $('#joinLink').value = joinLink({ origin: location.origin, urls });
-  })
-  .catch(() => {});
-$('#joinCopyBtn').onclick = async () => {
-  const btn = $('#joinCopyBtn');
-  const ok = await copyText($('#joinLink').value);
-  // #toast lives inside #hud, which is hidden on the start screen: the button is the feedback here.
-  btn.textContent = ok ? 'COPIED' : 'COPY FAILED';
-  clearTimeout(btn.copyT);
-  btn.copyT = setTimeout(() => (btn.textContent = 'COPY'), 1200);
-};
 
 let spectating = false,
   lastClimate = null;
@@ -933,7 +911,7 @@ function researchDone(list) {
 function renderQuests() {
   const box = $('#questList');
   box.textContent = '';
-  for (const q of quests.list) {
+  for (const q of quests.list.slice(0, 3)) {
     const row = el('div', 'q'),
       bar = el('i');
     bar.style.width = `${Math.min(1, q.have / q.need) * 100}%`;
@@ -948,7 +926,8 @@ function renderQuests() {
     head.append(el('span', '', `Daily research (${rrows.filter(t => t.claimed).length}/${rrows.length})`), el('span', 'qb'));
     head.title = RESEARCH_RULE;
     box.append(head);
-    for (const t of rrows) {
+    const next = rrows.find(t => !t.claimed);
+    for (const t of next ? [next] : []) {
       const row = el('div', 'q'),
         bar = el('i');
       bar.style.width = `${Math.min(1, t.have / t.need) * 100}%`;
@@ -1977,20 +1956,18 @@ function hud(players, now) {
       return;
     }
     if (kind === 3) {
-      prompt.textContent = `G: challenge ${near.n} · K: relic hint`;
+      prompt.textContent = `G: challenge ${near.n}`;
       return;
     }
     if (kind === 1) {
       const [n, t, badge] = reg.gyms[idx],
         got = profile.badges(r).includes(idx);
-      prompt.textContent = `G: challenge ${n} (${t.toUpperCase()}) for the ${badge}${got ? ' ✓' : ''} · K: relic hint`;
+      prompt.textContent = `G: challenge ${n} (${t.toUpperCase()}) for the ${badge}${got ? ' ✓' : ''}`;
     } else {
       const need = Math.min(8, reg.gyms.length),
         have = profile.badges(r).length;
       prompt.textContent =
-        have >= need
-          ? `G: challenge the ${reg.league.n} (${reg.league.members.length} battles in a row) · K: relic hint`
-          : `${reg.league.n}: collect ${need} ${reg.n} badges first (${have}/${need}) · K: relic hint`;
+        have >= need ? `G: challenge the ${reg.league.n} (${reg.league.members.length} battles in a row)` : `${reg.league.n}: collect ${need} ${reg.n} badges first (${have}/${need})`;
     }
   });
   const br = snap.br;
@@ -2030,13 +2007,13 @@ function hud(players, now) {
     const list = $('#lbList');
     if (list) {
       list.textContent = '';
-      ranked.slice(0, 10).forEach(q => {
+      ranked.slice(0, 5).forEach(q => {
         const mineRow = q.id === me.id;
         list.append(el('li', `${mineRow ? 'mine' : ''} ${q.d ? 'out' : ''}`, `${mineRow ? '▸ ' : ''}${q.n} · ${data.species[q.sp].n} Lv${q.l}${q.ks >= 3 ? ` ×${q.ks}` : ''}`));
       });
     }
     const rank = ranked.findIndex(q => q.id === me.id);
-    setText('#myRank', rank >= 10 ? `You: #${rank + 1}` : '');
+    setText('#myRank', rank >= 5 ? `You: #${rank + 1}` : '');
   }
 }
 

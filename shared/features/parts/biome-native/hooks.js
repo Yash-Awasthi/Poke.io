@@ -199,9 +199,10 @@ export function onEvent(world, ev) {
     world.spawnOrb('e', Math.round(a.x) + 10, Math.round(a.y) + 10, NATIVE.sightOrb);
   }
 
-  emit(world, {
-    k: 'feed',
-    s: labelOf(world, a) + ' made a native sighting in ' + biome.n + '! (' + st.sightings + ')',
-  });
+  if (!a.bot)
+    emit(world, {
+      k: 'feed',
+      s: labelOf(world, a) + ' made a native sighting in ' + biome.n + '! (' + st.sightings + ')',
+    });
   emit(world, { k: 'txt', id: a.id, s: 'Native sighting!' });
 }

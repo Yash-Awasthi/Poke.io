@@ -150,8 +150,9 @@ export function init(world) {
   H.set(world, { rows: new Map() });
 }
 
+// Once per human, not per creature: a full recompute for each of ~190 entities cost half a frame.
 export function playerTick(world, p, dt) {
-  recompute(world);
+  if (livingHuman(p)) recompute(world);
 }
 
 export function tick(world, dt) {

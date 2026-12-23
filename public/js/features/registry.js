@@ -1,5 +1,7 @@
 import FEATURES from './index.js';
+import { HELD_BACK, HUD_DRAW, allFeatures } from '/shared/core-features.js';
 
+const everything = allFeatures();
 const list = [];
 const seen = new Set();
 const off = new Set();
@@ -34,6 +36,7 @@ for (const m of Array.isArray(FEATURES) ? FEATURES : []) {
   if (m.on === false) continue;
   if (typeof m.id !== 'string' || !m.id) continue;
   if (seen.has(m.id)) continue;
+  if (!everything && HELD_BACK.has(m.id)) continue;
   seen.add(m.id);
   list.push(m);
 }
@@ -107,7 +110,7 @@ export function featureDrawWorld(ctx, cam, state) {
 
 // Runs each enabled module's drawHud hook once per frame in screen space.
 export function featureDrawHud(ctx, state) {
-  for (const mod of list) call(mod, 'drawHud', [ctx, state]);
+  for (const mod of list) if (everything || HUD_DRAW.has(mod.id)) call(mod, 'drawHud', [ctx, state]);
 }
 
 // Optional per-entity appearance hook: returns the first non-null result of entityTint(state, p)

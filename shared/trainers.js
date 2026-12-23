@@ -29,6 +29,7 @@ export const WANDER = Object.freeze({
   graceMul: 1.25,
   telegraph: 2.0,
   declineGrace: 8,
+  minLevel: 7,
   cooldown: 90,
   withdrawCool: 15,
   chT: 90,

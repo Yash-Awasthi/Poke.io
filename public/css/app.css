@@ -981,7 +981,7 @@ label {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  max-width: calc(100vw - 282px - 252px);
+  max-width: calc(100vw - 282px - 252px - 62px);
 }
 
 #tools button {
@@ -993,6 +993,12 @@ label {
 
 .kbd {
   color: var(--pk-ink-soft);
+}
+
+/* Both stay reachable: sound in OPTIONS, photo on P. */
+#muteBtn,
+#shotBtn {
+  display: none;
 }
 
 #lb {
@@ -1055,7 +1061,7 @@ label {
 }
 
 #questBox {
-  top: 190px;
+  top: 136px;
   right: 10px;
   width: 232px;
   padding: 8px 10px;
@@ -1943,6 +1949,13 @@ label {
   }
   #settings .setBox .actions {
     grid-column: 1 / -1;
+  }
+}
+
+/* The dodge button would sit on the minimap at this width. */
+@media (min-width: 901px) and (max-width: 1190px) {
+  #mini {
+    bottom: 92px;
   }
 }
 

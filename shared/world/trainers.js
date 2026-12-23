@@ -212,6 +212,7 @@ export function WorldTrainers(Base) {
         !h.npc &&
         !h.bot &&
         !h.duel &&
+        h.lvl >= WANDER.minLevel &&
         t.npc?.kind === 'wanderer' &&
         t.npc.mode === 'travel' &&
         !t.dead &&

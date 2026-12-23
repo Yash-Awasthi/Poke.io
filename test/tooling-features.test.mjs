@@ -339,7 +339,7 @@ test('package scripts and CI expose the tooling gates in order with pinned strin
     'loc-rate': 'node tools/loc-rate.mjs',
     prestart: 'node tools/gen-features.mjs',
     pretest: 'node tools/gen-features.mjs',
-    test: 'node --test --test-concurrency=2',
+    test: 'node --import ./test/helpers/all-features.mjs --test --test-concurrency=2',
     format: 'prettier --write .',
     'lint:syntax': 'node tools/check.mjs',
     typecheck: 'tsc -p tsconfig.json',

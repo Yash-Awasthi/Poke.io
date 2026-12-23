@@ -10,9 +10,7 @@ const DEFAULT_MODE = 'offlineBtn';
 const MODES = Object.freeze([
   Object.freeze({ id: 'offlineBtn', title: 'Free-for-all', desc: 'offline vs bots', role: 'red', glyph: '●' }),
   Object.freeze({ id: 'brBtn', title: 'Battle Royale', desc: 'offline · last one standing', role: 'purple', glyph: '★' }),
-  Object.freeze({ id: 'lanBtn', title: 'LAN Battle', desc: 'join this server', role: 'blue', glyph: '⇄' }),
-  Object.freeze({ id: 'watchBtn', title: 'Watch', desc: 'spectate the LAN game', role: 'slate', glyph: '◉' }),
-  Object.freeze({ id: 'dailyBtn', title: 'Daily challenge', desc: 'same seed for everyone today', role: 'gold', glyph: '☀' }),
+  Object.freeze({ id: 'dailyBtn', title: 'Daily challenge', desc: 'a new world every day', role: 'gold', glyph: '☀' }),
   Object.freeze({ id: 'teamBtn', title: 'Team battle', desc: 'two sides, friendly fire off', role: 'green', glyph: '⚑' }),
 ]);
 

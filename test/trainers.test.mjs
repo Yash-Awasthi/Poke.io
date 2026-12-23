@@ -183,6 +183,7 @@ test('wild battle: enters wild mode through real fight path, releases aggro on t
 test('telegraph then exactly one challenge after WANDER.telegraph seconds', () => {
   const w = world(7, { trainers: true });
   const { h, t } = spawnOne(w);
+  h.lvl = WANDER.minLevel;
   h.x = t.x + 40;
   h.y = t.y;
   t.cool = 0;
@@ -215,6 +216,7 @@ test('telegraph then exactly one challenge after WANDER.telegraph seconds', () =
 test('telegraph grace cancel: leaving the grace radius posts a declined feed and starts a cooldown', () => {
   const w = world(7, { trainers: true });
   const { h, t } = spawnOne(w);
+  h.lvl = WANDER.minLevel;
   h.x = t.x + 40;
   h.y = t.y;
   t.cool = 0;
@@ -243,6 +245,7 @@ test('telegraph grace cancel: leaving the grace radius posts a declined feed and
 test('ineligible worlds and players: quiet/br/over and dead/duel/wild/bot/NPC never challenge or spawn', () => {
   const w = world(7, { trainers: true });
   const { h, t } = spawnOne(w);
+  h.lvl = WANDER.minLevel;
   h.x = t.x + 40;
   h.y = t.y;
   t.cool = 0;

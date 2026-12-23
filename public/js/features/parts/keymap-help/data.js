@@ -45,7 +45,6 @@ export const KEY_SECTIONS = Object.freeze([
       ['O', 'World map (click a visited town to Fly)'],
       ['P', 'Photo with seed and score stamp'],
       ['M', 'Mute or unmute sound'],
-      ['Enter', 'Open chat (LAN)'],
       ['Esc', 'Close dialogs and options'],
       ['F1 / ?', 'Open or close this key map'],
     ],
