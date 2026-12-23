@@ -21,9 +21,10 @@ const LIST_ID = 'feat-panel-dock-list';
 const BODY_ID = 'feat-panel-dock-body';
 const BACK_ID = 'feat-panel-dock-back';
 const CLOSE_ID = 'feat-panel-dock-close';
+const FIND_ID = 'feat-panel-dock-find';
 const OPEN_CLASS = 'feat-panel-open';
 const RESERVED = new Set(['feat-context-hint', 'feat-safe-probe', 'feat-rotate-hint']);
-const SELF_IDS = new Set([BUTTON_ID, DRAWER_ID, SHEET_ID, HEAD_ID, TITLE_ID, LIST_ID, BODY_ID, BACK_ID, CLOSE_ID, STYLE_ID]);
+const SELF_IDS = new Set([BUTTON_ID, DRAWER_ID, SHEET_ID, HEAD_ID, TITLE_ID, LIST_ID, BODY_ID, BACK_ID, CLOSE_ID, FIND_ID, STYLE_ID]);
 
 // The attribute alone is not enough: too many modules claim it, and they pile up over the game.
 const OVERLAY_ATTR = '[data-feat-overlay="1"]';
@@ -53,6 +54,7 @@ const CSS_TEXT = [
   '#' +
     SHEET_ID +
     '{box-sizing:border-box;display:flex;flex-direction:column;gap:10px;width:min(420px,100vw);height:100%;max-height:100%;padding:12px;background:var(--pk-paper,#fff);color:var(--pk-ink,#111);border-left:2px solid var(--pk-trim,#222);font:13px/1.35 system-ui,-apple-system,Segoe UI,sans-serif;overflow:hidden;}',
+  '#' + FIND_ID + '{flex:none;min-height:44px;padding:8px 10px;font:inherit;border:2px solid var(--pk-trim,#222);border-radius:8px;box-sizing:border-box;}',
   '#' + SHEET_ID + ' [hidden]{display:none!important;}',
   '#' + HEAD_ID + '{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none;}',
   '#' + TITLE_ID + '{margin:0;font-size:15px;line-height:1.2;min-width:0;overflow-wrap:anywhere;}',
@@ -88,6 +90,7 @@ const UI = {
   body: null,
   back: null,
   close: null,
+  find: null,
   observer: null,
   hudObserved: null,
   selected: null,
@@ -231,8 +234,34 @@ function refreshList(doc) {
   }
 }
 
+// Hides list rows that do not match, and any group heading left with no rows.
+function applyFilter() {
+  if (!UI.list || !UI.find) return;
+  const q = String(UI.find.value || '')
+    .trim()
+    .toLowerCase();
+  let head = null;
+  for (const li of UI.list.children) {
+    if (li.className === 'dock-group') {
+      head = li;
+      head.hidden = q !== '';
+      continue;
+    }
+    li.hidden = q !== '' && !li.textContent.toLowerCase().includes(q);
+    if (head && !li.hidden) head.hidden = false;
+  }
+}
+
+// main.js pauses the game while the drawer covers it.
+function announce(open) {
+  try {
+    UI.doc.dispatchEvent(new CustomEvent('pokeio:drawer', { detail: { open } }));
+  } catch {}
+}
+
 function showList() {
   if (!UI.list) return;
+  if (UI.find) UI.find.hidden = false;
   if (UI.title) UI.title.textContent = 'More';
   UI.list.hidden = false;
   if (UI.body) UI.body.hidden = true;
@@ -281,6 +310,7 @@ function selectPanel(id) {
   addClass(el, OPEN_CLASS);
   if (UI.title) UI.title.textContent = labelOf(id);
   if (UI.list) UI.list.hidden = true;
+  if (UI.find) UI.find.hidden = true;
   if (UI.back) UI.back.hidden = false;
   UI.body.hidden = false;
 }
@@ -293,7 +323,9 @@ function openDrawer() {
   if (UI.button) UI.button.setAttribute('aria-expanded', 'true');
   showList();
   UI.sig = '';
+  if (UI.find) UI.find.value = '';
   refreshList(doc);
+  announce(true);
   try {
     if (UI.close && typeof UI.close.focus === 'function') UI.close.focus();
   } catch {}
@@ -303,6 +335,7 @@ function closeDrawer() {
   if (!UI.drawer) return;
   restoreSelected();
   UI.drawer.hidden = true;
+  announce(false);
   if (UI.button) {
     UI.button.setAttribute('aria-expanded', 'false');
     try {
@@ -440,6 +473,13 @@ function buildDom(doc) {
   sheet.appendChild(head);
   sheet.appendChild(list);
   sheet.appendChild(body);
+  const find = makeEl(doc, 'input', FIND_ID);
+  find.type = 'search';
+  find.placeholder = 'Find a feature';
+  find.setAttribute('aria-label', 'Find a feature');
+  find.addEventListener('input', applyFilter);
+  if (typeof sheet.insertBefore === 'function') sheet.insertBefore(find, list);
+  UI.find = find;
   drawer.appendChild(sheet);
   doc.body.appendChild(drawer);
 

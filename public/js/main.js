@@ -2793,6 +2793,9 @@ function applySettings() {
   if (setCries) setCries.value = settings.cries;
   store.set('settings', JSON.stringify(settings));
 }
+document.addEventListener('pokeio:drawer', e => {
+  if (src && !src.lan) src.paused = e.detail.open || !$('#settings').hidden;
+});
 function toggleSettings(open = $('#settings').hidden) {
   const box = $('#settings');
   const wasHidden = box.hidden;

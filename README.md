@@ -26,34 +26,19 @@ npm start
 
 Open `http://localhost:3000`. Step-by-step Windows instructions, the measured fresh-clone timings and the known state of this build are in [`docs/SETUP.md`](docs/SETUP.md).
 
-## LAN battle
+## Playing
 
-Run `npm start` on one PC. The server prints a `LAN:` address. Other players on the same Wi-Fi open that address and pick **LAN Battle**.
+PokéIO is a single-player game: the whole world runs in your browser, and the server only hands out files. Pick **Free-for-all**, **Battle Royale**, **Team battle** or **Daily challenge** on the start screen; bots fill every other slot.
 
-**Watch** on the start screen joins the same room as a spectator: no Pokémon, no input, and the camera follows the current leader (highest level, then most exp) until another player takes the lead. Spectators do not use a player slot and get the same chat and snapshots; they can talk but cannot move, upgrade, learn a move or respawn anything.
+The screen keeps to what a fight needs. Everything else (camp, eggs, contracts, hunts, records and so on) is in the **MORE** drawer, grouped and searchable, and the game pauses while it is open.
 
-If Windows Firewall asks, allow Node.js on private networks.
+To play on a phone, start the server with `HOST=0.0.0.0` and open your PC's address on the same Wi-Fi. By default only your own PC can reach it. `PORT` changes the port.
 
-This is a LAN-only deployment; `docs/HOSTING.md` states what a public host would have to re-check first.
-
-Bots fill empty slots, and the server holds up to 30 players. Environment variables:
-- `MODE=br npm start` runs Battle Royale instead of free-for-all.
-- `TEAMS=1 npm start` splits a room into two sides with friendly fire off.
-- `BOTS=0 npm start` turns bots off.
-- `DAILY=1 npm start` runs today's daily challenge: the world seed and the starter set come from the UTC date, so every server on a given day is the same world, and the room posts the live table into the game log every 30 s.
-- `QUIET=1 npm start` runs the room in explore mode: no trainer can be knocked out and wilds ignore players until they strike first (the same toggle is in **Options → Explore mode** for offline play).
-- `PORT` changes the port.
-
-Limits the server enforces on every connection:
-- A client may send at most 60 messages per second (bursts of 90 are allowed). Further messages
-  close the socket with code `1008` and reason `Rate limit: 60 messages/s`.
-- Chat lines are cut to 120 characters and throttled to one per 700 ms.
-- A malformed or out-of-range message is dropped and counted, never applied; the 31st player is
-  refused with code `1013` and reason `Server full`.
+A few feature modules are parked in `shared/core-features.js`, with the reason next to each list. Add `?features=all` to the address to run every module.
 
 ## Daily challenge
 
-**Daily challenge** on the start screen plays the same world as everyone else today. The seed is an FNV-1a hash of `pokeio:YYYY-MM-DD` over the UTC date, and the starter pick is limited to the three species that seed draws from the regional starters. `DAILY=1 npm start` serves that same world to a LAN room and prints the table — `Daily 2026-11-24: 1. Red Lv12 · 2. Green Lv9` — into the game log every 30 s. Two people on two machines therefore play the same map with the same starters and can compare level and exp directly.
+**Daily challenge** plays a new world every day. The seed is an FNV-1a hash of `pokeio:YYYY-MM-DD` over the UTC date, and the starter pick is limited to the three species that seed draws from the regional starters.
 
 ## Controls
 
@@ -72,7 +57,7 @@ Limits the server enforces on every connection:
 | Info | `I` or Tab shows stats, ability, size and evolutions |
 | Learn a new move | `Shift+1-4` to replace a move, `X` to skip |
 | Mute | `M` |
-| Chat (LAN) | `Enter` |
+| Everything else | **MORE** button, `Esc` closes it |
 
 On phones, drag anywhere to move and tap the move buttons. Aiming is automatic.
 
