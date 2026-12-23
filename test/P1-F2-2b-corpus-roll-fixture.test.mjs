@@ -146,6 +146,29 @@ test('corpus fixtures discover, decode, and reproduce the same canonical digest'
   }
 });
 
+test('corpus digests do not depend on the day the suite runs, and the real Date is restored', () => {
+  const RealDate = globalThis.Date;
+  const later = RealDate.UTC(2031, 4, 6);
+  class LaterDate extends RealDate {
+    constructor(...args) {
+      super(...(args.length ? args : [later]));
+    }
+    static now() {
+      return later;
+    }
+  }
+  globalThis.Date = LaterDate;
+  try {
+    for (const entry of discoverCorpus(CORPUS_DIR)) {
+      const res = runCase(loadGameData(), entry.fixture);
+      assert.equal(res.ok, true, `${entry.id}: ${res.error}`);
+      assert.equal(globalThis.Date, LaterDate);
+    }
+  } finally {
+    globalThis.Date = RealDate;
+  }
+});
+
 test('a wrong expected digest fails and formatFailure prints the replay command', () => {
   const data = loadGameData();
   const fixture = discoverCorpus(CORPUS_DIR).find(e => e.id === 'crit-miss').fixture;

@@ -12,6 +12,26 @@ export const CORPUS_DIR = path.join(ROOT, 'test', 'fixtures', 'roll-corpus');
 const FULL_DATA = path.join(ROOT, 'data', 'game.json');
 const FIXTURE_DATA = path.join(ROOT, 'test', 'fixtures', 'game.fixture.json');
 
+// Snapshots carry the daily draft, so the pinned digests only hold for the day they were recorded.
+const CORPUS_NOW = Date.UTC(2026, 11, 20, 12);
+
+function atCorpusDate(fn) {
+  const RealDate = globalThis.Date;
+  globalThis.Date = class extends RealDate {
+    constructor(...args) {
+      super(...(args.length ? args : [CORPUS_NOW]));
+    }
+    static now() {
+      return CORPUS_NOW;
+    }
+  };
+  try {
+    return fn();
+  } finally {
+    globalThis.Date = RealDate;
+  }
+}
+
 let cachedData = null;
 
 export function loadGameData() {
@@ -66,11 +86,13 @@ export function runCase(gameData, fixture) {
     throw err;
   }
   const f = decoded.fixture;
-  const world = new World(gameData, { seed: f.seed, mode: f.mode || 'ffa' });
-  for (const pl of f.players) {
-    world.addPlayer(pl.name, pl.sp, pl.opts ? { opts: pl.opts } : undefined);
-  }
-  const { actualDigest, remaining, ticks } = driveFixture(world, f);
+  const { actualDigest, remaining, ticks } = atCorpusDate(() => {
+    const world = new World(gameData, { seed: f.seed, mode: f.mode || 'ffa' });
+    for (const pl of f.players) {
+      world.addPlayer(pl.name, pl.sp, pl.opts ? { opts: pl.opts } : undefined);
+    }
+    return driveFixture(world, f);
+  });
   // The full dataset and the compact committed fixture seed different world layouts; each dataset pins its digest.
   const fixtureDataset = Object.keys(gameData?.pokemon ?? {}).length < 200;
   const expected = (fixtureDataset && f.expect?.fixtureDigest) || f.expect?.digest || null;
