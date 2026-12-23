@@ -8,6 +8,8 @@ import { hitCap } from './combat-util.js';
 import { busEmit } from '../event-bus.js';
 import { arenaSoftMul } from '../rules-arena.js';
 
+export const ADDON_MAX = 1.25;
+
 /** @param {new (...args: any[]) => any} Base */
 export function WorldCombatHit(Base) {
   return class extends Base {
@@ -134,7 +136,10 @@ export function WorldCombatHit(Base) {
         }
         const res = busEmit(this, 'dmg', { a: a.id, q: q.id, v: dmg, e: eff, c: crit ? 1 : 0, tr });
         if (res.vetoed) return;
-        if (typeof res.payload?.v === 'number' && Number.isFinite(res.payload.v) && res.payload.v >= 0) dmg = res.payload.v;
+        // Listeners may lower a hit freely, but together may raise it by at most ADDON_MAX and never past the
+        // per-hit cap, so stacked bonuses cannot break the three-hit minimum.
+        if (typeof res.payload?.v === 'number' && Number.isFinite(res.payload.v) && res.payload.v >= 0)
+          dmg = Math.min(res.payload.v, Math.max(dmg, Math.min(Math.round(dmg * ADDON_MAX), Math.ceil(q.mh * cap))));
         this.fx.push({ k: 'dmg', id: q.id, by: a.id, x: Math.round(q.x), y: Math.round(q.y - q.r), v: dmg, e: eff, c: crit ? 1 : 0, cb: a.chain.n });
         q.flash = 0.15;
         // Final blow on the wild duel partner: winning the duel catches it instead of knocking it out. Nothing below runs.

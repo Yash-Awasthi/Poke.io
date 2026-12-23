@@ -514,7 +514,7 @@ const get = (port, p) =>
   });
 
 test('/join lists exactly the LAN addresses the boot lines print, and static files still load', async t => {
-  const { port, log } = await boot(t);
+  const { port, log } = await boot(t, { HOST: '0.0.0.0' });
   const r = await get(port, '/join');
   assert.equal(r.status, 200);
   assert.match(r.type, /application\/json/);

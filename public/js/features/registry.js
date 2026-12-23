@@ -1,5 +1,5 @@
 import FEATURES from './index.js';
-import { HELD_BACK, HUD_DRAW, allFeatures } from '/shared/core-features.js';
+import { HELD_BACK, HUD_DRAW, HUD_OVERLAYS, allFeatures } from '/shared/core-features.js';
 
 const everything = allFeatures();
 const list = [];
@@ -208,11 +208,17 @@ export function featureKey(state, ev) {
   return false;
 }
 
+// A panel waiting in #hud for the MORE drawer is display:none; it refreshes once the drawer takes it out.
+function parked(id) {
+  const root = docRef?.getElementById?.('feat-' + id);
+  return !!root && root.parentNode?.id === 'hud' && !HUD_OVERLAYS.has(root.id);
+}
+
 // Runs each enabled module's panel hook (throttled; first run waits for DOM readiness).
 function runPanels() {
   lastPanelAt = clockMs();
   const state = panelState;
-  for (const mod of list) call(mod, 'panel', [state]);
+  for (const mod of list) if (everything || !parked(mod.id)) call(mod, 'panel', [state]);
 }
 
 function onDomReady() {

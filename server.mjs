@@ -26,6 +26,8 @@ const MODE = process.env.MODE === 'br' ? 'br' : 'ffa',
   TICK = 50,
   // N1: how long a disconnected player keeps its seat and progress for a reconnect (0 removes immediately).
   RESUME_MS = process.env.RESUME_MS === undefined ? 30000 : Math.max(0, +process.env.RESUME_MS || 0),
+  // HOST=0.0.0.0 opens the page to other devices, for example to play on a phone.
+  HOST = process.env.HOST || '127.0.0.1',
   HEALTH_LOG_MS = process.env.HEALTH_LOG === '0' ? 0 : Math.max(10, +(process.env.HEALTH_LOG_MS ?? 60000) || 60000);
 // DATA lets tests boot against a fixture instead of the fetched data set. PORT=0 asks the OS for a free port.
 const DATA = process.env.DATA ? path.resolve(process.env.DATA) : path.join(ROOT, 'data/game.json');
@@ -101,7 +103,7 @@ const server = http.createServer((req, res) => {
   }
   if (req.url.split('?')[0] === '/join') {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-    return res.end(JSON.stringify({ urls: lanUrls(server.address().port) }));
+    return res.end(JSON.stringify({ urls: HOST === '127.0.0.1' ? [] : lanUrls(server.address().port) }));
   }
   if (req.url.split('?')[0] === '/api/daily-contract') {
     let body;
@@ -140,6 +142,8 @@ const wss = new WebSocketServer({
 wss.on('connection', ws => room.attach(ws));
 
 const loop = setInterval(() => {
+  // The game runs in the browser; the room only needs the CPU while someone is connected to it.
+  if (!room.clients.size && !room.viewers.size && !room.held.size) return;
   const t0 = performance.now();
   try {
     room.tick(TICK / 1000);
@@ -152,10 +156,10 @@ const loop = setInterval(() => {
 const logTimer = HEALTH_LOG_MS ? setInterval(() => console.log(formatHealthLog(health.snapshot(healthExtra()))), HEALTH_LOG_MS) : null;
 if (logTimer && typeof logTimer.unref === 'function') logTimer.unref();
 
-server.listen(PORT, () => {
+server.listen(PORT, HOST, () => {
   const port = server.address().port;
   console.log(`PokeIO running (${MODE === 'br' ? 'Battle Royale' : 'Free-for-all'}):\n  this PC:  http://localhost:${port}`);
-  for (const url of lanUrls(port)) console.log(`  LAN:      ${url}`);
+  if (HOST !== '127.0.0.1') for (const url of lanUrls(port)) console.log(`  LAN:      ${url}`);
   // Machine-readable line so a test can learn the port when PORT=0 (ephemeral).
   console.log(`READY ${port}`);
 });

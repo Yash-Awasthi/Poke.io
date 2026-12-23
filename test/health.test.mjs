@@ -97,7 +97,7 @@ test('GET /health returns a JSON snapshot and the per-minute log line is structu
   assert.equal(body.players, 0);
   assert.equal(body.viewers, 0);
   assert.ok(Number.isFinite(body.tick.p50) && Number.isFinite(body.tick.p99) && Number.isFinite(body.tick.max));
-  assert.ok(body.tick.n >= 1, 'the tick loop recorded at least one tick');
+  assert.equal(body.tick.n, 0, 'an empty room does not simulate');
   assert.ok(body.memoryMB > 0 && body.heapMB > 0);
   assert.equal(typeof body.orbs, 'number');
 

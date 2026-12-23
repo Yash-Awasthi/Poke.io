@@ -13,7 +13,7 @@ export const TRIAL = Object.freeze({
   prot: 1.6,
   aggroT: 30,
   rallyDebt: 0.35,
-  startAfter: 2,
+  startAfter: 45,
   announceFor: 8,
 });
 

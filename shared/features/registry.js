@@ -21,6 +21,13 @@ if (Array.isArray(FEATURES)) {
   }
 }
 
+// One [id, module] list per hook: player ticks run for every entity, so skipping modules without the hook matters.
+const withHook = hook => [...mods].filter(([, mod]) => typeof mod[hook] === 'function');
+const TICK = withHook('tick');
+const PLAYER_TICK = withHook('playerTick');
+const SNAPSHOT = withHook('snapshot');
+const ON_EVENT = withHook('onEvent');
+
 // Per-world state lives on world.featureState as a plain object with the two Sets.
 function stateOf(world) {
   let st = world.featureState;
@@ -68,7 +75,7 @@ export function featureInit(world) {
 
 export function featureTick(world, dt) {
   const st = stateOf(world);
-  for (const [id, mod] of mods) {
+  for (const [id, mod] of TICK) {
     if (st.off.has(id)) continue;
     invoke(world, st, id, mod, 'tick', [world, dt]);
   }
@@ -76,9 +83,15 @@ export function featureTick(world, dt) {
 
 export function featurePlayerTick(world, p, dt) {
   const st = stateOf(world);
-  for (const [id, mod] of mods) {
-    if (st.off.has(id)) continue;
-    invoke(world, st, id, mod, 'playerTick', [world, p, dt]);
+  const off = st.off.size > 0;
+  for (let i = 0; i < PLAYER_TICK.length; i++) {
+    const row = PLAYER_TICK[i];
+    if (off && st.off.has(row[0])) continue;
+    try {
+      row[1].playerTick(world, p, dt);
+    } catch (e) {
+      disable(st, row[0], e);
+    }
   }
 }
 
@@ -99,7 +112,7 @@ export function featureInput(world, p, msg) {
 export function featureSnapshot(world, p) {
   const st = stateOf(world);
   const out = {};
-  for (const [id, mod] of mods) {
+  for (const [id, mod] of SNAPSHOT) {
     if (st.off.has(id) || typeof mod.snapshot !== 'function') continue;
     const frag = invoke(world, st, id, mod, 'snapshot', [world, p]);
     if (frag !== undefined) out[id] = frag;
@@ -109,7 +122,7 @@ export function featureSnapshot(world, p) {
 
 export function featureOnEvent(world, ev) {
   const st = stateOf(world);
-  for (const [id, mod] of mods) {
+  for (const [id, mod] of ON_EVENT) {
     if (st.off.has(id)) continue;
     invoke(world, st, id, mod, 'onEvent', [world, ev]);
   }
