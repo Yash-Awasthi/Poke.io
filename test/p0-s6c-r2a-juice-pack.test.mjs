@@ -156,7 +156,9 @@ test('old lines partition into 1-50 / 52-73 / 75-119 / 121-127 ownership', () =>
   assert.ok(lines.slice(cursor).every(l => l === '') && lines[50] === '' && lines[73] === '' && lines[119] === '');
   assert.ok(parentNoImports.startsWith(`${block(1, 50)}\n`) && parentNoImports.includes(block(121, 127)));
   // P2-H #33: the impact part keeps the legacy stun/kb lines and adds the impact-stop compose seam.
-  assert.ok(impactSrc.includes('export function impactOnEvent') && impactSrc.includes('impactStopRequest') && magnetSrc.includes(block(76, 119)));
+  assert.ok(
+    impactSrc.includes('export function impactOnEvent') && impactSrc.includes('impactStopRequest') && magnetSrc.replace('    if (world.handsFull?.(p, o)) continue;\n', '').includes(block(76, 119)),
+  );
   assert.ok(!parentSrc.includes('world.players.get') && !parentSrc.includes('orbsNear'));
   assert.ok(impactSrc.includes('Math.atan2') && !impactSrc.includes('orbsNear'));
   assert.ok(magnetSrc.includes('world.og.set') && !magnetSrc.includes('Math.atan2'));

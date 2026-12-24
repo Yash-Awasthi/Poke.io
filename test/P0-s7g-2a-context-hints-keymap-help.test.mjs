@@ -372,7 +372,7 @@ test('keymap-help constants, lazy triggers, dialog and key handling', () => {
   );
   assert.equal(
     KEY_SECTIONS.reduce((n, s) => n + s.rows.length, 0),
-    34,
+    35,
   );
   assert.match(CSS_TEXT, /^#feat-keymap\{position:fixed;inset:0;/);
   assert.equal(isF1({ code: 'F1' }), true);

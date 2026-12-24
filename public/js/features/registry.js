@@ -1,5 +1,5 @@
 import FEATURES from './index.js';
-import { HELD_BACK, HUD_DRAW, HUD_OVERLAYS, OVER_WORLD, allFeatures } from '/shared/core-features.js';
+import { HELD_BACK, HUD_DRAW, HUD_OVERLAYS, NO_WORLD, OVER_WORLD, allFeatures } from '/shared/core-features.js';
 
 const everything = allFeatures();
 const list = [];
@@ -102,7 +102,7 @@ export function featureOnEvent(state, ev) {
 export function featureDrawUnderWorld(ctx, cam, state) {
   for (const mod of list) call(mod, 'drawUnderWorld', [ctx, cam, state]);
   if (everything) return;
-  for (const mod of list) if (!OVER_WORLD.has(mod.id)) call(mod, 'drawWorld', [ctx, cam, state]);
+  for (const mod of list) if (!OVER_WORLD.has(mod.id) && !NO_WORLD.has(mod.id)) call(mod, 'drawWorld', [ctx, cam, state]);
 }
 
 // Runs each enabled module's drawWorld hook once per frame while the world camera transform is active.

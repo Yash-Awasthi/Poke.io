@@ -16,6 +16,9 @@ export const HUD_DRAW = new Set(['boss-segments', 'cvd-glyphs', 'impact-stop', '
 // Modules allowed to draw over Pokemon. The world drawings of the rest go on the ground beneath them.
 export const OVER_WORLD = new Set(['boss-segments', 'proj-glow']);
 
+// World drawings left out: meters that ringed the player, and pulses that made every item on the ground flash.
+export const NO_WORLD = new Set(['arena-grammar', 'bond-gifts', 'orb-beacon', 'pickup-pulse', 'trait-field']);
+
 // Panels allowed to float over the HUD instead of living in the drawer.
 export const HUD_OVERLAYS = new Set(['feat-boss-segments']);
 

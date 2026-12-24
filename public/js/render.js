@@ -228,6 +228,17 @@ class RendererBase {
     this._miniStart = false;
   }
 
+  // The player walked into the next land: same view, coordinates one land over.
+  enterLand(world, { dx, dy }) {
+    this.setMap(world);
+    this.cam.x -= dx;
+    this.cam.y -= dy;
+    this.fx.length = 0;
+    this.parts.length = 0;
+    this.ent.clear();
+    this.trails.clear();
+  }
+
   // BR-STORY-S2: deterministic relic positions rebuilt client-side from the world seed (snapshots never carry coordinates).
   storyRelics() {
     if (this.relics) return this.relics;
@@ -618,10 +629,12 @@ class RendererBase {
     camSet();
 
     // 1. Terrain: cached 16x16-tile chunks with inline fallback, edge rims, and tree-shake overlays.
-    const x0 = Math.max(0, Math.floor((cx - W / 2 / z) / TILE)),
-      x1 = Math.min(MAP - 1, Math.ceil((cx + W / 2 / z) / TILE)),
-      y0 = Math.max(0, Math.floor((cy - H / 2 / z) / TILE)),
-      y1 = Math.min(MAP - 1, Math.ceil((cy + H / 2 / z) / TILE));
+    const lo = this.world?.endless ? -Infinity : 0,
+      hi = this.world?.endless ? Infinity : MAP - 1;
+    const x0 = Math.max(lo, Math.floor((cx - W / 2 / z) / TILE)),
+      x1 = Math.min(hi, Math.ceil((cx + W / 2 / z) / TILE)),
+      y0 = Math.max(lo, Math.floor((cy - H / 2 / z) / TILE)),
+      y1 = Math.min(hi, Math.ceil((cy + H / 2 / z) / TILE));
     this.stats.tiles = 0;
     this.stats.tileBlits = 0;
     this.stats.chunkBlits = 0;
@@ -1286,7 +1299,11 @@ class RendererBase {
     const mirror = back ? !faceRight : faceRight;
     const plain = this.spriteStyle === 'plain' || this.opts?.spriteStyle === 'plain';
     const motion = !!this.opts.motion;
-    const mod = modulationFor({ flash: st.flashOn, roll: !!p.rl, protect: !!p.pt, status: p.s || null, shiny: !!p.sh, boss: !!p.b }, now, { motion });
+    // Spawn protection and rolls show as a ring and a spin; fading the sprite only made it hard to see.
+    const mod = {
+      ...modulationFor({ flash: st.flashOn, roll: !!p.rl, protect: !!p.pt, status: p.s || null, shiny: !!p.sh, boss: !!p.b }, now, { motion }),
+      alpha: 1,
+    };
     const tint = featureEntityTint(this._fstate, p);
 
     if (img?.complete && img.naturalWidth) {

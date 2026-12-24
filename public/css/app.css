@@ -1212,6 +1212,7 @@ label {
   left: 10px;
   bottom: 10px;
   width: 232px;
+  height: max-content;
   padding: 8px;
   font-size: var(--pk-text);
   line-height: var(--pk-leading);
@@ -1250,6 +1251,13 @@ label {
   line-height: var(--pk-leading);
   text-align: left;
   min-height: 24px;
+}
+
+.up .kk {
+  text-align: center;
+  background: var(--pk-ink);
+  color: var(--pk-on-dark);
+  border-radius: var(--pk-r-xs);
 }
 
 .up:not(:disabled):hover {
@@ -1484,6 +1492,21 @@ label {
   z-index: 7;
   text-align: center;
   max-width: 92vw;
+}
+
+#mouseFree {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -140px);
+  z-index: 5;
+  pointer-events: none;
+  background: var(--pk-ink);
+  color: var(--pk-on-dark);
+  border-radius: var(--pk-r-sm);
+  padding: var(--pk-sp-4) var(--pk-sp-6);
+  font-size: var(--pk-text);
+  line-height: var(--pk-leading);
 }
 
 #prompt {
@@ -2073,17 +2096,27 @@ label {
     flex-wrap: wrap;
   }
   #ups {
-    top: 386px;
+    top: auto;
     left: 8px;
-    bottom: auto;
-    width: 136px;
+    bottom: 190px;
+    width: 186px;
     padding: 6px;
-    max-height: 126px;
-    overflow-y: auto;
+  }
+  #upList {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
   }
   .up {
+    grid-template-columns: 14px 1fr 14px;
     padding: 2px 4px;
-    min-height: 22px;
+    min-height: 24px;
+  }
+  .up .pips {
+    display: none;
+  }
+  .up .nm::after {
+    content: ' ' attr(data-n);
   }
   #touchBar {
     display: flex;
@@ -2497,12 +2530,10 @@ label {
     display: inline;
   }
   #ups {
-    top: 202px;
+    top: 142px;
     left: 8px;
     bottom: auto;
-    width: 240px;
-    max-height: 74px;
-    overflow-y: auto;
+    width: 200px;
     padding: 6px;
   }
   #upList {
@@ -2511,7 +2542,7 @@ label {
     gap: 4px;
   }
   .up {
-    grid-template-columns: 8px 24px 1fr 28px;
+    grid-template-columns: 14px 1fr 14px;
     gap: 2px;
     padding: 2px 4px;
     min-height: 22px;

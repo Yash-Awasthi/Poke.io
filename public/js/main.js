@@ -647,6 +647,7 @@ async function start(mode, extra = {}) {
   profile.bump('games');
   attract = null;
   renderer.camInit = false;
+  setMouseFree(false);
   renderer.setMap(src.map);
   visited = renderer.visited = new Set();
   quests.fill({ lvl: 5 });
@@ -739,6 +740,7 @@ function loop(now) {
       setText('#spectateName', on ? `${on.n} · Lv${on.l}` : 'waiting for a leader…');
     });
   }
+  if (!src.lan) src.paused = paused();
   const f = src.frame(dt);
   snap = f.snap;
   me = f.me;
@@ -783,6 +785,12 @@ function loop(now) {
   if (me?.climate && me.climate !== lastClimate) {
     lastClimate = me.climate;
     audio.play(climateAmbientCue(me.climate));
+  }
+  if (src.shift) {
+    renderer.enterLand(src.map, src.shift);
+    src.shift = null;
+    visited = renderer.visited = new Set();
+    showSign('New land', `${src.land.sx} east, ${src.land.sy} south of where you began`);
   }
   const players = new Map(snap.p.map(p => [p.id, p]));
   for (const e of f.fx) {
@@ -1924,9 +1932,11 @@ function hud(players, now) {
     setText('#upPts', me.pts > 0 ? `${me.pts} point${me.pts > 1 ? 's' : ''} to spend` : 'Level up to earn points');
     upBtns.forEach((b, i) => {
       b.textContent = '';
-      const pips = el('span', 'pips');
+      const pips = el('span', 'pips'),
+        name = el('span', 'nm', STAT_NAMES[i]);
+      name.dataset.n = me.up[i];
       for (let k = 0; k < UPGRADE_MAX; k++) pips.append(el('i', k < me.up[i] ? 'on' : ''));
-      b.append(el('span', 'kk', UP_KEYS[i]), el('span', 'nm', STAT_NAMES[i]), pips, el('span', 'plus', me.up[i] >= UPGRADE_MAX ? 'MAX' : '+'));
+      b.append(el('span', 'kk', UP_KEYS[i]), name, pips, el('span', 'plus', me.up[i] >= UPGRADE_MAX ? 'MAX' : '+'));
       b.disabled = !(me.pts > 0) || me.up[i] >= UPGRADE_MAX;
     });
     const info = $('#info');
@@ -1961,10 +1971,12 @@ function hud(players, now) {
 
   const near = p && snap.p.find(q => q.np && q.np[3] && Math.hypot(q.x - p.x, q.y - p.y) < 300);
   promptLeader = near || null;
-  setOnce('prompt', near ? `${near.id}|${near.np[4]}` : '', () => {
+  const item = near || !me.item ? null : src.heldNear?.();
+  setOnce('prompt', near ? `${near.id}|${near.np[4]}` : item ? `item|${item.k}|${me.item}` : '', () => {
     const prompt = $('#prompt');
     if (!prompt) return;
-    prompt.hidden = !near;
+    prompt.hidden = !near && !item;
+    if (item) prompt.textContent = `V: swap ${HELD[me.item]?.n || 'your item'} for ${HELD[item.k].n} (${HELD[item.k].e})`;
     if (!near) return;
     const [kind, r, idx] = near.np,
       reg = REGIONS[r];
@@ -2490,7 +2502,7 @@ function renderMapPanel() {
   // BR-COOP: expedition status or hint under the race line.
   const expLine = me?.ex
     ? `Expedition: wave ${me.ex.wave}/${me.ex.waves} - ${me.ex.foes} foes left - ${Math.max(0, Math.ceil(me.ex.lim - me.ex.t))}s`
-    : 'Expedition: stand at a hidden exploration site and press E';
+    : 'Expedition: stand at a hidden exploration site and press Shift+E';
   panel.append(el('div', 'dim', expLine));
   // BR-COOP-S2: room, raid charter / boss state, damage contribution and the raid/invite key hints.
   const raidLine = me?.ex
@@ -2500,7 +2512,7 @@ function renderMapPanel() {
   // BR-SOCIAL: Team Challenge status or social key hints.
   const socialLine = snap?.tc
     ? `Team Challenge: Red ${snap.tc.red}/${snap.tc.need} vs Blue ${snap.tc.blue}/${snap.tc.need} - ${Math.max(0, Math.ceil(snap.tc.lim - snap.tc.t))}s`
-    : 'Social: V trade, U friendly duel with nearest trainer, Y team challenge (team mode)';
+    : 'Social: U friendly duel with nearest trainer, Y team challenge (team mode)';
   panel.append(el('div', 'dim', socialLine));
   // BR-HOSTED: Shared Survey status or hosting hints.
   const hostedLine = snap?.sv
@@ -2810,8 +2822,15 @@ function applySettings() {
   if (setCries) setCries.value = settings.cries;
   store.set('settings', JSON.stringify(settings));
 }
-document.addEventListener('pokeio:drawer', e => {
-  if (src && !src.lan) src.paused = e.detail.open || !$('#settings').hidden;
+// Anything that covers the game or needs reading stops it.
+const PAUSERS = ['#settings', '#dex', '#journey', '#worldMap', '#info', '#learn', '#feat-panel-dock-drawer', '#feat-keymap'];
+function paused() {
+  return mouseFree || PAUSERS.some(s => $(s) && !$(s).hidden);
+}
+// A clicked HUD button must not keep focus, or the number keys would go to it instead of the game.
+document.addEventListener('click', e => {
+  const b = e.detail > 0 && e.target instanceof Element ? e.target.closest('#hud button') : null;
+  if (b instanceof HTMLElement && !b.closest('[role="dialog"]')) b.blur();
 });
 function toggleSettings(open = $('#settings').hidden) {
   const box = $('#settings');
@@ -2819,7 +2838,6 @@ function toggleSettings(open = $('#settings').hidden) {
   box.hidden = !open;
   if (open && wasHidden) focusDialog(box);
   else if (!open && !wasHidden) blurDialog(box);
-  if (src && !src.lan) src.paused = open;
   $('#setMusic').value = settings.music;
   $('#setSfx').value = settings.sfx;
   const setCries = $('#setCries');
@@ -2887,7 +2905,31 @@ $('#gBtn').onclick = () => {
   if (promptLeader && !promptLeader.np[4]) src.challenge(promptLeader.id, profile.badges(promptLeader.np[1]).length);
 };
 
+// Alt frees the mouse: the game pauses and the pointer clicks instead of steering, until Alt is pressed again.
+let mouseFree = false;
+function setMouseFree(on) {
+  mouseFree = on;
+  $('#mouseFree').hidden = !on;
+}
+addEventListener('keyup', e => {
+  if (e.key === 'Alt' && src) e.preventDefault();
+});
 addEventListener('keydown', e => {
+  if (e.key === 'Alt' && src && me && !me.dead) {
+    e.preventDefault();
+    if (!e.repeat) setMouseFree(!mouseFree);
+    return;
+  }
+  if (mouseFree && e.code === 'Escape') {
+    setMouseFree(false);
+    return;
+  }
+  // Feature keys are off while a dialog is open, so the key list cannot close itself.
+  if ((e.code === 'Escape' || e.code === 'F1') && $('#feat-keymap')?.hidden === false) {
+    e.preventDefault();
+    $('#feat-keymap-close').click();
+    return;
+  }
   if (featureKey(clientState, e)) {
     e.preventDefault();
     return;
@@ -2958,10 +3000,10 @@ addEventListener('keydown', e => {
   else if (e.code === 'KeyL' && !e.repeat) src.fish();
   else if (e.code === 'KeyK' && !e.repeat) src.contest();
   else if (e.code === 'KeyZ' && !e.repeat) src.bracket();
-  else if (e.code === 'KeyE' && !e.repeat) src.coop();
-  else if (e.code === 'KeyQ' && !e.repeat) src.raid();
+  else if (e.code === 'KeyE' && e.shiftKey && !e.repeat) src.coop();
+  else if (e.code === 'KeyQ' && e.shiftKey && !e.repeat) src.raid();
   else if (e.code === 'KeyZ' && !e.repeat) src.invite();
-  else if (e.code === 'KeyV' && !e.repeat) socialWith('trade', SOCIAL.tradeRange);
+  else if (e.code === 'KeyV' && !e.repeat) src.swapHeld ? src.swapHeld() : socialWith('trade', SOCIAL.tradeRange);
   else if (e.code === 'KeyU' && !e.repeat) socialWith('duel', SOCIAL.duelRange);
   else if (e.code === 'KeyY' && !e.repeat) src.social('team');
   else if (e.code === 'KeyH' && !e.repeat) src.hosted('tournament');

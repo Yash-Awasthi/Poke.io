@@ -18,6 +18,8 @@ src = src.replace(simImport, 'function randomSeed() { return 424242; }');
 src = src.replace(soloImport, 'class SoloWorld { constructor(...args) { return globalThis.__OFFLINE_TEST__.makeWorld(...args); } }');
 src = src.replace(featImport, 'const featureInput = (...args) => globalThis.__OFFLINE_TEST__.featureInput(...args);');
 src = src.replace(coreImport, ['const bumpEpoch = (p) => globalThis.__OFFLINE_TEST__.bumpEpoch(p);', 'const inputEpoch = (p) => globalThis.__OFFLINE_TEST__.inputEpoch(p);'].join('\n'));
+src = src.replace("import { landSeed } from '/shared/endless.js';", 'const landSeed = seed => seed;');
+src = src.replace("import { WORLD } from '/shared/map.js';", 'const WORLD = 192000;');
 assert.ok(!/from ['"]\/shared\//.test(src), 'absolute shared import left in wrapper');
 const { Offline, ERR_TEXT } = await import(`data:text/javascript;base64,${Buffer.from(src).toString('base64')}`);
 

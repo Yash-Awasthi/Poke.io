@@ -1,10 +1,13 @@
 import { randomSeed } from '/shared/sim.js';
 import { SoloWorld } from '/shared/solo.js';
+import { landSeed } from '/shared/endless.js';
+import { WORLD } from '/shared/map.js';
 import { featureInput } from '/shared/features/registry.js';
 import { bumpEpoch, inputEpoch } from '/shared/world/core-input.js';
 
 const STEP = 1 / 60;
 const BACKLOG = 96; // FX_CAPS.backlog: keep at most 96 unrendered fx events, dropping oldest
+const MAX_LANDS = 3; // lands kept as they were left; older ones regrow from their seed
 const MAX_ERRORS = 8;
 const MAX_ACTION = 40;
 
@@ -35,6 +38,9 @@ export class Offline {
     this.w = new SoloWorld(data, { mode, quiet: !!opts.quiet, teams: !!opts.teams, seed: opts.seed ?? randomSeed(), trainers: opts.trainers !== false });
     this.me = name === null ? null : this.w.addPlayer(name, sp, { opts });
     this.w.addBots(mode === 'br' ? 19 : 24);
+    this.make = { data, mode, opts };
+    this.land = { base: this.w.seed, sx: 0, sy: 0 };
+    this.lands = new Map();
     this.map = this.w.world;
     this.towns = this.w.towns;
     this.orbs = this.w.orbs;
@@ -44,6 +50,39 @@ export class Offline {
     this.epoch = 0;
     this.errors = [];
     this.lastErr = null;
+  }
+  // Walking off the edge of a land leads into the next one. Coordinates shift by exactly one land, so nothing jumps.
+  cross() {
+    const p = this.me;
+    if (!p || p.dead || p.duel || !this.map.endless) return false;
+    const step = v => (v < 0 ? -1 : v >= WORLD ? 1 : 0),
+      dx = step(p.x),
+      dy = step(p.y);
+    if (!dx && !dy) return false;
+    const { data, mode, opts } = this.make,
+      { base, sx, sy } = this.land;
+    this.lands.set(sx + ',' + sy, { w: this.w, local: this.w.localOf(p) });
+    this.w.removePlayer(p.id);
+    this.land = { base, sx: sx + dx, sy: sy + dy };
+    const key = this.land.sx + ',' + this.land.sy,
+      seen = this.lands.get(key);
+    this.lands.delete(key);
+    while (this.lands.size > MAX_LANDS) this.lands.delete(this.lands.keys().next().value);
+    this.w = seen?.w ?? new SoloWorld(data, { mode, quiet: !!opts.quiet, teams: !!opts.teams, seed: landSeed(base, this.land.sx, this.land.sy), trainers: opts.trainers !== false, land: this.land });
+    this.me = this.w.arrive(p, p.x - dx * WORLD, p.y - dy * WORLD, seen?.local);
+    if (!seen) this.w.addBots(24);
+    this.map = this.w.world;
+    this.towns = this.w.towns;
+    this.orbs = this.w.orbs;
+    this.epoch = inputEpoch(this.me);
+    this.shift = { dx: dx * WORLD, dy: dy * WORLD };
+    return true;
+  }
+  swapHeld() {
+    return this.w.swapHeld(this.me);
+  }
+  heldNear() {
+    return this.me && !this.me.dead ? this.w.heldNear(this.me) : null;
   }
   pushErr(c, extra) {
     const err = { c, q: this.q, e: this.epoch, s: ERR_TEXT[c] || ERR_TEXT.illegal, ...extra };
@@ -183,6 +222,7 @@ export class Offline {
       if (fx.length > BACKLOG) fx.splice(0, fx.length - BACKLOG);
       this.w.flush();
       this.acc -= STEP;
+      if (this.cross()) break;
     }
     return { snap: this.w.snapshot(), me: this.me && this.w.mine(this.me), fx };
   }

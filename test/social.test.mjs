@@ -554,10 +554,10 @@ test('client and room wiring: social keys, nearest-human helper, map line, HUD b
   assert.ok(main.includes("import { SOCIAL } from '/shared/social.js'"));
   assert.ok(main.includes('function nearestHuman(range)'));
   assert.ok(main.includes('function socialWith(op, range)'));
-  assert.ok(main.includes("else if (e.code === 'KeyV' && !e.repeat) socialWith('trade', SOCIAL.tradeRange);"));
+  assert.ok(main.includes("else if (e.code === 'KeyV' && !e.repeat) src.swapHeld ? src.swapHeld() : socialWith('trade', SOCIAL.tradeRange);"));
   assert.ok(main.includes("else if (e.code === 'KeyU' && !e.repeat) socialWith('duel', SOCIAL.duelRange);"));
   assert.ok(main.includes("else if (e.code === 'KeyY' && !e.repeat) src.social('team');"));
-  assert.ok(main.includes('Social: V trade, U friendly duel with nearest trainer, Y team challenge (team mode)'));
+  assert.ok(main.includes('Social: U friendly duel with nearest trainer, Y team challenge (team mode)'));
   assert.ok(main.includes('Team Challenge: Red ${snap.tc.red}/${snap.tc.need} vs Blue ${snap.tc.blue}/${snap.tc.need}'));
   assert.ok(main.includes('TEAM ${tc.red}/${tc.need} - ${tc.blue}/${tc.need}'));
   assert.ok(main.includes('TC:${snap.tc.red}:${snap.tc.blue}:${Math.ceil(snap.tc.lim - snap.tc.t)}'));

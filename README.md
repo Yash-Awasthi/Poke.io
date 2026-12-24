@@ -50,6 +50,8 @@ A few feature modules are parked in `shared/core-features.js`, with the reason n
 | Gamepad | Left stick moves (analog, 0.2 dead zone), right stick aims, A/B/X/Y fire moves 1-4, RT/LT fire moves 1-2, RB dodges, LB is the catch control (hold LB + attack starts a catch duel). Release the right stick and the aim falls back to the nearest foe. |
 | Touch | Drag anywhere to steer (a stick ring appears under your thumb). A quick tap picks the target nearest the tapped spot and locks the attacks on it; tap again to change targets. The four move buttons, DODGE and CATCH work as buttons. Laid out for a 360×640 phone. |
 | Dodge roll | `Q` (gamepad RB, or the DODGE button). Brief invulnerability. |
+| Pause and free the mouse | `Alt`, and `Alt` again to play. Opening Info, the map, Journey, Options, MORE or the key list also pauses. |
+| Swap held item | `V` beside an item on the ground. With empty hands you pick items up by walking over them. |
 | Stat upgrades | `5`-`0` = HP/Atk/Def/SpA/SpD/Spe, or click the panel |
 | Catch duel | Hold `C` + attack (gamepad LB, or touch CATCH). `C` alone does nothing. |
 | Swap party Pokémon | `R`, or click a party slot |
@@ -103,7 +105,8 @@ On phones, drag anywhere to move and tap the move buttons. Aiming is automatic.
 ## World and progression
 
 - **World:** a new random world every game, Minecraft-style.
-  - 6000×6000 tiles (192,000 px across), generated in 64×64 chunks as you explore.
+  - Each land is 6000×6000 tiles (192,000 px across), generated in 64×64 chunks as you explore.
+  - It never ends: walk past the edge of a land and you are in the next one, with its own towns, routes and trainers. The lands are fixed by the first world seed. Battle Royale keeps its single arena.
   - 25 regions on a shuffled 5×5 grid, linked by bridges over sea channels.
   - Each region has its real towns plus about 22 procedural villages, connected by roads.
   - Orbs, wild Pokémon and bots spawn around players and recycle when far away.
@@ -164,7 +167,7 @@ On phones, drag anywhere to move and tap the move buttons. Aiming is automatic.
 - See [`docs/BASES.md`](docs/BASES.md) for the camp rules and decorations.
 - **Achievements and titles:** 23 profile achievements cover catches, shinies, badges, leagues, Trail Chapters, relics, exploration sites, camps, travelling trainers, level 50, Town Circuit races, world events, fishing, Contests and per-region completion (gym badges, league, Trail Chapter, relic and both sites). The Journey panel lists milestone progress and a Showcase timeline with unlock timestamps, lets you equip one of 14 earned titles and wear unlocked cosmetic flair, and shows 25 per-region completion badges; equipped titles appear on your Info card and on your name tag for LAN peers. Title achievements unlock LAN-visible titles; eleven achievements also unlock vanity flair. Fishing and Contest milestones read profile counters ready for those activities.
 - See [`docs/ACHIEVEMENTS.md`](docs/ACHIEVEMENTS.md) for the achievement list, region badges, timestamps, LAN titles and cosmetics.
-- **Co-op expeditions:** stand at a hidden exploration site and press `E` to start a seeded three-wave dungeon expedition; nearby humans join the crew automatically, clearing it pays EXP to every contributor (and one Rare Candy each when two or more contributed), and a 150 s timer or an empty crew ends it with no reward.
+- **Co-op expeditions:** stand at a hidden exploration site and press `Shift+E` to start a seeded three-wave dungeon expedition; nearby humans join the crew automatically, clearing it pays EXP to every contributor (and one Rare Candy each when two or more contributed), and a 150 s timer or an empty crew ends it with no reward.
 - See [`docs/COOP.md`](docs/COOP.md) for the expedition rules.
 - **Social actions:** near another trainer press `V` to trade your first benched partner or `U` for a friendly duel (deterministic team-power score, both heal 15% and gain bond); in team mode press `Y` to start a 90-second Team Challenge, first team to 10 KOs wins EXP and bond for its members.
 - See [`docs/SOCIAL.md`](docs/SOCIAL.md) for the trading, duel and Team Challenge rules.

@@ -575,9 +575,9 @@ test('expeditions are deterministic and only wave spawning draws main RNG', () =
 
 test('client and room wiring: KeyE, coop wrappers, schema/action, badges, map line and renderer marker', () => {
   const main = src('../public/js/main.js');
-  assert.ok(main.includes("else if (e.code === 'KeyE' && !e.repeat) src.coop();"));
+  assert.ok(main.includes("else if (e.code === 'KeyE' && e.shiftKey && !e.repeat) src.coop();"));
   assert.ok(main.includes('EXPEDITION ${me.ex.wave}/${me.ex.waves}'));
-  assert.ok(main.includes('Expedition: stand at a hidden exploration site and press E'));
+  assert.ok(main.includes('Expedition: stand at a hidden exploration site and press Shift+E'));
   assert.ok(main.includes('me.ex ? `E:${me.ex.wave}:${me.ex.foes}:${Math.ceil(me.ex.lim - me.ex.t)}`'));
   const off = src('../public/js/offline.js');
   assert.ok(/coop\(\)\s*\{\s*this\.w\.startExpedition\(this\.me\);\s*\}/.test(off));

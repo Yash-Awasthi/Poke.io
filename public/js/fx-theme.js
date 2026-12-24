@@ -424,6 +424,8 @@ export function textStyle(f = {}) {
   if (kind === 'weather') {
     const raw = typeof f.s === 'string' ? f.s : '';
     if (!raw) return null;
+    // Elemental words are small and in their type's colour, apart from white messages and damage numbers.
+    if (typeof f.et === 'string') return make(raw, raw, [], FX_TEXT.t0, fxColors(f.et).fill, FX_TEXT.hold, FX_TEXT.rise, FX_TEXT.baseT0);
     const tier = labelTier(raw);
     return make(raw, raw, [], tier, fxColors(f.t).core, FX_TEXT.holdReduced, 24, 54);
   }

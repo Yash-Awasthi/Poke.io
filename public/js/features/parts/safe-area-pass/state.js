@@ -44,7 +44,7 @@ export const SAFE_CSS = `
 #me{top:calc(8px + var(--feat-sat))!important;left:calc(8px + var(--feat-sal))!important;} #lb{top:calc(8px + var(--feat-sat))!important;right:calc(8px + var(--feat-sar))!important;}
 #mini{top:calc(122px + var(--feat-sat))!important;right:calc(8px + var(--feat-sar))!important;bottom:auto!important;} #moves{right:calc(8px + var(--feat-sar))!important;bottom:calc(8px + var(--feat-sab))!important;}
 #dodgeBtn{left:calc(8px + var(--feat-sal))!important;bottom:calc(8px + var(--feat-sab))!important;} #tools{top:calc(240px + var(--feat-sat))!important;left:calc(8px + var(--feat-sal))!important;}
-#ups{top:calc(386px + var(--feat-sat))!important;left:calc(8px + var(--feat-sal))!important;} #touchBar{left:calc(8px + var(--feat-sal))!important;bottom:calc(76px + var(--feat-sab))!important;}
+#ups{top:auto!important;bottom:calc(190px + var(--feat-sab))!important;left:calc(8px + var(--feat-sal))!important;} #touchBar{left:calc(8px + var(--feat-sal))!important;bottom:calc(76px + var(--feat-sab))!important;}
 #areaSign{top:calc(240px + var(--feat-sat))!important;left:calc(148px + var(--feat-sal))!important;right:calc(8px + var(--feat-sar))!important;}
 #prompt{top:calc(308px + var(--feat-sat))!important;left:calc(148px + var(--feat-sal))!important;right:calc(8px + var(--feat-sar))!important;bottom:auto!important;}
 #dialog{bottom:calc(152px + var(--feat-sab))!important;left:calc(8px + var(--feat-sal))!important;right:calc(8px + var(--feat-sar))!important;}

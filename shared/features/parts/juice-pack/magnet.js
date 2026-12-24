@@ -20,6 +20,7 @@ export function magnetPlayerTick(world, p, dt, ctx) {
     if (!o || done.has(o) || !Number.isFinite(o.x) || !Number.isFinite(o.y)) continue;
     if (!world.orbs.has(o.id)) continue;
     done.add(o);
+    if (world.handsFull?.(p, o)) continue;
 
     const d = Math.hypot(o.x - p.x, o.y - p.y);
     if (!(d > hold && d <= MAGNET_R)) continue;

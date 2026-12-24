@@ -252,13 +252,6 @@ function applyFilter() {
   }
 }
 
-// main.js pauses the game while the drawer covers it.
-function announce(open) {
-  try {
-    UI.doc.dispatchEvent(new CustomEvent('pokeio:drawer', { detail: { open } }));
-  } catch {}
-}
-
 function showList() {
   if (!UI.list) return;
   if (UI.find) UI.find.hidden = false;
@@ -325,7 +318,6 @@ function openDrawer() {
   UI.sig = '';
   if (UI.find) UI.find.value = '';
   refreshList(doc);
-  announce(true);
   try {
     if (UI.close && typeof UI.close.focus === 'function') UI.close.focus();
   } catch {}
@@ -335,7 +327,6 @@ function closeDrawer() {
   if (!UI.drawer) return;
   restoreSelected();
   UI.drawer.hidden = true;
-  announce(false);
   if (UI.button) {
     UI.button.setAttribute('aria-expanded', 'false');
     try {
