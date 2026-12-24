@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { registerHooks } from 'node:module';
+import * as nodeModule from 'node:module';
 import { EndlessMap, landSeed } from '../shared/endless.js';
 import { MAP, SOLID, T, TILE, WORLD } from '../shared/map.js';
 import { SoloWorld } from '../shared/solo.js';
@@ -57,7 +57,9 @@ test('a player can walk past the edge, and nobody else can', () => {
   assert.ok(bot.x >= TILE * 3);
 });
 
-test('crossing keeps what the player carries, and coming back finds the same land', async () => {
+// module.registerHooks exists from Node 22.15; CI also runs Node 20, so skip there.
+const registerHooks = nodeModule.registerHooks;
+test('crossing keeps what the player carries, and coming back finds the same land', { skip: typeof registerHooks !== 'function' && 'needs module.registerHooks (Node 22.15+)' }, async () => {
   registerHooks({ resolve: (s, c, next) => next(s.startsWith('/shared/') ? new URL('.' + s, root).href : s, c) });
   const { Offline } = await import('../public/js/offline.js');
   const o = new Offline(data, 'Red', 'charmander', 'ffa', { seed: 11 });
